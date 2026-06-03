@@ -481,7 +481,7 @@ class NativeProxy extends ScriptableObject {
         // 10. If targetDesc is not undefined (null here) and targetDesc.[[Configurable]] is false
         if (targetDesc != null && targetDesc.isConfigurable(false)) {
             if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
-                if (!Objects.equals(trapResult, targetDesc.value)) {
+                if (!ScriptRuntime.shallowEq(trapResult, targetDesc.value)) {
                     throw ScriptRuntime.typeError(
                             "proxy get has to return the same value as the plain call");
                 }
