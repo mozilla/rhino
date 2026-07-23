@@ -1,5 +1,6 @@
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.BuiltInSlot.Descriptor.builtInDesc;
 import static org.mozilla.javascript.ScriptableObject.DONTENUM;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 import static org.mozilla.javascript.ScriptableObject.READONLY;
@@ -121,13 +122,39 @@ public class ClassDescriptor {
     private static class BuiltInPropDesc<T extends ScriptableObject> extends PropDesc {
         private final BuiltInSlot.Descriptor<T> desc;
 
+        BuiltInPropDesc(Object name, BuiltInSlot.Getter<T> getter, int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter);
+        }
+
         BuiltInPropDesc(
                 Object name,
                 BuiltInSlot.Getter<T> getter,
                 BuiltInSlot.Setter<T> setter,
                 int attributes) {
             super(name, attributes);
-            desc = new BuiltInSlot.Descriptor<>(name, getter, setter);
+            desc = builtInDesc(name, getter, setter);
+        }
+
+        BuiltInPropDesc(
+                Object name,
+                BuiltInSlot.Getter<T> getter,
+                BuiltInSlot.Setter<T> setter,
+                BuiltInSlot.AttributeSetter<T> attrUpdater,
+                int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter, setter, attrUpdater);
+        }
+
+        BuiltInPropDesc(
+                Object name,
+                BuiltInSlot.Getter<T> getter,
+                BuiltInSlot.Setter<T> setter,
+                BuiltInSlot.AttributeSetter<T> attrUpdater,
+                BuiltInSlot.PropDescriptionSetter<T> propDescSetter,
+                int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter, setter, attrUpdater, propDescSetter);
         }
 
         @Override
