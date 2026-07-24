@@ -75,7 +75,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
     @SuppressWarnings("unchecked")
     protected EmbeddedSlotMap(EmbeddedSlotMap<T> other) {
-        slots = new Slot[other.slots.length];
+        slots = new SlotHolder[other.slots.length];
         for (var s : other) {
             insertNewSlot(s.copySlot());
         }
