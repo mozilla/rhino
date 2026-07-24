@@ -1,7 +1,7 @@
 package org.mozilla.javascript;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mozilla.javascript.BuiltInSlot.Descriptor.builtInDesc;
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ScriptableObject.DONTENUM;
 
 import java.util.Collection;
@@ -108,7 +108,7 @@ public class SlotMapTest {
         assertFalse(obj.getMap().isEmpty());
         var foundNewSlot = obj.getMap().query("foo", 0);
         assertNotNull(foundNewSlot);
-        assertTrue(foundNewSlot instanceof BuiltInSlot);
+        assertTrue(BuiltInDescriptor.isBuiltIn(foundNewSlot));
         assertEquals("foo_result", foundNewSlot.getValue(obj));
     }
 
