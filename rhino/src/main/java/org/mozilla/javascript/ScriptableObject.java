@@ -1636,7 +1636,9 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                     int attributes;
 
                     if (existing == null) {
-                        slot = new StandardSlot<>(k, ix, 0);
+                        slot =
+                                new SimpleDescriptor<Scriptable, ScriptableObject>(k, ix)
+                                        .createSlot(owner, 0);
                         attributes =
                                 applyDescriptorToAttributeBitset(
                                         DONTENUM | READONLY | PERMANENT,
@@ -1721,7 +1723,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         } else {
             if (!slot.isValueSlot() && info.isDataDescriptor()) {
                 // Replace a non-base slot with a regular slot
-                slot = new StandardSlot<>(slot);
+                slot = SimpleDescriptor.slotFrom(slot);
             }
 
             if (info.value != NOT_FOUND) {
