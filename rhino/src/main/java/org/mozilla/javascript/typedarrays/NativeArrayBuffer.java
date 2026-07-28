@@ -72,7 +72,8 @@ public class NativeArrayBuffer extends ScriptableObject {
 
     static {
         ARRAY_DESCRIPTOR =
-                new ClassDescriptor.Builder(ARRAY_CLASS_NAME, 1, NativeArrayBuffer::js_constructor)
+                new ClassDescriptor.Builder<NativeArrayBuffer>(
+                                ARRAY_CLASS_NAME, 1, NativeArrayBuffer::js_constructor)
                         .withMethod(CTOR, "isView", 1, NativeArrayBuffer::js_isView)
                         .withMethod(PROTO, "slice", 2, NativeArrayBuffer::js_slice)
                         .withMethod(PROTO, "transfer", 0, NativeArrayBuffer::js_transfer)
@@ -105,7 +106,7 @@ public class NativeArrayBuffer extends ScriptableObject {
                         .build();
 
         SHARED_ARRAY_DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<NativeArrayBuffer>(
                                 SHARED_CLASS_NAME, 1, NativeArrayBuffer::js_sharedConstructor)
                         .withMethod(CTOR, "isView", 1, NativeArrayBuffer::js_isView)
                         .withMethod(PROTO, "slice", 2, NativeArrayBuffer::js_sharedSlice)
