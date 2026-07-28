@@ -359,15 +359,15 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                     (n, i, e, c, o) -> {
                                         if (e == null) {
                                             var newSlot = new StandardSlot<VarScope>(n, i, flags);
-                                            newSlot.value = value;
+                                            newSlot.setRawValue(value);
                                             return newSlot;
                                         } else {
                                             int attr = e.getAttributes();
                                             if ((attr & READONLY) == 0)
                                                 throw Context.reportRuntimeErrorById(
                                                         "msg.var.redecl", name);
-                                            if (e.value == VarScope.UNINITIALIZED) {
-                                                e.value = value;
+                                            if (e.getRawValue() == VarScope.UNINITIALIZED) {
+                                                e.setRawValue(value);
                                             }
                                         }
                                         return e;
@@ -393,7 +393,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                     }
                                     return e;
                                 });
-        return slot.value == VarScope.UNINITIALIZED;
+        return slot.getRawValue() == VarScope.UNINITIALIZED;
     }
 
     @Override
@@ -412,7 +412,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                     }
                                     return e;
                                 });
-        return slot.value == VarScope.UNINITIALIZED;
+        return slot.getRawValue() == VarScope.UNINITIALIZED;
     }
 
     @Override
@@ -422,10 +422,10 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
             // Not created by createMutableBinding, as for a let in pre-ES6 eval code.
             return put(name, this, value);
         }
-        if ((slot.getAttributes() & READONLY) != 0 && slot.value != VarScope.UNINITIALIZED) {
+        if ((slot.getAttributes() & READONLY) != 0 && slot.getRawValue() != VarScope.UNINITIALIZED) {
             return false;
         } else {
-            slot.value = value;
+            slot.setRawValue(value);
         }
         return true;
     }
@@ -433,7 +433,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
     @Override
     public boolean setMutableBinding(String name, Object value, boolean strict) {
         var current = getMap().query(name, 0);
-        if ((strict && current == null) || current.value == UNINITIALIZED) {
+        if ((strict && current == null) || current.getRawValue() == UNINITIALIZED) {
             String msg = ScriptRuntime.getMessageById("msg.is.not.defined", name);
             throw ScriptRuntime.referenceError(msg);
         }
