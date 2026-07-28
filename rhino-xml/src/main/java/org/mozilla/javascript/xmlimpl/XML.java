@@ -25,13 +25,13 @@ class XML extends XMLObjectImpl {
 
     private XmlNode node;
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<XML> DESCRIPTOR;
     static final SymbolKey LIB_KEY = new SymbolKey("__xml_lib__", REGULAR);
 
     static {
         var builder =
                 XMLObjectImpl.populatePrototypeDescriptor(
-                        new ClassDescriptor.Builder(
+                        new ClassDescriptor.Builder<XML>(
                                 "XML", 1, XML::js_constructorCall, XML::js_constructor));
         XMLObjectImpl.populateConstructorDescriptor(builder);
         DESCRIPTOR =
