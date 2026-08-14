@@ -1092,8 +1092,8 @@ class NativeProxy extends ScriptableObject {
     }
 
     /**
-     * Like {@link #defineOwnProperty(Context, Object, PropertyDescriptor)}, but when there is no trap
-     * and the target can't define the property, returns false instead of throwing.
+     * Like {@link #defineOwnProperty(Context, Object, PropertyDescriptor)}, but when there is no
+     * trap and the target can't define the property, returns false instead of throwing.
      *
      * @see AbstractEcmaObjectOperations#defineOwnPropertyOrFalse
      */
