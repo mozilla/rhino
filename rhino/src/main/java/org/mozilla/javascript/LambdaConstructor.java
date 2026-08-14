@@ -468,7 +468,7 @@ public class LambdaConstructor extends LambdaFunction {
         target.defineOwnProperty(
                 cx,
                 key,
-                new DescriptorInfo(
+                new PropertyDescriptor(
                         (attributes & DONTENUM) == 0,
                         NOT_FOUND,
                         (attributes & PERMANENT) == 0,

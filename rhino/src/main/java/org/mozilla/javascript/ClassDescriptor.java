@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
-import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
 
 /**
  * A descriptor for a constructor and its prototype methods which can then be used to build a real
@@ -118,7 +117,7 @@ public class ClassDescriptor {
                             ? Scriptable.NOT_FOUND
                             : new JSFunction(scope, setter, null, Undefined.instance, null);
             var desc =
-                    new DescriptorInfo(
+                    new PropertyDescriptor(
                             (attributes & DONTENUM) == 0,
                             Scriptable.NOT_FOUND,
                             (attributes & PERMANENT) == 0,
@@ -149,7 +148,7 @@ public class ClassDescriptor {
     }
 
     public interface ValueCreator {
-        DescriptorInfo apply(Context cx, VarScope scope, ScriptableObject obj);
+        PropertyDescriptor apply(Context cx, VarScope scope, ScriptableObject obj);
     }
 
     private static class CreateValuePropDesc extends PropDesc {
@@ -723,7 +722,8 @@ public class ClassDescriptor {
          * attributes.
          */
         public static ValueCreator alias(String original, int attributes) {
-            return (cx, scope, obj) -> new DescriptorInfo(obj.get(original, obj), attributes, true);
+            return (cx, scope, obj) ->
+                    new PropertyDescriptor(obj.get(original, obj), attributes, true);
         }
 
         /** Convenience method to create an alias of the orignally named slot. */
@@ -737,7 +737,7 @@ public class ClassDescriptor {
          * constant between contexts.
          */
         public static ValueCreator value(Object value, int attributes) {
-            return (c, s, o) -> new DescriptorInfo(value, attributes, true);
+            return (c, s, o) -> new PropertyDescriptor(value, attributes, true);
         }
 
         /**

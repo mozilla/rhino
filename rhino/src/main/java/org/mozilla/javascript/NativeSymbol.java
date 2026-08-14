@@ -47,7 +47,7 @@ public final class NativeSymbol extends ScriptableObject {
                 .defineOwnProperty(
                         cx,
                         "description",
-                        new DescriptorInfo(
+                        new PropertyDescriptor(
                                 false,
                                 NOT_FOUND,
                                 true,
