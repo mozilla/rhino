@@ -307,7 +307,7 @@ public class NativeObject extends ScriptableObject implements Map {
         // 3. Let desc be PropertyDescriptor { [[Get]]: getter, [[Enumerable]]: true,
         //    [[Configurable]]: true }.
         var desc =
-                new DescriptorInfo(
+                new PropertyDescriptor(
                         Boolean.TRUE,
                         NOT_FOUND,
                         Boolean.TRUE,
@@ -380,7 +380,7 @@ public class NativeObject extends ScriptableObject implements Map {
         // 3. Repeat,
         while (o instanceof ScriptableObject) {
             // a. Let desc be ? O.[[GetOwnProperty]](key).
-            DescriptorInfo desc = ((ScriptableObject) o).getOwnPropertyDescriptor(cx, key);
+            PropertyDescriptor desc = ((ScriptableObject) o).getOwnPropertyDescriptor(cx, key);
 
             // b. If desc is not undefined, then
             if (desc != null) {
@@ -681,7 +681,7 @@ public class NativeObject extends ScriptableObject implements Map {
         ScriptableObject obj = ensureScriptableObject(arg);
         Object name = ScriptRuntime.toPropertyKey(args.length < 2 ? Undefined.instance : args[1]);
         Object descArg = args.length < 3 ? Undefined.instance : args[2];
-        var desc = new DescriptorInfo(ensureScriptableObject(descArg));
+        var desc = new PropertyDescriptor(ensureScriptableObject(descArg));
         ScriptableObject.checkPropertyDefinition(desc);
         if (!obj.defineOwnProperty(cx, name, desc)) {
             throw ScriptRuntime.typeErrorById("msg.prop.redefinition.failed", name);
