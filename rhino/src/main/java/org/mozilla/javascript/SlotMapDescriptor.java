@@ -5,10 +5,10 @@ import java.util.List;
 
 public class SlotMapDescriptor<T extends PropHolder<T>, O extends SlotMapOwner<T>> {
 
-    private final List<CompactSlot.Descriptor<?, T, O>> slots;
+    private final List<SlotDescriptor<?, T, O>> slots;
     private final int[] attributes;
 
-    private SlotMapDescriptor(List<CompactSlot.Descriptor<?, T, O>> slots, int[] attributes) {
+    private SlotMapDescriptor(List<SlotDescriptor<?, T, O>> slots, int[] attributes) {
         this.slots = slots;
         this.attributes = attributes;
     }
@@ -26,12 +26,12 @@ public class SlotMapDescriptor<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     public static class Builder<T extends PropHolder<T>, O extends SlotMapOwner<T>> {
-        List<CompactSlot.Descriptor<?, T, O>> slots = new ArrayList<>();
+        List<SlotDescriptor<?, T, O>> slots = new ArrayList<>();
         List<Integer> attributes = new ArrayList<>();
 
         public Builder() {}
 
-        public Builder(CompactSlot.Descriptor<?, T, O> descriptor, int attributes) {
+        public Builder(SlotDescriptor<?, T, O> descriptor, int attributes) {
             slots.add(descriptor);
             this.attributes.add(attributes);
         }
@@ -45,8 +45,7 @@ public class SlotMapDescriptor<T extends PropHolder<T>, O extends SlotMapOwner<T
         }
 
         public static <T extends PropHolder<T>, O extends SlotMapOwner<T>>
-                Builder<T, O> startingWith(
-                        CompactSlot.Descriptor<?, T, O> descriptor, int attributes) {
+                Builder<T, O> startingWith(SlotDescriptor<?, T, O> descriptor, int attributes) {
             return new Builder<>(descriptor, attributes);
         }
 
@@ -55,7 +54,7 @@ public class SlotMapDescriptor<T extends PropHolder<T>, O extends SlotMapOwner<T
             return new Builder<>(start);
         }
 
-        public Builder<T, O> withSlot(CompactSlot.Descriptor<?, T, O> descriptor, int attributes) {
+        public Builder<T, O> withSlot(SlotDescriptor<?, T, O> descriptor, int attributes) {
             slots.add(descriptor);
             this.attributes.add(attributes);
             return this;

@@ -1,7 +1,7 @@
 package org.mozilla.javascript;
 
 public class LambdaAccessorDescriptor<T extends ScriptableObject>
-        extends CompactSlot.Descriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
+        extends SlotDescriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
 
     private final ScriptableObject.LambdaGetterFunction getter;
     private final ScriptableObject.LambdaSetterFunction setter;

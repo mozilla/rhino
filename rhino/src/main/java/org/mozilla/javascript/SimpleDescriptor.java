@@ -1,7 +1,7 @@
 package org.mozilla.javascript;
 
 public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
-        extends CompactSlot.Descriptor<SimpleDescriptor<U, O>, U, O> {
+        extends SlotDescriptor<SimpleDescriptor<U, O>, U, O> {
 
     @SuppressWarnings("unchecked")
     static <U extends PropHolder<U>, O extends SlotMapOwner<U>>

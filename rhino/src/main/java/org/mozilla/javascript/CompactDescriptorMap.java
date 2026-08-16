@@ -11,7 +11,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /*
- * This class implements an ordered map of CompactSlot.Descriptor instances using an embedded
+ * This class implements an ordered map of SlotDescriptor instances using an embedded
  * hash table, following the same design as EmbeddedSlotMap. The descriptor is embedded directly
  * into the hash table rather than creating an intermediate object, and the definition order of
  * the descriptors is preserved via a linked list. Only add and query are supported.
@@ -19,12 +19,12 @@ import java.util.Objects;
 public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
     private static class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
-        private final CompactSlot.Descriptor<?, U, O> descriptor;
+        private final SlotDescriptor<?, U, O> descriptor;
         private final short offset;
         private DescriptorHolder<U, O> next;
         private DescriptorHolder<U, O> orderedNext;
 
-        private DescriptorHolder(CompactSlot.Descriptor<?, U, O> descriptor, short offset) {
+        private DescriptorHolder(SlotDescriptor<?, U, O> descriptor, short offset) {
             this.descriptor = descriptor;
             this.offset = offset;
         }
@@ -47,7 +47,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     private static final int INITIAL_SLOT_SIZE = 4;
 
     private static final class Iter<U extends PropHolder<U>, O extends SlotMapOwner<U>>
-            implements Iterator<CompactSlot.Descriptor<?, U, O>> {
+            implements Iterator<SlotDescriptor<?, U, O>> {
         private DescriptorHolder<U, O> next;
 
         Iter(DescriptorHolder<U, O> holder) {
@@ -60,7 +60,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         }
 
         @Override
-        public CompactSlot.Descriptor<?, U, O> next() {
+        public SlotDescriptor<?, U, O> next() {
             var ret = next;
             if (ret == null) {
                 throw new NoSuchElementException();
@@ -91,12 +91,12 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         return count == 0;
     }
 
-    public Iterator<CompactSlot.Descriptor<?, U, O>> iterator() {
+    public Iterator<SlotDescriptor<?, U, O>> iterator() {
         return new Iter<U, O>(firstAdded);
     }
 
     /** Locate the descriptor with the given name or index. */
-    public CompactSlot.Descriptor<?, U, O> query(Object key, int index) {
+    public SlotDescriptor<?, U, O> query(Object key, int index) {
         if (descriptors == null || (key == null && !hasIndex)) {
             return null;
         }
@@ -117,8 +117,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         return lastAdded.nextOffset();
     }
 
-    private boolean matches(
-            CompactSlot.Descriptor<?, U, O> descriptor, Object key, int indexOrHash) {
+    private boolean matches(SlotDescriptor<?, U, O> descriptor, Object key, int indexOrHash) {
         return indexOrHash == descriptor.getIndexOrHash()
                 && Objects.equals(descriptor.getName(), key);
     }
@@ -142,7 +141,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         public Builder() {}
 
-        private Builder(CompactSlot.Descriptor<?, U, O> descriptor) {
+        private Builder(SlotDescriptor<?, U, O> descriptor) {
             withDescriptor(descriptor);
         }
 
@@ -160,13 +159,13 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         }
 
         public static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
-                Builder<U, O> startingWith(CompactSlot.Descriptor<?, U, O> descriptor) {
+                Builder<U, O> startingWith(SlotDescriptor<?, U, O> descriptor) {
             return new Builder<>(descriptor);
         }
 
         /** Add a descriptor to the map, preserving definition order. */
         @SuppressWarnings("unchecked")
-        public void withDescriptor(CompactSlot.Descriptor<?, U, O> descriptor) {
+        public void withDescriptor(SlotDescriptor<?, U, O> descriptor) {
             if (descriptors == null) {
                 descriptors = new DescriptorHolder[INITIAL_SLOT_SIZE];
             }
@@ -187,7 +186,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             return new CompactDescriptorMap<>(descriptors, firstAdded, lastAdded, count, hasIndex);
         }
 
-        private void insertNewDescriptor(CompactSlot.Descriptor<?, U, O> descriptor) {
+        private void insertNewDescriptor(SlotDescriptor<?, U, O> descriptor) {
             ++count;
             // add new descriptor to the ordered linked list
             short offset = (lastAdded == null) ? 0 : lastAdded.nextOffset();

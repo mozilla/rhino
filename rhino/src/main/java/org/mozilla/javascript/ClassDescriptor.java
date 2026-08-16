@@ -82,7 +82,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
             this.stdAttrs = stdAttrs;
         }
 
-        CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
             return new SimpleDescriptor<>(name, 0, (short) attributes);
         }
     }
@@ -98,7 +98,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
 
         abstract void makeProp(Context cx, VarScope scope, ScriptableObject object);
 
-        abstract CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor();
+        abstract SlotDescriptor<?, Scriptable, T> makeSlotDescriptor();
     }
 
     private static class LambdaGetSetPropDesc<T extends ScriptableObject> extends PropDesc<T> {
@@ -124,7 +124,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
             }
         }
 
-        CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
             return new LambdaAccessorDescriptor<>(name, 0, getter, setter, (short) attributes);
         }
     }
@@ -173,7 +173,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
             obj.getMap().add(obj, desc.createSlot(null, (T) obj, attributes));
         }
 
-        CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
             return desc;
         }
     }
@@ -199,7 +199,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
             }
         }
 
-        CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
             return null;
         }
     }

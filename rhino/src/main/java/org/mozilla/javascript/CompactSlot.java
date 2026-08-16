@@ -1,104 +1,12 @@
 package org.mozilla.javascript;
 
-import java.io.IOException;
-import java.io.InvalidObjectException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.Objects;
 
 public class CompactSlot<
-                T extends CompactSlot.Descriptor<T, U, O>,
+                T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
         extends Slot<U> {
-
-    public abstract static class Descriptor<
-                    T extends CompactSlot.Descriptor<T, U, O>,
-                    U extends PropHolder<U>,
-                    O extends SlotMapOwner<U>>
-            implements Serializable {
-        private final Object name;
-        private int indexOrHash;
-        private final short attributes;
-
-        protected Descriptor(Object name, int indexOrHash, short attributes) {
-            this.name = name;
-            this.indexOrHash = name == null ? indexOrHash : name.hashCode();
-            this.attributes = attributes;
-        }
-
-        public Object getName() {
-            return name;
-        }
-
-        public int getIndexOrHash() {
-            return indexOrHash;
-        }
-
-        public abstract CompactSlot<T, U, O> createSlot(VarScope scope, O owner, int attr);
-
-        public Object getValue(CompactSlot<T, U, O> slot, U start) {
-            return slot.getRawValue();
-        }
-
-        public boolean setValue(
-                CompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
-            if ((attributes & ScriptableObject.READONLY) != 0) {
-                if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
-                    throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
-                }
-                return true;
-            }
-            if (owner == start) {
-                slot.setRawValue(value);
-                ;
-                return true;
-            }
-            return false;
-        }
-
-        public abstract T setAttributes(CompactSlot<T, U, O> slot, int value);
-
-        public int getAttributes() {
-            return attributes;
-        }
-
-        PropertyDescriptor getPropertyDescriptor(CompactSlot<T, U, O> slot, Context cx, U start) {
-            return ScriptableObject.buildDataDescriptor(
-                    getValue(slot, start), slot.getAttributes());
-        }
-
-        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-            Context.checkDeserializationEnabled();
-            in.defaultReadObject();
-            if (name != null) {
-                indexOrHash = name.hashCode();
-            }
-        }
-
-        @Serial
-        private void writeObject(ObjectOutputStream stream) throws IOException {
-            Context.checkSerializationEnabled();
-            stream.defaultWriteObject();
-        }
-
-        @Serial
-        private void readObjectNoData() throws InvalidObjectException {
-            throw new InvalidObjectException("Missing serialized Rhino object data");
-        }
-
-        public boolean isValueDescriptor() {
-            return true;
-        }
-
-        public boolean isSetterDescriptor() {
-            return false;
-        }
-
-        public abstract short requiredStorage();
-    }
 
     protected T descriptor;
     private Object value;

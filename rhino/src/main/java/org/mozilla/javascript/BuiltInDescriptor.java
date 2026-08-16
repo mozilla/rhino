@@ -4,7 +4,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 public class BuiltInDescriptor<T extends ScriptableObject>
-        extends CompactSlot.Descriptor<BuiltInDescriptor<T>, Scriptable, T> {
+        extends SlotDescriptor<BuiltInDescriptor<T>, Scriptable, T> {
     @Serial private static final long serialVersionUID = 8728562620206845355L;
 
     public interface Getter<T extends ScriptableObject> extends Serializable {
