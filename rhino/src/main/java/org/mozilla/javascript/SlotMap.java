@@ -6,6 +6,8 @@
 
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
+
 /**
  * A SlotMap is an interface to the main data structure that contains all the "Slots" that back a
  * ScriptableObject. It is the primary property map in Rhino. It is Iterable but does not implement
@@ -55,6 +57,59 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
      * @return either the Slot that matched the key and index, or null
      */
     Slot<T> query(Object key, int index);
+
+    /**
+     * Retrieve the value at EITHER key or index, or return NOT_FOUND if the slot cannot be found.
+     *
+     * @param key The key for the slot, which should be a String or a Symbol.
+     * @param index if key is zero, then this will be used as the key instead.
+     * @return either the value that matched the key and index, or NOT_FOUND.
+     */
+    default Object queryValue(T start, Object key, int index) {
+        var slot = query(key, index);
+        if (slot == null) {
+            return NOT_FOUND;
+        } else {
+            return slot.getValue(start);
+        }
+    }
+
+    /**
+     * Sets the value at EITHER key or index if the slot exists, and returns a boolean indicating
+     * success.
+     *
+     * @param start The object this property operation started at
+     * @param owner The owner of this slot map
+     * @param key The key for the slot, which should be a String or a Symbol.
+     * @param index if key is zero, then this will be used as the key instead.
+     * @param value The value being set
+     * @return either the value that matched the key and index, or NOT_FOUND.
+     */
+    default boolean setValue(T start, T owner, Object key, int index, Object value) {
+        var slot = query(key, index);
+        if (slot == null) {
+            return false;
+        } else {
+            return slot.setValue(value, owner, start);
+        }
+    }
+
+    /**
+     * Sets the value at EITHER key or index creating the slot if required, and returns a boolean
+     * indicating success.
+     *
+     * @param start The object this property operation started at
+     * @param owner The owner of this slot map
+     * @param key The key for the slot, which should be a String or a Symbol.
+     * @param index if key is zero, then this will be used as the key instead.
+     * @param value The value being set
+     * @return either the value that matched the key and index, or NOT_FOUND.
+     */
+    default boolean setValueOrCreate(T start, T owner, Object key, int index, Object value) {
+        @SuppressWarnings("unchecked")
+        var slot = modify((SlotMapOwner<T>) owner, key, index, 0);
+        return slot.setValue(value, (T) owner, start);
+    }
 
     /**
      * Replace the value of key with the slot computed by the "compute" method. If "compute" throws

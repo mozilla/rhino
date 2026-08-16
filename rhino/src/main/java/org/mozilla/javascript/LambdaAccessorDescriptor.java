@@ -99,7 +99,7 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
         return slot;
     }
 
-    public int reuiqredStorage() {
+    public short requiredStorage() {
         return 3;
     }
 }

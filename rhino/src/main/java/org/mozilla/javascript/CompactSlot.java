@@ -94,7 +94,7 @@ public class CompactSlot<
             return false;
         }
 
-        public abstract int reuiqredStorage();
+        public abstract short requiredStorage();
     }
 
     protected final T descriptor;

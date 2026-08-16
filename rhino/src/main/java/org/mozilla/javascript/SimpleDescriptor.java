@@ -39,7 +39,7 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
         return false;
     }
 
-    public int reuiqredStorage() {
+    public short requiredStorage() {
         return 1;
     }
 }

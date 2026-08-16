@@ -28,6 +28,10 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             this.descriptor = descriptor;
             this.offset = offset;
         }
+
+        private short nextOffset() {
+            return (short) (offset + descriptor.requiredStorage());
+        }
     }
 
     private DescriptorHolder<U, O>[] descriptors;
@@ -109,6 +113,10 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         return null;
     }
 
+    public short getStorageSize() {
+        return lastAdded.nextOffset();
+    }
+
     private boolean matches(
             CompactSlot.Descriptor<?, U, O> descriptor, Object key, int indexOrHash) {
         return indexOrHash == descriptor.getIndexOrHash()
@@ -136,6 +144,19 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         private Builder(CompactSlot.Descriptor<?, U, O> descriptor) {
             withDescriptor(descriptor);
+        }
+
+        private Builder(CompactDescriptorMap<U, O> oldMap) {
+            descriptors = oldMap.descriptors;
+            firstAdded = oldMap.firstAdded;
+            lastAdded = oldMap.lastAdded;
+            count = oldMap.count;
+            hasIndex = oldMap.hasIndex;
+        }
+
+        public static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
+                Builder<U, O> startingWith(CompactDescriptorMap<U, O> oldMap) {
+            return new Builder<>(oldMap);
         }
 
         public static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
@@ -169,7 +190,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         private void insertNewDescriptor(CompactSlot.Descriptor<?, U, O> descriptor) {
             ++count;
             // add new descriptor to the ordered linked list
-            short offset = (lastAdded == null) ? 0 : (short) (lastAdded.offset + 1);
+            short offset = (lastAdded == null) ? 0 : lastAdded.nextOffset();
             var newHolder = new DescriptorHolder<U, O>(descriptor, offset);
             if (lastAdded != null) {
                 lastAdded.orderedNext = newHolder;

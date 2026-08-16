@@ -180,7 +180,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
         return slot;
     }
 
-    public int reuiqredStorage() {
+    public short requiredStorage() {
         return 0;
     }
 }

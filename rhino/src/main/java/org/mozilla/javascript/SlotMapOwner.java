@@ -458,11 +458,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     @Override
     public Object get(String name, T start) {
-        var slot = getMap().query(name, 0);
-        if (slot == null) {
-            return Scriptable.NOT_FOUND;
-        }
-        return slot.getValue(start);
+        return getMap().queryValue(start, name, 0);
     }
 
     /**
@@ -474,64 +470,40 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     @Override
     public Object get(int index, T start) {
-        var slot = getMap().query(null, index);
-        if (slot == null) {
-            return Scriptable.NOT_FOUND;
-        }
-        return slot.getValue(start);
+        return getMap().queryValue(start, null, index);
     }
 
     /** Another version of Get that supports Symbol keyed properties. */
     @Override
     public Object get(Symbol key, T start) {
-        var slot = getMap().query(key, 0);
-        if (slot == null) {
-            return Scriptable.NOT_FOUND;
-        }
-        return slot.getValue(start);
+        return getMap().queryValue(start, key, 0);
     }
 
     @Override
     public boolean put(String name, T start, Object value) {
-        Slot<T> slot;
         if (this != start) {
-            slot = getMap().query(name, 0);
-            if (slot == null) {
-                return false;
-            }
+            return getMap().setValue(start, getThis(), name, 0, value);
         } else {
-
-            slot = getMap().modify(this, name, 0, 0);
+            return getMap().setValueOrCreate(start, getThis(), name, 0, value);
         }
-        return slot.setValue(value, getThis(), start, false);
     }
 
     @Override
     public boolean put(int index, T start, Object value) {
-        Slot<T> slot;
         if (this != start) {
-            slot = getMap().query(null, index);
-            if (slot == null) {
-                return false;
-            }
+            return getMap().setValue(start, getThis(), null, index, value);
         } else {
-            slot = getMap().modify(this, null, index, 0);
+            return getMap().setValueOrCreate(start, getThis(), null, index, value);
         }
-        return slot.setValue(value, getThis(), start, false);
     }
 
     @Override
     public boolean put(Symbol name, T start, Object value) {
-        Slot<T> slot;
         if (this != start) {
-            slot = getMap().query(name, 0);
-            if (slot == null) {
-                return false;
-            }
+            return getMap().setValue(start, getThis(), name, 0, value);
         } else {
-            slot = getMap().modify(this, name, 0, 0);
+            return getMap().setValueOrCreate(start, getThis(), name, 0, value);
         }
-        return slot.setValue(value, getThis(), start, false);
     }
 
     @Override
