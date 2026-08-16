@@ -68,7 +68,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
         @Override
         public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index);
+            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
             var newSlot = desc.createSlot(null, null, attributes);
             var map = new SingleEntrySlotMap<T>(newSlot);
             owner.setMap(map);
@@ -120,7 +120,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
         @Override
         public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index);
+            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
             var newSlot = desc.createSlot(null, owner, attributes);
             var currentMap = replaceMapAndAddSlot(owner, newSlot);
             if (currentMap != this) {
@@ -223,7 +223,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
             if (slot.keyMatches(key, indexOrHash)) {
                 return slot;
             }
-            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index);
+            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
             var newSlot = desc.createSlot(null, owner, attributes);
             add(owner, newSlot);
             return newSlot;

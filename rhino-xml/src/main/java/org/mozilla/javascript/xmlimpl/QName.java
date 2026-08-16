@@ -29,8 +29,8 @@ final class QName extends ScriptableObject {
     private static final ClassDescriptor<QName> DESCRIPTOR;
 
     private static final SlotMapDescriptor<Scriptable, QName> INSTANCE_DESCRIPTOR =
-            startingWith(builtInDesc("localName", QName::getLocalName), PERMANENT | READONLY)
-                    .withSlot(builtInDesc("uri", QName::getURI), PERMANENT | READONLY)
+            startingWith(builtInDesc("localName", QName::getLocalName, PERMANENT | READONLY), PERMANENT | READONLY)
+                    .withSlot(builtInDesc("uri", QName::getURI, PERMANENT | READONLY), PERMANENT | READONLY)
                     .build();
 
     static {

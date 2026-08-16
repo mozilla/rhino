@@ -9,13 +9,16 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
         if (oldSlot instanceof CompactSlot cs && cs.descriptor instanceof SimpleDescriptor desc) {
             return desc.createSlot(null, null, oldSlot.getAttributes());
         } else {
-            return new SimpleDescriptor<U, O>(oldSlot.getName(), oldSlot.getIndexOrHash())
+            return new SimpleDescriptor<U, O>(
+                            oldSlot.getName(),
+                            oldSlot.getIndexOrHash(),
+                            (short) oldSlot.getAttributes())
                     .createSlot(null, null, oldSlot.getAttributes());
         }
     }
 
-    protected SimpleDescriptor(Object name, int indexOrHash) {
-        super(name, indexOrHash);
+    protected SimpleDescriptor(Object name, int indexOrHash, short attributes) {
+        super(name, indexOrHash, attributes);
     }
 
     @Override
@@ -27,6 +30,12 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
     PropertyDescriptor getPropertyDescriptor(
             CompactSlot<SimpleDescriptor<U, O>, U, O> slot, Context cx, U start) {
         return ScriptableObject.buildDataDescriptor(slot.getRawValue(), slot.getAttributes());
+    }
+
+    @Override
+    public SimpleDescriptor<U, O> setAttributes(
+            CompactSlot<SimpleDescriptor<U, O>, U, O> slot, int value) {
+        return new SimpleDescriptor<>(getName(), getIndexOrHash(), (short) value);
     }
 
     @Override

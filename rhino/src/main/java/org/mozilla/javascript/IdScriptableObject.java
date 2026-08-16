@@ -991,7 +991,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
             int id = (info & 0xFFFF);
             Object value = getInstanceIdValue(id);
             int attr = (info >>> 16);
-            var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(name, 0);
+            var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(name, 0, (short) attr);
             var slot = desc.createSlot(null, getThis(), attr);
             slot.setRawValue(value);
             ;
@@ -1002,7 +1002,8 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
             if (id != 0) {
                 Object value = prototypeValues.get(id);
                 int attr = prototypeValues.getAttributes(id);
-                var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(name, 0);
+                var desc =
+                        new SimpleDescriptor<Scriptable, ScriptableObject>(name, 0, (short) attr);
                 var slot = desc.createSlot(null, getThis(), attr);
                 slot.setRawValue(value);
                 return slot;
@@ -1024,7 +1025,8 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
             if (id != 0) {
                 Object value = prototypeValues.get(id);
                 int attr = prototypeValues.getAttributes(id);
-                var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(value, 0);
+                var desc =
+                        new SimpleDescriptor<Scriptable, ScriptableObject>(value, 0, (short) attr);
                 var slot = desc.createSlot(null, getThis(), attr);
                 slot.setRawValue(value);
                 ;

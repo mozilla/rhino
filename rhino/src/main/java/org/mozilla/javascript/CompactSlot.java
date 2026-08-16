@@ -21,10 +21,12 @@ public class CompactSlot<
             implements Serializable {
         private final Object name;
         private int indexOrHash;
+        private final short attributes;
 
-        protected Descriptor(Object name, int indexOrHash) {
+        protected Descriptor(Object name, int indexOrHash, short attributes) {
             this.name = name;
             this.indexOrHash = name == null ? indexOrHash : name.hashCode();
+            this.attributes = attributes;
         }
 
         public Object getName() {
@@ -43,8 +45,8 @@ public class CompactSlot<
 
         public boolean setValue(
                 CompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
-            if ((slot.getAttributes() & ScriptableObject.READONLY) != 0) {
-                if ((slot.getAttributes() & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
+            if ((attributes & ScriptableObject.READONLY) != 0) {
+                if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                     throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
                 }
                 return true;
@@ -57,9 +59,10 @@ public class CompactSlot<
             return false;
         }
 
-        public void setAttributes(CompactSlot<T, U, O> slot, int value) {
-            ScriptableObject.checkValidAttributes(value);
-            slot.attributes = (short) value;
+        public abstract T setAttributes(CompactSlot<T, U, O> slot, int value);
+
+        public int getAttributes() {
+            return attributes;
         }
 
         PropertyDescriptor getPropertyDescriptor(CompactSlot<T, U, O> slot, Context cx, U start) {
@@ -97,19 +100,16 @@ public class CompactSlot<
         public abstract short requiredStorage();
     }
 
-    protected final T descriptor;
-    private short attributes;
+    protected T descriptor;
     private Object value;
 
     CompactSlot(T descriptor, int attr) {
         super();
-        this.attributes = (short) attr;
         this.descriptor = descriptor;
     }
 
     CompactSlot(CompactSlot<T, U, O> oldSlot) {
         super(oldSlot);
-        this.attributes = oldSlot.attributes;
         this.descriptor = oldSlot.descriptor;
     }
 
@@ -138,12 +138,12 @@ public class CompactSlot<
 
     @Override
     final int getAttributes() {
-        return attributes;
+        return descriptor.getAttributes();
     }
 
     @Override
     final void setAttributes(int value) {
-        descriptor.setAttributes(this, value);
+        descriptor = descriptor.setAttributes(this, value);
     }
 
     @Override

@@ -83,7 +83,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
         }
 
         CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
-            return new SimpleDescriptor<>(name, 0);
+            return new SimpleDescriptor<>(name, 0, (short) attributes);
         }
     }
 
@@ -125,7 +125,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
         }
 
         CompactSlot.Descriptor<?, Scriptable, T> makeSlotDescriptor() {
-            return new LambdaAccessorDescriptor<>(name, 0, getter, setter);
+            return new LambdaAccessorDescriptor<>(name, 0, getter, setter, (short) attributes);
         }
     }
 
@@ -134,7 +134,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
 
         BuiltInPropDesc(Object name, BuiltInDescriptor.Getter<T> getter, int attributes) {
             super(name, attributes);
-            desc = builtInDesc(name, getter);
+            desc = builtInDesc(name, getter, attributes);
         }
 
         BuiltInPropDesc(
@@ -143,7 +143,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
                 BuiltInDescriptor.Setter<T> setter,
                 int attributes) {
             super(name, attributes);
-            desc = builtInDesc(name, getter, setter);
+            desc = builtInDesc(name, getter, setter, attributes);
         }
 
         BuiltInPropDesc(
@@ -153,7 +153,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
                 BuiltInDescriptor.AttributeSetter<T> attrUpdater,
                 int attributes) {
             super(name, attributes);
-            desc = builtInDesc(name, getter, setter, attrUpdater);
+            desc = builtInDesc(name, getter, setter, attrUpdater, attributes);
         }
 
         BuiltInPropDesc(
@@ -164,7 +164,7 @@ public class ClassDescriptor<T extends ScriptableObject> {
                 BuiltInDescriptor.PropDescriptionSetter<T> propDescSetter,
                 int attributes) {
             super(name, attributes);
-            desc = builtInDesc(name, getter, setter, attrUpdater, propDescSetter);
+            desc = builtInDesc(name, getter, setter, attrUpdater, propDescSetter, attributes);
         }
 
         @Override

@@ -83,7 +83,8 @@ public class NativeArray extends ScriptableObject implements List {
                     NativeArray::lengthGetter,
                     NativeArray::lengthSetter,
                     NativeArray::lengthAttrSetter,
-                    NativeArray::arraySetLength);
+                    NativeArray::arraySetLength,
+                    DONTENUM | PERMANENT);
 
     static {
         DESCRIPTOR =

@@ -64,7 +64,7 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         return map.computeIfAbsent(
                 name,
                 n ->
-                        new SimpleDescriptor<T, SlotMapOwner<T>>(key, index)
+                        new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes)
                                 .createSlot(null, owner, attributes));
     }
 

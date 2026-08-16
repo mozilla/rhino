@@ -45,16 +45,25 @@ public class BaseFunction extends ScriptableObject implements Function {
     private static final JSDescriptor<JSFunction> CALL_DESCRIPTOR;
 
     private static final SlotMapDescriptor<Scriptable, BaseFunction> BASIC_MAP =
-            startingWith(builtInDesc("length", BaseFunction::lengthGetter), DONTENUM | READONLY)
+            startingWith(
+                            builtInDesc("length", BaseFunction::lengthGetter, DONTENUM | READONLY),
+                            DONTENUM | READONLY)
                     .withSlot(
-                            builtInDesc("name", BaseFunction::nameGetter, BaseFunction::nameSetter),
+                            builtInDesc(
+                                    "name",
+                                    BaseFunction::nameGetter,
+                                    BaseFunction::nameSetter,
+                                    DONTENUM | READONLY),
                             DONTENUM | READONLY)
                     .build();
 
     private static final SlotMapDescriptor<Scriptable, BaseFunction> ARITY_MAP =
             extending(BASIC_MAP)
                     .withSlot(
-                            builtInDesc("arity", BaseFunction::arityGetter),
+                            builtInDesc(
+                                    "arity",
+                                    BaseFunction::arityGetter,
+                                    PERMANENT | DONTENUM | READONLY),
                             PERMANENT | DONTENUM | READONLY)
                     .build();
 
@@ -64,7 +73,8 @@ public class BaseFunction extends ScriptableObject implements Function {
                             builtInDesc(
                                     "arguments",
                                     BaseFunction::argumentsGetter,
-                                    BaseFunction::argumentsSetter),
+                                    BaseFunction::argumentsSetter,
+                                    PERMANENT | DONTENUM),
                             PERMANENT | DONTENUM)
                     .build();
 
@@ -74,7 +84,8 @@ public class BaseFunction extends ScriptableObject implements Function {
                     BaseFunction::prototypeGetter,
                     BaseFunction::prototypeSetter,
                     BaseFunction::prototypeAttrSetter,
-                    BaseFunction::prototypeDescSetter);
+                    BaseFunction::prototypeDescSetter,
+                    PERMANENT | DONTENUM);
 
     static {
         var builder =

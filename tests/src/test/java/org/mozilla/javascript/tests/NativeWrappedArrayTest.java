@@ -178,7 +178,7 @@ public class NativeWrappedArrayTest {
                             "length",
                             WrappedArray::lengthGetter,
                             WrappedArray::lengthSetter,
-                            WrappedArray::lengthAttrSetter));
+                        WrappedArray::lengthAttrSetter, DONTENUM | PERMANENT));
         }
 
         private static Object lengthGetter(WrappedArray array, Scriptable start) {

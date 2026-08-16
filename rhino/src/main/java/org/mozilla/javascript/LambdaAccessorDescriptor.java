@@ -10,8 +10,9 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
             Object name,
             int indexOrHash,
             ScriptableObject.LambdaGetterFunction getter,
-            ScriptableObject.LambdaSetterFunction setter) {
-        super(name, indexOrHash);
+            ScriptableObject.LambdaSetterFunction setter,
+            short attributes) {
+        super(name, indexOrHash, attributes);
         this.getter = getter;
         this.setter = setter;
     }
@@ -97,6 +98,13 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
                             false));
         }
         return slot;
+    }
+
+    @Override
+    public LambdaAccessorDescriptor<T> setAttributes(
+            CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
+        return new LambdaAccessorDescriptor<>(
+                getName(), getIndexOrHash(), getter, setter, (short) value);
     }
 
     public short requiredStorage() {

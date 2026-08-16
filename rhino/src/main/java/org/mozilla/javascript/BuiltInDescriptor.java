@@ -31,31 +31,27 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     }
 
     public static <T extends ScriptableObject> BuiltInDescriptor<T> builtInDesc(
-            Object name, Getter<T> getter) {
+            Object name, Getter<T> getter, int attributes) {
         return new BuiltInDescriptor<T>(
                 name,
                 0,
                 getter,
                 BuiltInDescriptor::defaultSetter,
                 BuiltInDescriptor::defaultAttrSetter,
-                BuiltInDescriptor::defaultPropDescSetter);
+                BuiltInDescriptor::defaultPropDescSetter,
+                (short) attributes);
     }
 
     public static <T extends ScriptableObject> BuiltInDescriptor<T> builtInDesc(
-            Object name, Getter<T> getter, Setter<T> setter) {
+            Object name, Getter<T> getter, Setter<T> setter, int attributes) {
         return new BuiltInDescriptor<>(
                 name,
                 0,
                 getter,
                 setter,
                 BuiltInDescriptor::defaultAttrSetter,
-                BuiltInDescriptor::defaultPropDescSetter);
-    }
-
-    public static <T extends ScriptableObject> BuiltInDescriptor<T> builtInDesc(
-            Object name, Getter<T> getter, Setter<T> setter, AttributeSetter<T> attrUpdater) {
-        return new BuiltInDescriptor<>(
-                name, 0, getter, setter, attrUpdater, BuiltInDescriptor::defaultPropDescSetter);
+                BuiltInDescriptor::defaultPropDescSetter,
+                (short) attributes);
     }
 
     public static <T extends ScriptableObject> BuiltInDescriptor<T> builtInDesc(
@@ -63,8 +59,26 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             Getter<T> getter,
             Setter<T> setter,
             AttributeSetter<T> attrUpdater,
-            PropDescriptionSetter<T> propDescSetter) {
-        return new BuiltInDescriptor<>(name, 0, getter, setter, attrUpdater, propDescSetter);
+            int attributes) {
+        return new BuiltInDescriptor<>(
+                name,
+                0,
+                getter,
+                setter,
+                attrUpdater,
+                BuiltInDescriptor::defaultPropDescSetter,
+                (short) attributes);
+    }
+
+    public static <T extends ScriptableObject> BuiltInDescriptor<T> builtInDesc(
+            Object name,
+            Getter<T> getter,
+            Setter<T> setter,
+            AttributeSetter<T> attrUpdater,
+            PropDescriptionSetter<T> propDescSetter,
+            int attributes) {
+        return new BuiltInDescriptor<>(
+                name, 0, getter, setter, attrUpdater, propDescSetter, (short) attributes);
     }
 
     /* When setting a property descriptor we need to set the property
@@ -130,8 +144,9 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             Getter<T> getter,
             Setter<T> setter,
             AttributeSetter<T> attrUpdater,
-            PropDescriptionSetter<T> propDescSetter) {
-        super(name, indexOrHash);
+            PropDescriptionSetter<T> propDescSetter,
+            short attributes) {
+        super(name, indexOrHash, attributes);
         this.getter = getter;
         this.setter = setter;
         this.attrUpdater = attrUpdater;
@@ -167,9 +182,17 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     @SuppressWarnings("unchecked")
-    public void setAttributes(CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
+    public BuiltInDescriptor<T> setAttributes(
+            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
         attrUpdater.apply(((T) slot.getRawValue()), value);
-        super.setAttributes(slot, value);
+        return new BuiltInDescriptor<>(
+                getName(),
+                getIndexOrHash(),
+                getter,
+                setter,
+                attrUpdater,
+                propDescSetter,
+                (short) value);
     }
 
     @Override

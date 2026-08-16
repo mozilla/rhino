@@ -171,7 +171,8 @@ public class NativeRegExp extends ScriptableObject {
                     "lastIndex",
                     NativeRegExp::lastIndexGetter,
                     NativeRegExp::lastIndexSetter,
-                    NativeRegExp::lastIndexAttrSetter);
+                    NativeRegExp::lastIndexAttrSetter,
+                    DONTENUM | PERMANENT);
 
     static {
         DESCRIPTOR =
