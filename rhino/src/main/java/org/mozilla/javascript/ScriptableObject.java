@@ -2563,7 +2563,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
         if (base.getClass() == NativeObject.class) {
             // put() without the ThreadLocal lookup; NativeObject doesn't override putOwnProperty()
-            if (((ScriptableObject) base).putImpl(name, 0, obj, value, cx.isStrictMode())) return true;
+            if (((ScriptableObject) base).putImpl(name, 0, obj, value, cx.isStrictMode()))
+                return true;
             if (obj == base) throw Kit.codeBug();
             obj.put(name, obj, value);
             return true;
