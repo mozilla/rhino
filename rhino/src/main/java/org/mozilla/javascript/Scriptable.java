@@ -223,7 +223,17 @@ public interface Scriptable extends PropHolder<Scriptable> {
      * @see ScriptableObject#getOwnPropertyDescriptor(Context, Object)
      */
     default PropertyDescriptor getOwnPropertyDescriptor(Context cx, Object key) {
-        return null;
+        Object v;
+        if (key instanceof String) {
+            v = get((String) key, this);
+        } else if (key instanceof Number) {
+            v = get(((Number) key).intValue(), this);
+        } else if (key instanceof SymbolKey sk && this instanceof SymbolScriptable ssThis) {
+            v = ssThis.get(sk, this);
+        } else {
+            v = NOT_FOUND;
+        }
+        return v == NOT_FOUND ? null : new PropertyDescriptor(v, 0, false);
     }
 
     /**
@@ -242,6 +252,14 @@ public interface Scriptable extends PropHolder<Scriptable> {
      * @see ScriptableObject#defineOwnProperty(Context, Object, PropertyDescriptor)
      */
     default boolean defineOwnProperty(Context cx, Object key, PropertyDescriptor desc) {
+        if (key instanceof String) {
+            return put((String) key, this, desc.value);
+        } else if (key instanceof Number) {
+            var k = ((Number) key).intValue();
+            return put(k, this, desc.value);
+        } else if (key instanceof SymbolKey sk && this instanceof SymbolScriptable) {
+            return put(sk, this, desc.value);
+        }
         return false;
     }
 
