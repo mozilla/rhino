@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
+
 public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
         extends SlotDescriptor<SimpleDescriptor<U, O>, U, O> {
 
@@ -35,6 +37,12 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
     @Override
     public SimpleDescriptor<U, O> setAttributes(
             CompactSlot<SimpleDescriptor<U, O>, U, O> slot, int value) {
+        return new SimpleDescriptor<>(getName(), getIndexOrHash(), (short) value);
+    }
+
+    @Override
+    public SimpleDescriptor<U, O> setAttributes(
+            CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, int value) {
         return new SimpleDescriptor<>(getName(), getIndexOrHash(), (short) value);
     }
 

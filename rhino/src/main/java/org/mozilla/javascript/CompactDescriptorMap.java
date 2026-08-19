@@ -18,7 +18,7 @@ import java.util.Objects;
  */
 public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
-    private static class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
+    static class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
         private final SlotDescriptor<?, U, O> descriptor;
         private final short offset;
         private DescriptorHolder<U, O> next;
@@ -31,6 +31,14 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         private short nextOffset() {
             return (short) (offset + descriptor.requiredStorage());
+        }
+
+        public SlotDescriptor<?, U, O> getDescriptor() {
+            return descriptor;
+        }
+
+        public int getOffset() {
+            return offset;
         }
     }
 
@@ -96,7 +104,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     }
 
     /** Locate the descriptor with the given name or index. */
-    public SlotDescriptor<?, U, O> query(Object key, int index) {
+    public DescriptorHolder<U, O> query(Object key, int index) {
         if (descriptors == null || (key == null && !hasIndex)) {
             return null;
         }
@@ -107,7 +115,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 holder != null;
                 holder = holder.next) {
             if (matches(holder.descriptor, key, indexOrHash)) {
-                return holder.descriptor;
+                return holder;
             }
         }
         return null;
@@ -165,7 +173,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         /** Add a descriptor to the map, preserving definition order. */
         @SuppressWarnings("unchecked")
-        public void withDescriptor(SlotDescriptor<?, U, O> descriptor) {
+        public Builder<U, O> withDescriptor(SlotDescriptor<?, U, O> descriptor) {
             if (descriptors == null) {
                 descriptors = new DescriptorHolder[INITIAL_SLOT_SIZE];
             }
@@ -180,6 +188,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             }
 
             insertNewDescriptor(descriptor);
+            return this;
         }
 
         public CompactDescriptorMap<U, O> build() {

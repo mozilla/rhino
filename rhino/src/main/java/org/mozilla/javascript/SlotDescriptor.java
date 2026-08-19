@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
+
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
@@ -33,6 +35,10 @@ public abstract class SlotDescriptor<
         return slot.getRawValue();
     }
 
+    public Object getValue(CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, U start) {
+        return map.getInValues(holder);
+    }
+
     public boolean setValue(
             CompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
         if ((attributes & ScriptableObject.READONLY) != 0) {
@@ -49,7 +55,31 @@ public abstract class SlotDescriptor<
         return false;
     }
 
+    public boolean setValue(
+            CompactSlotMap<U, O> map,
+            DescriptorHolder<U, O> holder,
+            Object value,
+            U owner,
+            U start,
+            boolean isThrow) {
+        if ((attributes & ScriptableObject.READONLY) != 0) {
+            if (isThrow) {
+                throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
+            }
+            return true;
+        }
+        if (owner == start) {
+            map.setInValues(holder, value);
+            ;
+            return true;
+        }
+        return false;
+    }
+
     public abstract T setAttributes(CompactSlot<T, U, O> slot, int value);
+
+    public abstract T setAttributes(
+            CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, int value);
 
     public int getAttributes() {
         return attributes;
@@ -57,6 +87,11 @@ public abstract class SlotDescriptor<
 
     PropertyDescriptor getPropertyDescriptor(CompactSlot<T, U, O> slot, Context cx, U start) {
         return ScriptableObject.buildDataDescriptor(getValue(slot, start), slot.getAttributes());
+    }
+
+    PropertyDescriptor getPropertyDescriptor(
+            CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, Context cx, U start) {
+        return ScriptableObject.buildDataDescriptor(getValue(map, holder, start), getAttributes());
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -75,4 +110,21 @@ public abstract class SlotDescriptor<
     }
 
     public abstract short requiredStorage();
+
+    protected void throwNoSetterException(U start, Object newValue) {
+        Context cx = Context.getContext();
+        if (cx.isStrictMode()
+                ||
+                // Based on TC39 ES3.1 Draft of 9-Feb-2009, 8.12.4, step 2,
+                // we should throw a TypeError in this case.
+                cx.hasFeature(Context.FEATURE_STRICT_MODE)) {
+
+            String prop = "";
+            if (getName() != null) {
+                prop = "[" + ((Scriptable) start).getClassName() + "]." + getName();
+            }
+            throw ScriptRuntime.typeErrorById(
+                    "msg.set.prop.no.setter", prop, Context.toString(newValue));
+        }
+    }
 }

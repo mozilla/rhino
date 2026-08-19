@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
+
 public class LambdaAccessorDescriptor<T extends ScriptableObject>
         extends SlotDescriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
 
@@ -27,6 +29,17 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
     }
 
     @Override
+    public Object getValue(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Scriptable start) {
+        if (getter != null) {
+            return getter.apply(start);
+        }
+        return super.getValue(map, holder, start);
+    }
+
+    @Override
     public boolean setValue(
             CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
             Object value,
@@ -35,6 +48,22 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
             boolean isThrow) {
         if (setter == null) {
             slot.throwNoSetterException(start, value);
+        } else {
+            setter.accept(start, value);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean setValue(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Object value,
+            Scriptable owner,
+            Scriptable start,
+            boolean isThrow) {
+        if (setter == null) {
+            throwNoSetterException(start, value);
         } else {
             setter.accept(start, value);
         }
@@ -54,6 +83,27 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
         desc = new PropertyDescriptor(ScriptableObject.NOT_FOUND, attr, false);
         desc.getter = cs3.getRawValue2();
         desc.setter = setter != null ? cs3.getRawValue3() : Undefined.instance;
+
+        if (es6) {
+            desc.enumerable = (attr & ScriptableObject.DONTENUM) == 0;
+            desc.configurable = (attr & ScriptableObject.PERMANENT) == 0;
+        }
+        return desc;
+    }
+
+    @Override
+    public PropertyDescriptor getPropertyDescriptor(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Context cx,
+            Scriptable start) {
+        int attr = getAttributes();
+        PropertyDescriptor desc;
+        boolean es6 = cx.getLanguageVersion() >= Context.VERSION_ES6;
+
+        desc = new PropertyDescriptor(ScriptableObject.NOT_FOUND, attr, false);
+        desc.getter = map.getInValues2(holder);
+        desc.setter = setter != null ? map.getInValues3(holder) : Undefined.instance;
 
         if (es6) {
             desc.enumerable = (attr & ScriptableObject.DONTENUM) == 0;
@@ -103,6 +153,13 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
     @Override
     public LambdaAccessorDescriptor<T> setAttributes(
             CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
+        return new LambdaAccessorDescriptor<>(
+                getName(), getIndexOrHash(), getter, setter, (short) value);
+    }
+
+    @Override
+    public LambdaAccessorDescriptor<T> setAttributes(
+            CompactSlotMap<Scriptable, T> map, DescriptorHolder<Scriptable, T> holder, int value) {
         return new LambdaAccessorDescriptor<>(
                 getName(), getIndexOrHash(), getter, setter, (short) value);
     }

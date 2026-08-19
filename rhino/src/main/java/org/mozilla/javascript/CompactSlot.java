@@ -90,7 +90,6 @@ public class CompactSlot<
         return descriptor.getIndexOrHash();
     }
 
-    @Override
     protected void throwNoSetterException(U start, Object newValue) {
         Context cx = Context.getContext();
         if (cx.isStrictMode()
@@ -106,5 +105,9 @@ public class CompactSlot<
             throw ScriptRuntime.typeErrorById(
                     "msg.set.prop.no.setter", prop, Context.toString(newValue));
         }
+    }
+
+    public final T getDescriptor() {
+        return descriptor;
     }
 }

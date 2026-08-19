@@ -2,6 +2,7 @@ package org.mozilla.javascript;
 
 import java.io.Serial;
 import java.io.Serializable;
+import org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
 
 public class BuiltInDescriptor<T extends ScriptableObject>
         extends SlotDescriptor<BuiltInDescriptor<T>, Scriptable, T> {
@@ -162,6 +163,15 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     @SuppressWarnings("unchecked")
+    public Object getValue(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Scriptable start) {
+        return getter.apply(((T) map.getInValues(holder)), start);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
     public boolean setValue(
             CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object value,
@@ -182,9 +192,45 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     @SuppressWarnings("unchecked")
+    public boolean setValue(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Object value,
+            Scriptable owner,
+            Scriptable start,
+            boolean isThrow) {
+        if ((getAttributes() & ScriptableObject.READONLY) != 0) {
+            if (isThrow) {
+                throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
+            }
+            return true;
+        }
+        if (owner == start) {
+            return setter.apply(((T) map.getOwner()), value, owner, start, isThrow);
+        }
+        return false;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
     public BuiltInDescriptor<T> setAttributes(
             CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
         attrUpdater.apply(((T) slot.getRawValue()), value);
+        return new BuiltInDescriptor<>(
+                getName(),
+                getIndexOrHash(),
+                getter,
+                setter,
+                attrUpdater,
+                propDescSetter,
+                (short) value);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public BuiltInDescriptor<T> setAttributes(
+            CompactSlotMap<Scriptable, T> map, DescriptorHolder<Scriptable, T> holder, int value) {
+        attrUpdater.apply(((T) map.getOwner()), value);
         return new BuiltInDescriptor<>(
                 getName(),
                 getIndexOrHash(),
