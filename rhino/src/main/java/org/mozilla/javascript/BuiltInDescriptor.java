@@ -157,7 +157,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public Object getValue(
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         return getter.apply(((T) slot.getRawValue()), start);
     }
 
@@ -173,7 +173,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public boolean setValue(
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -214,7 +214,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public BuiltInDescriptor<T> setAttributes(
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
         attrUpdater.apply(((T) slot.getRawValue()), value);
         return new BuiltInDescriptor<>(
                 getName(),

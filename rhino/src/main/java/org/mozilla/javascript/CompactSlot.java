@@ -1,19 +1,15 @@
 package org.mozilla.javascript;
 
-import java.util.Objects;
-
 public class CompactSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
-        extends Slot<U> {
+        extends ACompactSlot<T, U, O> {
 
-    protected T descriptor;
     private Object value;
 
     CompactSlot(T descriptor, int attr) {
-        super();
-        this.descriptor = descriptor;
+        super(descriptor);
     }
 
     CompactSlot(CompactSlot<T, U, O> oldSlot) {
@@ -32,82 +28,5 @@ public class CompactSlot<
 
     public final void setRawValue(Object value) {
         this.value = value;
-    }
-
-    @Override
-    public final Object getValue(U start) {
-        return descriptor.getValue(this, start);
-    }
-
-    @Override
-    public final boolean setValue(Object value, U owner, U start, boolean isThrow) {
-        return descriptor.setValue(this, value, owner, start, isThrow);
-    }
-
-    @Override
-    final int getAttributes() {
-        return descriptor.getAttributes();
-    }
-
-    @Override
-    final void setAttributes(int value) {
-        descriptor = descriptor.setAttributes(this, value);
-    }
-
-    @Override
-    final PropertyDescriptor getPropertyDescriptor(Context cx, U start) {
-        return descriptor.getPropertyDescriptor(this, cx, start);
-    }
-
-    @Override
-    boolean isValueSlot() {
-        return descriptor.isValueDescriptor();
-    }
-
-    @Override
-    boolean isSetterSlot() {
-        return descriptor.isSetterDescriptor();
-    }
-
-    @Override
-    public final boolean keyMatches(Object key, int indexOrHash) {
-        return indexOrHash == this.descriptor.getIndexOrHash()
-                && Objects.equals(this.descriptor.getName(), key);
-    }
-
-    @Override
-    public final Object getKey() {
-        return descriptor.getName() != null ? descriptor.getName() : descriptor.getIndexOrHash();
-    }
-
-    @Override
-    public final Object getName() {
-        return descriptor.getName();
-    }
-
-    @Override
-    public final int getIndexOrHash() {
-        return descriptor.getIndexOrHash();
-    }
-
-    protected void throwNoSetterException(U start, Object newValue) {
-        Context cx = Context.getContext();
-        if (cx.isStrictMode()
-                ||
-                // Based on TC39 ES3.1 Draft of 9-Feb-2009, 8.12.4, step 2,
-                // we should throw a TypeError in this case.
-                cx.hasFeature(Context.FEATURE_STRICT_MODE)) {
-
-            String prop = "";
-            if (descriptor.getName() != null) {
-                prop = "[" + ((Scriptable) start).getClassName() + "]." + descriptor.getName();
-            }
-            throw ScriptRuntime.typeErrorById(
-                    "msg.set.prop.no.setter", prop, Context.toString(newValue));
-        }
-    }
-
-    public final T getDescriptor() {
-        return descriptor;
     }
 }

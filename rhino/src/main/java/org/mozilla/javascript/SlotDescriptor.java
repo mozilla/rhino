@@ -31,7 +31,7 @@ public abstract class SlotDescriptor<
 
     public abstract CompactSlot<T, U, O> createSlot(VarScope scope, O owner, int attr);
 
-    public Object getValue(CompactSlot<T, U, O> slot, U start) {
+    public Object getValue(ACompactSlot<T, U, O> slot, U start) {
         return slot.getRawValue();
     }
 
@@ -40,7 +40,7 @@ public abstract class SlotDescriptor<
     }
 
     public boolean setValue(
-            CompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
+            ACompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
         if ((attributes & ScriptableObject.READONLY) != 0) {
             if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
@@ -57,7 +57,7 @@ public abstract class SlotDescriptor<
 
     public boolean setValue(
             CompactSlotMap<U, O> map,
-            DescriptorHolder<U, O> holder,
+            DescriptorHolder <U, O> holder,
             Object value,
             U owner,
             U start,
@@ -76,7 +76,7 @@ public abstract class SlotDescriptor<
         return false;
     }
 
-    public abstract T setAttributes(CompactSlot<T, U, O> slot, int value);
+    public abstract T setAttributes(ACompactSlot<T, U, O> slot, int value);
 
     public abstract T setAttributes(
             CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, int value);
@@ -85,7 +85,7 @@ public abstract class SlotDescriptor<
         return attributes;
     }
 
-    PropertyDescriptor getPropertyDescriptor(CompactSlot<T, U, O> slot, Context cx, U start) {
+    PropertyDescriptor getPropertyDescriptor(ACompactSlot<T, U, O> slot, Context cx, U start) {
         return ScriptableObject.buildDataDescriptor(getValue(slot, start), slot.getAttributes());
     }
 

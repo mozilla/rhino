@@ -4,7 +4,7 @@ public class CompactSlot3<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
-        extends CompactSlot<T, U, O> {
+        extends CompactSlot<T, U, O> implements Slot3 {
 
     private Object value2;
     private Object value3;
@@ -24,19 +24,23 @@ public class CompactSlot3<
         return new CompactSlot3<>(this);
     }
 
-    protected final Object getRawValue2() {
+    @Override
+    public final Object getRawValue2() {
         return value2;
     }
 
-    protected final void setRawValue2(Object value) {
+    @Override
+    public final void setRawValue2(Object value) {
         this.value2 = value;
     }
 
-    protected final Object getRawValue3() {
+    @Override
+    public final Object getRawValue3() {
         return value3;
     }
 
-    protected final void setRawValue3(Object value) {
+    @Override
+    public final void setRawValue3(Object value) {
         this.value3 = value;
     }
 }

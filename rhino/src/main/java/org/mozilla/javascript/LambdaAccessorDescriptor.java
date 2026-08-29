@@ -21,7 +21,7 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public Object getValue(
-            CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         if (getter != null) {
             return getter.apply(start);
         }
@@ -41,7 +41,7 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public boolean setValue(
-            CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
+            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -72,10 +72,10 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public PropertyDescriptor getPropertyDescriptor(
-            CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
+            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
             Context cx,
             Scriptable start) {
-        var cs3 = (CompactSlot3<LambdaAccessorDescriptor<T>, Scriptable, T>) slot;
+        var cs3 = (Slot3) slot;
         int attr = slot.getAttributes();
         PropertyDescriptor desc;
         boolean es6 = cx.getLanguageVersion() >= Context.VERSION_ES6;
@@ -152,7 +152,7 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public LambdaAccessorDescriptor<T> setAttributes(
-            CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
+            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
         return new LambdaAccessorDescriptor<>(
                 getName(), getIndexOrHash(), getter, setter, (short) value);
     }

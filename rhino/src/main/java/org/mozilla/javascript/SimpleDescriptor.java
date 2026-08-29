@@ -30,13 +30,13 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
 
     @Override
     PropertyDescriptor getPropertyDescriptor(
-            CompactSlot<SimpleDescriptor<U, O>, U, O> slot, Context cx, U start) {
+            ACompactSlot<SimpleDescriptor<U, O>, U, O> slot, Context cx, U start) {
         return ScriptableObject.buildDataDescriptor(slot.getRawValue(), slot.getAttributes());
     }
 
     @Override
     public SimpleDescriptor<U, O> setAttributes(
-            CompactSlot<SimpleDescriptor<U, O>, U, O> slot, int value) {
+            ACompactSlot<SimpleDescriptor<U, O>, U, O> slot, int value) {
         return new SimpleDescriptor<>(getName(), getIndexOrHash(), (short) value);
     }
 
