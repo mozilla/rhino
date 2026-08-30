@@ -1,9 +1,11 @@
 package org.mozilla.javascript;
 
 import static org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
+import static org.mozilla.javascript.SlotMap.SlotComputer;
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
 import java.util.Iterator;
+import java.util.Objects;
 
 class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> implements SlotMap<T> {
 
@@ -48,9 +50,11 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
             SlotComputer<S, T> compute) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
+            var slot = new EphemeralSlot<>(holder, this);
+            return computeExisting(owner, mutableMap, key, index, compute, slot);
         } else {
+            return computeNew(owner, mutableMap, key, index, compute);
         }
-        return null;
     }
 
     private <S extends Slot<T>> S computeExisting(
@@ -59,11 +63,44 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
             Object key,
             int index,
             SlotComputer<S, T> c,
-            DescriptorHolder<T, O> holder,
-            DescriptorHolder<T, O> prev,
-            int slotIndex) {
-        // Modify or remove existing slot
-        return null;
+            EphemeralSlot<?, T, O> slot) {
+        S newSlot = c.compute(key, index, slot, compoundOp, owner);
+        if (!compoundOp.touched) {
+            if (newSlot == null) {
+                // Need to delete this slot actually
+                removeSlot(slot);
+            } else if (!Objects.equals(slot, newSlot)) {
+                // Replace slot in hash table
+                replaceSlot(slot, newSlot);
+            }
+            return newSlot;
+        } else {
+            return compoundOp.compute(
+                    owner, compoundOp, key, index, (k, i, s, m, o) -> newSlot);
+        }
+    }
+
+    private <S extends Slot<T>> S computeNew(
+            SlotMapOwner<T> owner,
+            CompoundOperationMap<T> compoundOp,
+            Object key,
+            int index,
+            SlotComputer<S, T> c) {
+        S newSlot = c.compute(key, index, null, compoundOp, owner);
+        if (newSlot != null) {
+            if (!compoundOp.touched) {
+                add(owner, newSlot);
+            } else {
+                owner.getMap().add(owner, newSlot);
+            }
+        }
+        return newSlot;
+    }
+
+    public void removeSlot(EphemeralSlot<?, T, O> s) {
+    }
+
+    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
     }
 
     @Override
@@ -73,8 +110,13 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     @Override
     public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-        // TODO Auto-generated method stub
-        return null;
+        var holder = descriptors.query(key, index);
+        if (holder != null) {
+            return new EphemeralSlot<>(holder, this);
+        } else {
+            // Add the slot to the map.
+            return null;
+        }
     }
 
     @Override
@@ -102,8 +144,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     @Override
     public Iterator<Slot<T>> iterator() {
-        // TODO Auto-generated method stub
-        return null;
+        return new Iter(descriptors.iterator(), this);
     }
 
     Object getInValues(DescriptorHolder<T, O> holder) {
@@ -132,5 +173,23 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     Object getOwner() {
         return owner;
+    }
+
+    private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>> implements Iterator<Slot<T>> {
+        Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders;
+        CompactSlotMap<T, O> map;
+
+        Iter(Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders, CompactSlotMap<T, O> map) {
+            this.holders = holders;
+            this.map = map;
+        }
+
+        public boolean hasNext() {
+            return holders.hasNext();
+        }
+
+        public Slot<T> next() {
+            return new EphemeralSlot<>(holders.next(), map);
+        }
     }
 }
