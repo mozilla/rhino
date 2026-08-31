@@ -11,11 +11,17 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     private final CompactDescriptorMap<T, O> descriptors;
     private final Object[] values;
-    private final Object owner;
+    private final O owner;
 
     public CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner) {
         this.descriptors = descriptors;
         this.values = new Object[descriptors.getStorageSize()];
+        this.owner = owner;
+    }
+
+    private CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
+        this.descriptors = descriptors;
+        this.values = values;
         this.owner = owner;
     }
 
@@ -111,8 +117,20 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
         } else {
-            // Add the slot to the map.
-            return null;
+            var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
+            builder =
+                    builder.withDescriptor(new SimpleDescriptor<>(key, index, (short) attributes));
+            var newDescs = builder.build();
+            Object[] newValues;
+            if (values.length < newDescs.getStorageSize()) {
+                newValues = new Object[newDescs.getStorageSize()];
+                System.arraycopy(values, 0, newValues, 0, values.length);
+            } else {
+                newValues = values;
+            }
+            var newMap = new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+            owner.setMap(newMap);
+            return new EphemeralSlot<>(newDescs.query(key, index), newMap);
         }
     }
 
