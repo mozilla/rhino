@@ -261,10 +261,11 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             }
             flatDescs[holder.flatOffset] = null;
             if (holder.flatOffset == hwm) {
-                while (flatDescs[hwm] == null) {
+                while (hwm >= 0 && flatDescs[hwm] == null) {
                     hwm--;
                 }
             }
+            count--;
 
             return this;
         }
@@ -276,12 +277,12 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             DescriptorHolder<U, O> head = holder;
             DescriptorHolder<U, O> prev = null;
 
-            var newHolder =
-                    new DescriptorHolder<>(newDesc, holder.offset, holder.flatOffset, holder.next);
             while (holder != null && holder.descriptor != oldDesc) {
                 prev = holder;
                 holder = holder.getNext(flatDescs);
             }
+            var newHolder =
+                    new DescriptorHolder<>(newDesc, holder.offset, holder.flatOffset, holder.next);
             if (head == holder) {
                 descriptors[index] = newHolder;
             }
