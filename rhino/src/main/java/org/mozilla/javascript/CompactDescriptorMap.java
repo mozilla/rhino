@@ -11,7 +11,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /* We want these maps to be reusable as much as possible in terms of their memory footprint. So the descriptors must be immutable, and the structures that chain them together should also be. To that end we do not want to use a simple next / orderedNext model based on references but should instead base it on offsets into the map. This allows a slot to be added without have to regenerate the entire chain. The downside is that the slot itself will need to store its own offset into the flat array.
-*/
+ */
 
 /*
  * This class implements an ordered map of SlotDescriptor instances using an embedded
@@ -26,14 +26,13 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         private final short offset;
         private final short flatOffset;
         private final short next;
-        private final short orderedNext;
 
-        private DescriptorHolder(SlotDescriptor<?, U, O> descriptor, short offset, short flatOffset, short next, short orderedNext) {
+        private DescriptorHolder(
+                SlotDescriptor<?, U, O> descriptor, short offset, short flatOffset, short next) {
             this.descriptor = descriptor;
             this.offset = offset;
             this.flatOffset = flatOffset;
             this.next = next;
-            this.orderedNext = orderedNext;
         }
 
         private short nextOffset() {
@@ -52,29 +51,32 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             return flatOffset;
         }
 
-        public DescriptorHolder<U, O> getNext(CompactDescriptorMap<U, O> map) {
-            return map.flatDescs[this.next];
+        public DescriptorHolder<U, O> getNext(DescriptorHolder<U, O>[] map) {
+            return next == -1 ? null : map[this.next];
         }
 
         public DescriptorHolder<U, O> getOrderedNext(CompactDescriptorMap<U, O> map) {
-            return map.flatDescs[this.orderedNext];
+            int pos = flatOffset + 1;
+            DescriptorHolder<U, O> holder = null;
+            while (pos < map.flatDescs.length && (holder = map.flatDescs[pos]) == null) {
+                pos++;
+            }
+            if (pos == map.flatDescs.length) return null;
+            return holder;
         }
-
 
         // We need methods to:
         //   1. Replace the descriptor?
-        //   2. Reset `next`
-        //   3. Reset `orderedNext`
+        DescriptorHolder<U, O> withNext(short next) {
+            return new DescriptorHolder<>(descriptor, offset, flatOffset, next);
+        }
     }
 
     private DescriptorHolder<U, O>[] descriptors;
     private DescriptorHolder<U, O>[] flatDescs;
 
-    // gateways into the definition-order linked list of descriptors
-    private DescriptorHolder<U, O> firstAdded;
-    private DescriptorHolder<U, O> lastAdded;
-
     private int count;
+    private int hwm;
     private boolean hasIndex = false;
 
     // initial table size, must be a power of 2
@@ -109,15 +111,13 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     private CompactDescriptorMap(
             DescriptorHolder<U, O>[] descriptors,
             DescriptorHolder<U, O>[] flatDescs,
-            DescriptorHolder<U, O> first,
-            DescriptorHolder<U, O> last,
             int count,
+            int hwm,
             boolean hasIndex) {
         this.descriptors = descriptors;
         this.flatDescs = flatDescs;
-        this.firstAdded = first;
-        this.lastAdded = last;
         this.count = count;
+        this.hwm = hwm;
         this.hasIndex = hasIndex;
     }
 
@@ -130,7 +130,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     }
 
     public Iterator<SlotDescriptor<?, U, O>> iterator() {
-        return new Iter<U, O>(firstAdded, this);
+        return new Iter<U, O>(getFirst(), this);
     }
 
     /** Locate the descriptor with the given name or index. */
@@ -141,7 +141,9 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         int indexOrHash = (key != null ? key.hashCode() : index);
         int slotIndex = getSlotIndex(descriptors.length, indexOrHash);
-        for (DescriptorHolder<U, O> holder = descriptors[slotIndex]; holder != null; holder = holder.getNext(this)) {
+        for (var holder = descriptors[slotIndex];
+                holder != null;
+                holder = holder.getNext(flatDescs)) {
             if (matches(holder.descriptor, key, indexOrHash)) {
                 return holder;
             }
@@ -155,7 +157,17 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     // }
 
     public short getStorageSize() {
-        return lastAdded.nextOffset();
+        return flatDescs[hwm].nextOffset();
+    }
+
+    public DescriptorHolder<U, O> getFirst() {
+        int pos = 0;
+        if (flatDescs == null) return null;
+        while (pos < flatDescs.length && flatDescs[pos] == null) {
+            pos++;
+        }
+        if (pos == flatDescs.length) return null;
+        return flatDescs[pos];
     }
 
     private boolean matches(SlotDescriptor<?, U, O> descriptor, Object key, int indexOrHash) {
@@ -174,25 +186,25 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         private DescriptorHolder<U, O>[] descriptors;
         private DescriptorHolder<U, O>[] flatDescs;
 
-        // gateways into the definition-order linked list of descriptors
-        private DescriptorHolder<U, O> firstAdded;
-        private DescriptorHolder<U, O> lastAdded;
-
         private int count;
+        private int hwm;
         private boolean hasIndex = false;
 
-        public Builder() {}
+        public Builder() {
+            hwm = -1;
+        }
 
         private Builder(SlotDescriptor<?, U, O> descriptor) {
+            count = 0;
+            hwm = -1;
             withDescriptor(descriptor);
         }
 
         private Builder(CompactDescriptorMap<U, O> oldMap) {
-            descriptors = oldMap.descriptors;
-            flatDescs = oldMap.flatDescs;
-            firstAdded = oldMap.firstAdded;
-            lastAdded = oldMap.lastAdded;
+            descriptors = oldMap.descriptors.clone();
+            flatDescs = oldMap.flatDescs.clone();
             count = oldMap.count;
+            hwm = oldMap.hwm;
             hasIndex = oldMap.hasIndex;
         }
 
@@ -217,11 +229,12 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             // Check if the table is not too full before inserting.
             if (4 * (count + 1) > 3 * descriptors.length) {
                 // table size must be a power of 2 -- always grow by x2!
-                DescriptorHolder<U, O>[] newDescriptors = new DescriptorHolder[descriptors.length * 2];
-                copyTable(descriptors, newDescriptors);
+                DescriptorHolder<U, O>[] newDescriptors =
+                        new DescriptorHolder[descriptors.length * 2];
+                copyTable(descriptors, newDescriptors, flatDescs);
                 descriptors = newDescriptors;
             }
-            if (count == flatDescs.length) {
+            if (hwm + 1 == flatDescs.length) {
                 DescriptorHolder<U, O>[] newFlatDescs = new DescriptorHolder[flatDescs.length * 2];
                 System.arraycopy(flatDescs, 0, newFlatDescs, 0, flatDescs.length);
                 flatDescs = newFlatDescs;
@@ -231,62 +244,78 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             return this;
         }
 
-        private void excludingDescriptor(DescriptorHolder<U, O> holder, DescriptorHolder<U, O> prev, int ix, Object key) {
-            count--;
-            // remove slot from hash table
-            if (prev == holder) {
-                descriptors[ix] = holder.getNext(this);
-            } else {
-                prev.next = holder.next;
+        public Builder<U, O> excludingDescriptor(SlotDescriptor<?, U, O> desc) {
+            int index = getSlotIndex(descriptors.length, desc.getIndexOrHash());
+            DescriptorHolder<U, O> holder = descriptors[index];
+            DescriptorHolder<U, O> head = holder;
+            DescriptorHolder<U, O> prev = null;
+
+            while (holder != null && holder.descriptor != desc) {
+                prev = holder;
+                holder = holder.getNext(flatDescs);
             }
-
-            // remove from ordered list. Previously this was done lazily in
-            // getIds() but delete is an infrequent operation so O(n)
-            // should be ok
-
-            // ordered list always uses the actual slot
-            if (holder == firstAdded) {
-                prev = null;
-                firstAdded = holder.orderedNext;
+            if (head == holder) {
+                descriptors[index] = holder.getNext(flatDescs);
             } else {
-                prev = firstAdded;
-                while (prev.orderedNext != holder) {
-                    prev = prev.orderedNext;
+                flatDescs[prev.flatOffset] = prev.withNext(holder.next);
+            }
+            flatDescs[holder.flatOffset] = null;
+            if (holder.flatOffset == hwm) {
+                while (flatDescs[hwm] == null) {
+                    hwm--;
                 }
-                prev.orderedNext = holder.orderedNext;
             }
-            if (holder == lastAdded) {
-                lastAdded = prev;
+
+            return this;
+        }
+
+        public Builder<U, O> replacingDescriptor(
+                SlotDescriptor<?, U, O> oldDesc, SlotDescriptor<?, U, O> newDesc) {
+            int index = getSlotIndex(descriptors.length, oldDesc.getIndexOrHash());
+            DescriptorHolder<U, O> holder = descriptors[index];
+            DescriptorHolder<U, O> head = holder;
+            DescriptorHolder<U, O> prev = null;
+
+            var newHolder =
+                    new DescriptorHolder<>(newDesc, holder.offset, holder.flatOffset, holder.next);
+            while (holder != null && holder.descriptor != oldDesc) {
+                prev = holder;
+                holder = holder.getNext(flatDescs);
             }
+            if (head == holder) {
+                descriptors[index] = newHolder;
+            }
+            flatDescs[newHolder.flatOffset] = newHolder;
+
+            return this;
         }
 
         public CompactDescriptorMap<U, O> build() {
-            return new CompactDescriptorMap<>(descriptors, firstAdded, lastAdded, count, hasIndex);
+            return new CompactDescriptorMap<>(descriptors, flatDescs, count, hwm, hasIndex);
         }
 
         private void insertNewDescriptor(SlotDescriptor<?, U, O> descriptor) {
             // add new descriptor to the ordered linked list
-            short offset = (lastAdded == null) ? 0 : lastAdded.nextOffset();
-            var newHolder = new DescriptorHolder<U, O>(descriptor, offset);
-            if (lastAdded != null) {
-                lastAdded.orderedNext = newHolder;
-            }
-            if (firstAdded == null) {
-                firstAdded = newHolder;
-            }
-            lastAdded = newHolder;
+            count++;
+            short offset = (hwm == -1) ? 0 : flatDescs[hwm].offset;
             if (descriptor.getName() == null) hasIndex = true;
-            addKnownAbsentDescriptor(descriptors, newHolder);
-            flatDescs[count++] = newHolder;
+            addKnownAbsentDescriptor(descriptors, flatDescs, descriptor, offset, (short) ++hwm);
         }
 
         private void copyTable(
-                DescriptorHolder<U, O>[] oldHolders, DescriptorHolder<U, O>[] newHolders) {
+                DescriptorHolder<U, O>[] oldHolders,
+                DescriptorHolder<U, O>[] newHolders,
+                DescriptorHolder<U, O>[] flatDescs) {
             for (var holder : oldHolders) {
                 while (holder != null) {
                     var nextHolder = holder.next;
-                    addKnownAbsentDescriptor(newHolders, holder);
-                    holder = nextHolder;
+                    addKnownAbsentDescriptor(
+                            newHolders,
+                            flatDescs,
+                            holder.descriptor,
+                            holder.offset,
+                            holder.flatOffset);
+                    holder = nextHolder == -1 ? null : flatDescs[nextHolder];
                 }
             }
         }
@@ -296,11 +325,17 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
          * optimization to use when inserting into an empty table or after table growth.
          */
         private void addKnownAbsentDescriptor(
-                DescriptorHolder<U, O>[] addDescriptors, DescriptorHolder<U, O> holder) {
-            final int insertPos =
-                    getSlotIndex(addDescriptors.length, holder.descriptor.getIndexOrHash());
-            holder.next = addDescriptors[insertPos];
+                DescriptorHolder<U, O>[] addDescriptors,
+                DescriptorHolder<U, O>[] flatDescriptors,
+                SlotDescriptor<?, U, O> desc,
+                short offset,
+                short flatOffset) {
+            final int insertPos = getSlotIndex(addDescriptors.length, desc.getIndexOrHash());
+            var nextHolder = addDescriptors[insertPos];
+            var nextOffset = nextHolder != null ? nextHolder.flatOffset : -1;
+            var holder = new DescriptorHolder<>(desc, offset, flatOffset, nextOffset);
             addDescriptors[insertPos] = holder;
+            flatDescriptors[flatOffset] = holder;
         }
     }
 }

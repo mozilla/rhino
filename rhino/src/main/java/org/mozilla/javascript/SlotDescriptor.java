@@ -57,7 +57,7 @@ public abstract class SlotDescriptor<
 
     public boolean setValue(
             CompactSlotMap<U, O> map,
-            DescriptorHolder <U, O> holder,
+            DescriptorHolder<U, O> holder,
             Object value,
             U owner,
             U start,

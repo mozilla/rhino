@@ -1,9 +1,10 @@
-
 package org.mozilla.javascript;
 
 import java.util.Objects;
-
-abstract class ACompactSlot<T extends SlotDescriptor<T, U, O>, U extends PropHolder<U>, O extends SlotMapOwner<U>>
+abstract class ACompactSlot<
+                T extends SlotDescriptor<T, U, O>,
+                U extends PropHolder<U>,
+                O extends SlotMapOwner<U>>
         extends Slot<U> {
 
     protected T descriptor;
@@ -19,6 +20,7 @@ abstract class ACompactSlot<T extends SlotDescriptor<T, U, O>, U extends PropHol
     public abstract Object getRawValue();
 
     public abstract void setRawValue(Object value);
+
     @Override
     public final Object getValue(U start) {
         return descriptor.getValue(this, start);

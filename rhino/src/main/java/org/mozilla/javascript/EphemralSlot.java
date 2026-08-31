@@ -1,8 +1,11 @@
 package org.mozilla.javascript;
 
-class EphemeralSlot<T extends SlotDescriptor<T, U, O>, U extends PropHolder<U>, O extends SlotMapOwner<U>>
+class EphemeralSlot<
+                T extends SlotDescriptor<T, U, O>,
+                U extends PropHolder<U>,
+                O extends SlotMapOwner<U>>
         extends ACompactSlot<T, U, O> implements Slot3 {
-    private final CompactDescriptorMap.DescriptorHolder<U,O> holder;
+    private final CompactDescriptorMap.DescriptorHolder<U, O> holder;
     private final CompactSlotMap<U, O> map;
 
     @SuppressWarnings("unchecked")

@@ -75,8 +75,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
             }
             return newSlot;
         } else {
-            return compoundOp.compute(
-                    owner, compoundOp, key, index, (k, i, s, m, o) -> newSlot);
+            return compoundOp.compute(owner, compoundOp, key, index, (k, i, s, m, o) -> newSlot);
         }
     }
 
@@ -97,11 +96,9 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         return newSlot;
     }
 
-    public void removeSlot(EphemeralSlot<?, T, O> s) {
-    }
+    public void removeSlot(EphemeralSlot<?, T, O> s) {}
 
-    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
-    }
+    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {}
 
     @Override
     public boolean isEmpty() {
@@ -175,11 +172,14 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         return owner;
     }
 
-    private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>> implements Iterator<Slot<T>> {
+    private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>>
+            implements Iterator<Slot<T>> {
         Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders;
         CompactSlotMap<T, O> map;
 
-        Iter(Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders, CompactSlotMap<T, O> map) {
+        Iter(
+                Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders,
+                CompactSlotMap<T, O> map) {
             this.holders = holders;
             this.map = map;
         }
