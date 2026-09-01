@@ -1,7 +1,5 @@
 package org.mozilla.javascript;
 
-import org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
-
 public class LambdaAccessorDescriptor<T extends ScriptableObject>
         extends SlotDescriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
 

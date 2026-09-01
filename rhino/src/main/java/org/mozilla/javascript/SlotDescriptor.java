@@ -1,7 +1,5 @@
 package org.mozilla.javascript;
 
-import static org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
-
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
@@ -11,9 +9,9 @@ public abstract class SlotDescriptor<
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
         implements Serializable {
-    private final Object name;
-    private int indexOrHash;
-    private final short attributes;
+    final Object name;
+    int indexOrHash;
+    final short attributes;
 
     protected SlotDescriptor(Object name, int indexOrHash, short attributes) {
         this.name = name;

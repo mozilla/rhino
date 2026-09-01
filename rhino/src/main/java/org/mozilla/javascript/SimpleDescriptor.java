@@ -1,7 +1,5 @@
 package org.mozilla.javascript;
 
-import org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
-
 public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
         extends SlotDescriptor<SimpleDescriptor<U, O>, U, O> {
 

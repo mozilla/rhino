@@ -5,11 +5,11 @@ class EphemeralSlot<
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
         extends ACompactSlot<T, U, O> implements Slot3 {
-    private final CompactDescriptorMap.DescriptorHolder<U, O> holder;
+    private final DescriptorHolder<U, O> holder;
     private final CompactSlotMap<U, O> map;
 
     @SuppressWarnings("unchecked")
-    EphemeralSlot(CompactDescriptorMap.DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
+    EphemeralSlot(DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
         super((T) holder.getDescriptor());
         this.holder = holder;
         this.map = map;

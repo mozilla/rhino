@@ -1,6 +1,5 @@
 package org.mozilla.javascript;
 
-import static org.mozilla.javascript.CompactDescriptorMap.DescriptorHolder;
 import static org.mozilla.javascript.SlotMap.SlotComputer;
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
@@ -30,19 +29,17 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         if (newSlot instanceof CompactSlot) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
-            var newDescs =
-                    CompactDescriptorMap.Builder.startingWith(descriptors)
-                            .withDescriptor(cs.getDescriptor())
-                            .build();
-            Object[] newValues;
-            if (newDescs.getStorageSize() != values.length) {
-                newValues = new Object[newDescs.getStorageSize()];
-                System.arraycopy(values, 0, newValues, 0, values.length);
-            } else {
-                newValues = values;
-            }
-            // Replace this map with the new one.
+            var newMap = replaceAddingDesc(cs.descriptor);
+            owner.setMap(newMap);
         } else {
+            var map = new EmbeddedSlotMap<T>(dirtySize());
+            var holders = descriptors.holders();
+            while (holders.hasNext()) {
+                var holder = holders.next();
+                var slot = holder.getDescriptor().createSlot(null, null, 0);
+                // create the slot, fill in raw values.
+            }
+            owner.setMap(map);
             // Make an embedded slot map and add all the slots.
         }
     }
@@ -102,9 +99,19 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         return newSlot;
     }
 
-    public void removeSlot(EphemeralSlot<?, T, O> s) {}
+    public void removeSlot(EphemeralSlot<?, T, O> s) {
+        var newMap = replaceRemovingDesc(s.descriptor);
+        owner.setMap(newMap);
+    }
 
-    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {}
+    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
+        if (newSlot instanceof ACompactSlot) {
+            @SuppressWarnings("unchecked")
+            var s2 = ((ACompactSlot<?, T, O>) newSlot);
+            var newMap = replaceReplacingDesc(s.descriptor, s2.descriptor);
+            owner.setMap(newMap);
+        }
+    }
 
     @Override
     public boolean isEmpty() {
@@ -117,21 +124,70 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
         } else {
-            var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
-            builder =
-                    builder.withDescriptor(new SimpleDescriptor<>(key, index, (short) attributes));
-            var newDescs = builder.build();
-            Object[] newValues;
-            if (values.length < newDescs.getStorageSize()) {
-                newValues = new Object[newDescs.getStorageSize()];
-                System.arraycopy(values, 0, newValues, 0, values.length);
-            } else {
-                newValues = values;
-            }
-            var newMap = new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+            var newDesc = new SimpleDescriptor<T, O>(key, index, (short) attributes);
+            var newMap = replaceAddingDesc(newDesc);
             owner.setMap(newMap);
-            return new EphemeralSlot<>(newDescs.query(key, index), newMap);
+            return new EphemeralSlot<>(newMap.descriptors.query(key, index), newMap);
         }
+    }
+
+    private CompactSlotMap<T, O> replaceAddingDesc(SlotDescriptor<?, T, O> newDesc) {
+        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
+        builder = builder.withDescriptor(newDesc);
+        var newDescs = builder.build();
+        Object[] newValues;
+        if (values.length < newDescs.getStorageSize()) {
+            newValues = new Object[newDescs.getStorageSize()];
+            System.arraycopy(values, 0, newValues, 0, values.length);
+        } else {
+            newValues = values;
+        }
+        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+    }
+
+    private CompactSlotMap<T, O> replaceRemovingDesc(SlotDescriptor<?, T, O> desc) {
+        var holder = descriptors.query(desc.getName(), desc.getIndexOrHash());
+        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
+        builder = builder.excludingDescriptor(desc);
+        var newDescs = builder.build();
+        Object[] newValues;
+        if (desc.requiredStorage() > 0) {
+            if (desc.requiredStorage() == 3) {
+                values[holder.getOffset() + 2] = null;
+                values[holder.getOffset() + 1] = null;
+            }
+            values[holder.getOffset()] = null;
+        }
+        if (values.length < newDescs.getStorageSize()) {
+            newValues = new Object[newDescs.getStorageSize()];
+            System.arraycopy(values, 0, newValues, 0, values.length);
+        } else {
+            newValues = values;
+        }
+        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+    }
+
+    private CompactSlotMap<T, O> replaceReplacingDesc(
+            SlotDescriptor<?, T, O> desc, SlotDescriptor<?, T, O> newDesc) {
+        var holder = descriptors.query(desc.getName(), desc.getIndexOrHash());
+        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
+        builder = builder.replacingDescriptor(desc, newDesc);
+        var newDescs = builder.build();
+        Object[] newValues;
+        if (desc.requiredStorage() > 0) {
+            if (desc.requiredStorage() == 3) {
+                values[holder.getOffset() + 2] = null;
+                values[holder.getOffset() + 1] = null;
+            }
+            values[holder.getOffset()] = null;
+        }
+        if (values.length < newDescs.getStorageSize()) {
+            newValues = new Object[newDescs.getStorageSize()];
+            System.arraycopy(values, 0, newValues, 0, values.length);
+        } else {
+            newValues = values;
+        }
+        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
     }
 
     @Override
@@ -159,7 +215,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     @Override
     public Iterator<Slot<T>> iterator() {
-        return new Iter(descriptors.iterator(), this);
+        return new Iter<T, O>(descriptors.holders(), this);
     }
 
     Object getInValues(DescriptorHolder<T, O> holder) {
@@ -192,12 +248,10 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             implements Iterator<Slot<T>> {
-        Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders;
+        Iterator<DescriptorHolder<T, O>> holders;
         CompactSlotMap<T, O> map;
 
-        Iter(
-                Iterator<CompactDescriptorMap.DescriptorHolder<T, O>> holders,
-                CompactSlotMap<T, O> map) {
+        Iter(Iterator<DescriptorHolder<T, O>> holders, CompactSlotMap<T, O> map) {
             this.holders = holders;
             this.map = map;
         }
