@@ -1,6 +1,5 @@
 package org.mozilla.javascript;
 
-import static org.mozilla.javascript.SlotMap.SlotComputer;
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
 import java.util.Iterator;
@@ -23,7 +22,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         }
     }
 
-    private CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
+    protected CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
         this.descriptors = descriptors;
         this.values = values;
         this.owner = owner;
@@ -31,6 +30,10 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
     @Override
     public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        createNewEntry(owner, newSlot);
+    }
+
+    private void createNewEntry(SlotMapOwner<T> owner, Slot<T> newSlot) {
         if (newSlot instanceof CompactSlot) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
@@ -98,7 +101,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         S newSlot = c.compute(key, index, null, compoundOp, owner);
         if (newSlot != null) {
             if (!compoundOp.touched) {
-                add(owner, newSlot);
+                createNewEntry(owner, newSlot);
             } else {
                 owner.getMap().add(owner, newSlot);
             }
@@ -116,7 +119,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
             @SuppressWarnings("unchecked")
             var s2 = ((ACompactSlot<?, T, O>) newSlot);
             var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
-            newMap.query(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
+            newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
             owner.setMap(newMap);
         }
     }
@@ -150,7 +153,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         } else {
             newValues = values;
         }
-        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+        return copyMap(newDescs, this.owner, newValues);
     }
 
     private CompactSlotMap<T, O> replaceRemovingDesc(SlotDescriptor<?, T, O> desc) {
@@ -172,7 +175,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         } else {
             newValues = values;
         }
-        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+        return copyMap(newDescs, this.owner, newValues);
     }
 
     private CompactSlotMap<T, O> replaceReplacingDesc(
@@ -188,11 +191,15 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         } else {
             newValues = values;
         }
-        return new CompactSlotMap<T, O>(newDescs, this.owner, newValues);
+        return copyMap(newDescs, this.owner, newValues);
     }
 
     @Override
     public Slot<T> query(Object key, int index) {
+        return dirtyQuery(key, index);
+    }
+
+    private Slot<T> dirtyQuery(Object key, int index) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
@@ -275,5 +282,10 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
                     holder.descriptor.getName(), holder.descriptor.getIndexOrHash(),
                     holder.getOffset(), values[holder.getOffset()]);
         }
+    }
+
+    protected CompactSlotMap<T, O> copyMap(
+            CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
+        return new CompactSlotMap<>(descriptors, owner, values);
     }
 }

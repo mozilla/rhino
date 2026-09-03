@@ -66,7 +66,16 @@ public class SlotMapTest {
                                 new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
                                         new StandardSlot<Scriptable>(new Object(), 0, 0)),
                         (obj) -> new ThreadSafeEmbeddedSlotMap<>(),
-                        (obj) -> new ThreadSafeHashSlotMap<>());
+                        (obj) -> new ThreadSafeHashSlotMap<>(),
+                        (obj) -> {
+                            var descs =
+                                    CompactDescriptorMap.Builder.startingWith(
+                                                    new SimpleDescriptor<
+                                                            Scriptable, ScriptableObject>(
+                                                            new Object(), 0, (short) 0))
+                                            .build();
+                            return new ThreadSafeCompactSlotMap<>(null, descs, obj);
+                        });
         return suppliers.stream().map(i -> new Object[] {i}).collect(Collectors.toList());
     }
 
