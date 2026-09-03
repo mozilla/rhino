@@ -613,7 +613,7 @@ public class NativeArray extends ScriptableObject implements List {
 
     protected static boolean arraySetLength(
             NativeArray builtIn,
-            CompactSlot<BuiltInDescriptor<NativeArray>, Scriptable, NativeArray> current,
+            ACompactSlot<BuiltInDescriptor<NativeArray>, Scriptable, NativeArray> current,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,

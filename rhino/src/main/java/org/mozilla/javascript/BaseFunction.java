@@ -288,7 +288,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
     protected static boolean prototypeDescSetter(
             BaseFunction builtIn,
-            CompactSlot<BuiltInDescriptor<BaseFunction>, Scriptable, BaseFunction> current,
+            ACompactSlot<BuiltInDescriptor<BaseFunction>, Scriptable, BaseFunction> current,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,

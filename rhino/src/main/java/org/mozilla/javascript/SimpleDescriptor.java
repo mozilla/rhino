@@ -6,7 +6,7 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
     @SuppressWarnings("unchecked")
     static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
             CompactSlot<SimpleDescriptor<U, O>, U, O> slotFrom(Slot<U> oldSlot) {
-        if (oldSlot instanceof CompactSlot cs && cs.descriptor instanceof SimpleDescriptor desc) {
+        if (oldSlot instanceof CompactSlot cs && cs.getDescriptor() instanceof SimpleDescriptor desc) {
             return desc.createSlot(null, null, oldSlot.getAttributes());
         } else {
             return new SimpleDescriptor<U, O>(
@@ -17,13 +17,23 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
         }
     }
 
-    protected SimpleDescriptor(Object name, int indexOrHash, short attributes) {
+    public SimpleDescriptor(Object name, int indexOrHash, short attributes) {
         super(name, indexOrHash, attributes);
     }
 
     @Override
     public CompactSlot<SimpleDescriptor<U, O>, U, O> createSlot(VarScope scope, O owner, int attr) {
         return new CompactSlot<SimpleDescriptor<U, O>, U, O>(this, attr);
+    }
+
+    @Override
+    public void populateValues(
+            VarScope scope, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {}
+
+    @Override
+    public void copyValues(
+            ACompactSlot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
+        map.setInValues(holder, slot.getRawValue());
     }
 
     @Override

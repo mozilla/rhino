@@ -12,10 +12,15 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
     private final Object[] values;
     private final O owner;
 
-    public CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner) {
+    public CompactSlotMap(VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
         this.descriptors = descriptors;
         this.values = new Object[descriptors.getStorageSize()];
         this.owner = owner;
+        var holders = descriptors.holders();
+        while (holders.hasNext()) {
+            var holder = holders.next();
+            holder.getDescriptor().populateValues(scope, holder, this);
+        }
     }
 
     private CompactSlotMap(CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
@@ -29,7 +34,9 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         if (newSlot instanceof CompactSlot) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
-            var newMap = replaceAddingDesc(cs.descriptor);
+            var newMap = replaceAddingDesc(cs.getDescriptor());
+            var holder = newMap.descriptors.query(cs.getKey(), cs.getIndexOrHash());
+            holder.descriptor.copyValues(cs, holder, newMap);
             owner.setMap(newMap);
         } else {
             var map = new EmbeddedSlotMap<T>(dirtySize());
@@ -100,7 +107,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
     }
 
     public void removeSlot(EphemeralSlot<?, T, O> s) {
-        var newMap = replaceRemovingDesc(s.descriptor);
+        var newMap = replaceRemovingDesc(s.getDescriptor());
         owner.setMap(newMap);
     }
 
@@ -108,7 +115,8 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         if (newSlot instanceof ACompactSlot) {
             @SuppressWarnings("unchecked")
             var s2 = ((ACompactSlot<?, T, O>) newSlot);
-            var newMap = replaceReplacingDesc(s.descriptor, s2.descriptor);
+            var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
+            newMap.query(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
             owner.setMap(newMap);
         }
     }
@@ -174,13 +182,6 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
         builder = builder.replacingDescriptor(desc, newDesc);
         var newDescs = builder.build();
         Object[] newValues;
-        if (desc.requiredStorage() > 0) {
-            if (desc.requiredStorage() == 3) {
-                values[holder.getOffset() + 2] = null;
-                values[holder.getOffset() + 1] = null;
-            }
-            values[holder.getOffset()] = null;
-        }
         if (values.length < newDescs.getStorageSize()) {
             newValues = new Object[newDescs.getStorageSize()];
             System.arraycopy(values, 0, newValues, 0, values.length);
@@ -194,7 +195,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
     public Slot<T> query(Object key, int index) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
-            return holder.getDescriptor().createSlot(null, null, index);
+            return new EphemeralSlot<>(holder, this);
         }
         return null;
     }
@@ -203,7 +204,7 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
     public Object queryValue(T start, Object key, int index) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
-            return holder.getDescriptor().getValue(null, start);
+            return holder.getDescriptor().getValue(this, holder, start);
         }
         return NOT_FOUND;
     }
@@ -262,6 +263,17 @@ class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> impleme
 
         public Slot<T> next() {
             return new EphemeralSlot<>(holders.next(), map);
+        }
+    }
+
+    public void debugPrint() {
+        var holders = descriptors.holders();
+        System.err.println("Compact map:");
+        while (holders.hasNext()) {
+            var holder = holders.next();
+            System.err.printf("    %s, %d : %d = %s\n",
+                    holder.descriptor.getName(), holder.descriptor.getIndexOrHash(),
+                    holder.getOffset(), values[holder.getOffset()]);
         }
     }
 }

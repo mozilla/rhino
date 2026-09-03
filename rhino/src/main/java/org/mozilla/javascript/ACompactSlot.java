@@ -7,74 +7,75 @@ abstract class ACompactSlot<
                 O extends SlotMapOwner<U>>
         extends Slot<U> {
 
-    protected T descriptor;
-
-    ACompactSlot(T descriptor) {
-        this.descriptor = descriptor;
+    ACompactSlot() {
     }
 
     ACompactSlot(ACompactSlot<T, U, O> oldSlot) {
         super(oldSlot);
     }
 
+    public abstract T getDescriptor();
+
     public abstract Object getRawValue();
 
     public abstract void setRawValue(Object value);
 
+    public abstract Object getOwner();
+
     @Override
     public final Object getValue(U start) {
-        return descriptor.getValue(this, start);
+        return getDescriptor().getValue(this, start);
     }
 
     @Override
     public final boolean setValue(Object value, U owner, U start, boolean isThrow) {
-        return descriptor.setValue(this, value, owner, start, isThrow);
+        return getDescriptor().setValue(this, value, owner, start, isThrow);
     }
 
     @Override
     final int getAttributes() {
-        return descriptor.getAttributes();
+        return getDescriptor().getAttributes();
     }
 
     @Override
     final void setAttributes(int value) {
-        descriptor = descriptor.setAttributes(this, value);
+        throw new Error();
     }
 
     @Override
     final PropertyDescriptor getPropertyDescriptor(Context cx, U start) {
-        return descriptor.getPropertyDescriptor(this, cx, start);
+        return getDescriptor().getPropertyDescriptor(this, cx, start);
     }
 
     @Override
     boolean isValueSlot() {
-        return descriptor.isValueDescriptor();
+        return getDescriptor().isValueDescriptor();
     }
 
     @Override
     boolean isSetterSlot() {
-        return descriptor.isSetterDescriptor();
+        return getDescriptor().isSetterDescriptor();
     }
 
     @Override
     public final boolean keyMatches(Object key, int indexOrHash) {
-        return indexOrHash == this.descriptor.getIndexOrHash()
-                && Objects.equals(this.descriptor.getName(), key);
+        return indexOrHash == getDescriptor().getIndexOrHash()
+               && Objects.equals(getDescriptor().getName(), key);
     }
 
     @Override
     public final Object getKey() {
-        return descriptor.getName() != null ? descriptor.getName() : descriptor.getIndexOrHash();
+        return getDescriptor().getName() != null ? getDescriptor().getName() : getDescriptor().getIndexOrHash();
     }
 
     @Override
     public final Object getName() {
-        return descriptor.getName();
+        return getDescriptor().getName();
     }
 
     @Override
     public final int getIndexOrHash() {
-        return descriptor.getIndexOrHash();
+        return getDescriptor().getIndexOrHash();
     }
 
     protected void throwNoSetterException(U start, Object newValue) {
@@ -86,15 +87,11 @@ abstract class ACompactSlot<
                 cx.hasFeature(Context.FEATURE_STRICT_MODE)) {
 
             String prop = "";
-            if (descriptor.getName() != null) {
-                prop = "[" + ((Scriptable) start).getClassName() + "]." + descriptor.getName();
+            if (getDescriptor().getName() != null) {
+                prop = "[" + ((Scriptable) start).getClassName() + "]." + getDescriptor().getName();
             }
             throw ScriptRuntime.typeErrorById(
                     "msg.set.prop.no.setter", prop, Context.toString(newValue));
         }
-    }
-
-    public final T getDescriptor() {
-        return descriptor;
     }
 }

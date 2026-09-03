@@ -221,7 +221,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
             if (newSlot == null) {
                 // Need to delete this slot actually
                 removeSlot(holder, prev, slotIndex, key);
-            } else if (!Objects.equals(holder.slot, newSlot)) {
+            } else if (holder.slot != newSlot) {
                 // Replace slot in hash table
                 var newHolder = new SlotHolder<>(newSlot);
                 if (prev == holder) {

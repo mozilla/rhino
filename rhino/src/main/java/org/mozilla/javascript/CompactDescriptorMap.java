@@ -277,7 +277,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         private void insertNewDescriptor(SlotDescriptor<?, U, O> descriptor) {
             // add new descriptor to the ordered linked list
             count++;
-            short offset = (hwm == -1) ? 0 : flatDescs[hwm].offset;
+            short offset = (hwm == -1) ? 0 : flatDescs[hwm].nextOffset();
             if (descriptor.getName() == null) hasIndex = true;
             addKnownAbsentDescriptor(descriptors, flatDescs, descriptor, offset, (short) ++hwm);
         }

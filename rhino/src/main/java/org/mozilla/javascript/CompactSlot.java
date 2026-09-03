@@ -7,19 +7,38 @@ public class CompactSlot<
         extends ACompactSlot<T, U, O> {
 
     private Object value;
+    private final T descriptor;
 
     CompactSlot(T descriptor, int attr) {
-        super(descriptor);
+        this.descriptor = descriptor;
     }
 
-    CompactSlot(CompactSlot<T, U, O> oldSlot) {
-        super(oldSlot);
-        this.descriptor = oldSlot.descriptor;
+    @SuppressWarnings("unchecked")
+    CompactSlot(Slot<U> oldSlot) {
+        super();
+        if (oldSlot instanceof ACompactSlot) {
+            var cs = (ACompactSlot<T, U, O>) oldSlot;
+            this.descriptor = cs.getDescriptor();
+        } else {
+            this.descriptor = (T) new SimpleDescriptor<U, O>(oldSlot.getName(), oldSlot.getIndexOrHash(),
+                    (short) oldSlot.getAttributes());
+        }
+        this.setRawValue(oldSlot.getRawValue());
     }
 
     @Override
     Slot<U> copySlot() {
         return new CompactSlot<>(this);
+    }
+
+    @Override
+    public T getDescriptor() {
+        return descriptor;
+    }
+
+    @Override
+    public Object getOwner() {
+        return getRawValue();
     }
 
     public final Object getRawValue() {
@@ -28,5 +47,27 @@ public class CompactSlot<
 
     public final void setRawValue(Object value) {
         this.value = value;
+    }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + descriptor.hashCode();
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        CompactSlot other = (CompactSlot) obj;
+        if (!descriptor.equals(other.descriptor))
+            return false;
+        return true;
     }
 }

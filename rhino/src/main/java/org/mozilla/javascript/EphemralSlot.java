@@ -10,9 +10,21 @@ class EphemeralSlot<
 
     @SuppressWarnings("unchecked")
     EphemeralSlot(DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
-        super((T) holder.getDescriptor());
+        super();
         this.holder = holder;
         this.map = map;
+    }
+
+    @Override
+    public T getDescriptor() {
+        @SuppressWarnings("unchecked")
+        var desc = (T) holder.descriptor;
+        return desc;
+    }
+
+    @Override
+    public Object getOwner() {
+        return map.getOwner();
     }
 
     @Override
@@ -48,5 +60,30 @@ class EphemeralSlot<
     @Override
     Slot<U> copySlot() {
         throw new Error();
+    }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + (holder.hashCode());
+        result = prime * result + (map.hashCode());
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        EphemeralSlot other = (EphemeralSlot) obj;
+        if (!holder.equals(other.holder))
+            return false;
+        if (!map.equals(other.map))
+            return false;
+        return true;
     }
 }

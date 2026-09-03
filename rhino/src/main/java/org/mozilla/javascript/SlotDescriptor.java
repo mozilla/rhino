@@ -29,6 +29,12 @@ public abstract class SlotDescriptor<
 
     public abstract CompactSlot<T, U, O> createSlot(VarScope scope, O owner, int attr);
 
+    public abstract void populateValues(
+            VarScope scope, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map);
+
+    public abstract void copyValues(
+            ACompactSlot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map);
+
     public Object getValue(ACompactSlot<T, U, O> slot, U start) {
         return slot.getRawValue();
     }
@@ -124,5 +130,36 @@ public abstract class SlotDescriptor<
             throw ScriptRuntime.typeErrorById(
                     "msg.set.prop.no.setter", prop, Context.toString(newValue));
         }
+    }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((name == null) ? 0 : name.hashCode());
+        result = prime * result + indexOrHash;
+        result = prime * result + attributes;
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        SlotDescriptor other = (SlotDescriptor) obj;
+        if (name == null) {
+            if (other.name != null)
+                return false;
+        } else if (!name.equals(other.name))
+            return false;
+        if (indexOrHash != other.indexOrHash)
+            return false;
+        if (attributes != other.attributes)
+            return false;
+        return true;
     }
 }

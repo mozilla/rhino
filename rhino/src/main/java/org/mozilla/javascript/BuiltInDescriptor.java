@@ -22,7 +22,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     public interface PropDescriptionSetter<T extends ScriptableObject> extends Serializable {
         boolean apply(
                 T builtIn,
-                CompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
+                ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
                 Object id,
                 PropertyDescriptor info,
                 boolean checkValid,
@@ -85,28 +85,28 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     _without_ the normal checks on readonly and similar. */
     @SuppressWarnings("unchecked")
     static <T extends ScriptableObject> boolean setValueFromDescriptor(
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
             boolean isThrow) {
-        return slot.descriptor.setter.apply(((T) slot.getRawValue()), value, owner, start, isThrow);
+        return slot.getDescriptor().setter.apply(((T) slot.getRawValue()), value, owner, start, isThrow);
     }
 
     static boolean isBuiltIn(Slot<?> slot) {
-        return slot instanceof CompactSlot<?, ?, ?> cs
-                && cs.descriptor instanceof BuiltInDescriptor;
+        return slot instanceof ACompactSlot<?, ?, ?> cs
+               && cs.getDescriptor() instanceof BuiltInDescriptor;
     }
 
     @SuppressWarnings("unchecked")
     static <T extends ScriptableObject> boolean applyNewDescriptor(
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,
             Object key,
             int index) {
-        return slot.descriptor.propDescSetter.apply(
+        return slot.getDescriptor().propDescSetter.apply(
                 ((T) slot.getRawValue()), slot, id, info, checkValid, key, index);
     }
 
@@ -121,7 +121,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     private static <T extends ScriptableObject> boolean defaultPropDescSetter(
             T builtIn,
-            CompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
+            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,
@@ -157,7 +157,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @SuppressWarnings("unchecked")
     public Object getValue(
             ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
-        return getter.apply(((T) slot.getRawValue()), start);
+        return getter.apply(((T) slot.getOwner()), start);
     }
 
     @Override
@@ -248,7 +248,56 @@ public class BuiltInDescriptor<T extends ScriptableObject>
         return slot;
     }
 
+    @Override
+    public void populateValues(
+            VarScope scope,
+            DescriptorHolder<Scriptable, T> holder,
+            CompactSlotMap<Scriptable, T> map) {
+        // We only have the owner, so do nothing.
+    }
+
+    @Override
+    public void copyValues(
+            ACompactSlot<?, Scriptable, T> slot,
+            DescriptorHolder<Scriptable, T> holder,
+            CompactSlotMap<Scriptable, T> map) {
+        // We only have the owner, so do nothing.
+    }
+
     public short requiredStorage() {
         return 0;
     }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = super.hashCode();
+        result = prime * result + ((getter == null) ? 0 : getter.hashCode());
+        result = prime * result + ((setter == null) ? 0 : setter.hashCode());
+        result = prime * result + ((attrUpdater == null) ? 0 : attrUpdater.hashCode());
+        result = prime * result + ((propDescSetter == null) ? 0 : propDescSetter.hashCode());
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!super.equals(obj))
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        BuiltInDescriptor other = (BuiltInDescriptor) obj;
+        if (!getter.equals(other.getter))
+            return false;
+        if (!setter.equals(other.setter))
+            return false;
+        if (!attrUpdater.equals(other.attrUpdater))
+            return false;
+        if (!propDescSetter.equals(other.propDescSetter))
+            return false;
+        return true;
+    }
+
+
 }

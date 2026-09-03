@@ -124,28 +124,53 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
     public CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> createSlot(
             VarScope scope, T owner, int attr) {
         var slot = new CompactSlot3<>(this, attr);
-        slot.setRawValue2(
-                new LambdaFunction(
-                        scope,
-                        "get " + super.getName(),
-                        0,
-                        (cx1, scope1, thisObj, args) -> getter.apply((Scriptable) thisObj),
-                        false));
+        slot.setRawValue2(makeGetter(scope));
         if (setter != null) {
-            slot.setRawValue3(
-                    new LambdaFunction(
-                            scope,
-                            "set " + super.getName(),
-                            1,
-                            (cx1, scope1, thisObj, args) -> {
-                                setter.accept(
-                                        (Scriptable) thisObj,
-                                        args.length > 0 ? args[0] : Undefined.instance);
-                                return Undefined.instance;
-                            },
-                            false));
+            slot.setRawValue3(makeSetter(scope));
         }
         return slot;
+    }
+
+    private LambdaFunction makeGetter(VarScope scope) {
+        return new LambdaFunction(
+                scope,
+                "get " + super.getName(),
+                0,
+                (cx1, scope1, thisObj, args) -> getter.apply((Scriptable) thisObj),
+                false);
+    }
+
+    private LambdaFunction makeSetter(VarScope scope) {
+        return new LambdaFunction(
+                scope,
+                "set " + super.getName(),
+                1,
+                (cx1, scope1, thisObj, args) -> {
+                    setter.accept(
+                            (Scriptable) thisObj, args.length > 0 ? args[0] : Undefined.instance);
+                    return Undefined.instance;
+                },
+                false);
+    }
+
+    @Override
+    public void populateValues(
+            VarScope scope,
+            DescriptorHolder<Scriptable, T> holder,
+            CompactSlotMap<Scriptable, T> map) {
+        map.setInValues2(holder, makeSetter(scope));
+        map.setInValues3(holder, makeSetter(scope));
+    }
+
+    @Override
+    public void copyValues(
+            ACompactSlot<?, Scriptable, T> slot,
+            DescriptorHolder<Scriptable, T> holder,
+            CompactSlotMap<Scriptable, T> map) {
+        var s = (Slot3) slot;
+        map.setInValues(holder, slot.getRawValue());
+        map.setInValues(holder, s.getRawValue2());
+        map.setInValues(holder, s.getRawValue3());
     }
 
     @Override
@@ -165,4 +190,36 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
     public short requiredStorage() {
         return 3;
     }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = super.hashCode();
+        result = prime * result + ((getter == null) ? 0 : getter.hashCode());
+        result = prime * result + ((setter == null) ? 0 : setter.hashCode());
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!super.equals(obj))
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        LambdaAccessorDescriptor other = (LambdaAccessorDescriptor) obj;
+        if (getter == null) {
+            if (other.getter != null)
+                return false;
+        } else if (!getter.equals(other.getter))
+            return false;
+        if (setter == null) {
+            if (other.setter != null)
+                return false;
+        } else if (!setter.equals(other.setter))
+            return false;
+        return true;
+    }
+
 }

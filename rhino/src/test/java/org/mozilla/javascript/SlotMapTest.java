@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -16,6 +15,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 public class SlotMapTest {
     // Random number generator with fixed seed to ensure repeatable tests
     private static final Random rand = new Random(0);
+
+    public interface MapSupplier {
+        SlotMap<Scriptable> apply(ScriptableObject obj);
+    }
 
     private static class TestScriptableObject extends ScriptableObject {
 
@@ -33,34 +36,43 @@ public class SlotMapTest {
     // when testing with one of those as the initial map.
     private int startingSize;
 
-    public void initSlotMapTest(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void initSlotMapTest(MapSupplier mapSupplier) {
         this.obj = new TestScriptableObject();
-        this.obj.setMap(mapSupplier.get());
+        this.obj.setMap(mapSupplier.apply(obj));
         startingSize = this.obj.getMap().size();
     }
 
     public static Collection<Object[]> mapTypes() {
         @SuppressWarnings("unchecked")
-        List<Supplier<SlotMap<Scriptable>>> suppliers =
+        List<MapSupplier> suppliers =
                 List.of(
-                        () -> (SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP,
-                        () ->
+                        (obj) -> (SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP,
+                        (obj) ->
                                 new SlotMapOwner.SingleEntrySlotMap<Scriptable>(
                                         new StandardSlot<Scriptable>(new Object(), 0, 0)),
-                        () -> new EmbeddedSlotMap<>(),
-                        () -> new HashSlotMap<>(),
-                        () -> (SlotMap<Scriptable>) SlotMapOwner.THREAD_SAFE_EMPTY_SLOT_MAP,
-                        () ->
+                        (obj) -> new EmbeddedSlotMap<>(),
+                        (obj) -> new HashSlotMap<>(),
+                        (obj) -> {
+                            var descs =
+                                    CompactDescriptorMap.Builder.startingWith(
+                                                    new SimpleDescriptor<
+                                                            Scriptable, ScriptableObject>(
+                                                            new Object(), 0, (short) 0))
+                                            .build();
+                            return new CompactSlotMap<>(null, descs, obj);
+                        },
+                        (obj) -> (SlotMap<Scriptable>) SlotMapOwner.THREAD_SAFE_EMPTY_SLOT_MAP,
+                        (obj) ->
                                 new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
                                         new StandardSlot<Scriptable>(new Object(), 0, 0)),
-                        () -> new ThreadSafeEmbeddedSlotMap<>(),
-                        () -> new ThreadSafeHashSlotMap<>());
+                        (obj) -> new ThreadSafeEmbeddedSlotMap<>(),
+                        (obj) -> new ThreadSafeHashSlotMap<>());
         return suppliers.stream().map(i -> new Object[] {i}).collect(Collectors.toList());
     }
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void empty(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void empty(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         if (startingSize == 0) {
             assertEquals(0, obj.getMap().size());
@@ -75,7 +87,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void crudOneString(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void crudOneString(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         assertNull(obj.getMap().query("foo", 0));
         var slot = obj.getMap().modify(obj, "foo", 0, 0);
@@ -83,11 +95,13 @@ public class SlotMapTest {
         slot.setRawValue("Testing");
         assertEquals(1 + startingSize, obj.getMap().size());
         assertFalse(obj.getMap().isEmpty());
-        var newSlot = new StandardSlot<>(slot);
+        var desc = new SimpleDescriptor<Scriptable, ScriptableObject>("foo", 0, (short) slot.getAttributes());
+        var newSlot = desc.createSlot(null, obj, (short) slot.getAttributes());
+        newSlot.setValue(slot.getValue(obj), obj, obj);
         obj.getMap().compute(obj, "foo", 0, (k, i, e, m, o) -> newSlot);
+        assertEquals("Testing", obj.getMap().queryValue(obj, "foo", 0));
         var foundNewSlot = obj.getMap().query("foo", 0);
         assertEquals("Testing", foundNewSlot.getRawValue());
-        assertSame(foundNewSlot, newSlot);
         obj.getMap().compute(obj, "foo", 0, (k, ii, e, m, o) -> null);
         assertNull(obj.getMap().query("foo", 0));
         assertEquals(0 + startingSize, obj.getMap().size());
@@ -100,7 +114,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void oneBuiltIn(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void oneBuiltIn(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         assertNull(obj.getMap().query("foo", 0));
         createBuiltInSlot(obj, "foo");
@@ -114,7 +128,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void crudOneIndex(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void crudOneIndex(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         assertNull(obj.getMap().query(null, 11));
         var slot = obj.getMap().modify(obj, null, 11, 0);
@@ -126,7 +140,6 @@ public class SlotMapTest {
         obj.getMap().compute(obj, null, 11, (k, i, e, m, o) -> newSlot);
         var foundNewSlot = obj.getMap().query(null, 11);
         assertEquals("Testing", foundNewSlot.getRawValue());
-        assertSame(foundNewSlot, newSlot);
         obj.getMap().compute(obj, null, 11, (k, ii, e, m, o) -> null);
         assertNull(obj.getMap().query(null, 11));
         assertEquals(0 + startingSize, obj.getMap().size());
@@ -139,7 +152,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void computeReplaceSlot(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void computeReplaceSlot(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         var slot = obj.getMap().modify(obj, "one", 0, 0);
         slot.setRawValue("foo");
@@ -154,19 +167,21 @@ public class SlotMapTest {
                                     assertEquals(i, 0);
                                     assertNotNull(e);
                                     assertEquals(e.getRawValue(), "foo");
-                                    var n = new StandardSlot<>(e);
+                                    var n = new CompactSlot<>(e);
                                     n.setRawValue("bar");
                                     return n;
                                 });
+        assertEquals(slot.getName(), newSlot.getName());
+        assertEquals(slot.getIndexOrHash(), newSlot.getIndexOrHash());
         assertEquals(newSlot.getRawValue(), "bar");
-        slot = obj.getMap().query("one", 0);
-        assertEquals(slot.getRawValue(), "bar");
+        var queriedSlot = obj.getMap().query("one", 0);
+        assertEquals(queriedSlot.getRawValue(), "bar");
         assertEquals(1 + startingSize, obj.getMap().size());
     }
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void computeCreateNewSlot(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void computeCreateNewSlot(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         var newSlot =
                 obj.getMap()
@@ -178,7 +193,8 @@ public class SlotMapTest {
                                     assertEquals(k, "one");
                                     assertEquals(i, 0);
                                     assertNull(e);
-                                    var n = new StandardSlot<Scriptable>(k, i, 0);
+                                    var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(k, i, (short) 0);
+                                    var n = desc.createSlot(null, obj, 0);
                                     n.setRawValue("bar");
                                     return n;
                                 });
@@ -192,7 +208,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void computeRemoveSlot(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void computeRemoveSlot(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         var slot = obj.getMap().modify(obj, "one", 0, 0);
         slot.setRawValue("foo");
@@ -219,7 +235,7 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
-    public void manyKeysAndIndices(Supplier<SlotMap<Scriptable>> mapSupplier) {
+    public void manyKeysAndIndices(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         for (int i = 0; i < NUM_INDICES; i++) {
             var newSlot = obj.getMap().modify(obj, null, i, 0);

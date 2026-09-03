@@ -49,4 +49,36 @@ class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
     DescriptorHolder<U, O> withNext(short next) {
         return new DescriptorHolder<>(descriptor, offset, flatOffset, next);
     }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((descriptor == null) ? 0 : descriptor.hashCode());
+        result = prime * result + offset;
+        result = prime * result + flatOffset;
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        DescriptorHolder other = (DescriptorHolder) obj;
+        if (descriptor == null) {
+            if (other.descriptor != null)
+                return false;
+        } else if (!descriptor.equals(other.descriptor))
+            return false;
+        if (offset != other.offset)
+            return false;
+        if (flatOffset != other.flatOffset)
+            return false;
+        return true;
+    }
+
 }
