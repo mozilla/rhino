@@ -376,11 +376,11 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
     }
 
-    SlotMap<T> getMap() {
+    public SlotMap<T> getMap() {
         return slotMap;
     }
 
-    final void setMap(SlotMap<T> newMap) {
+    public final void setMap(SlotMap<T> newMap) {
         slotMap = newMap;
     }
 

@@ -180,8 +180,8 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         }
 
         private Builder(CompactDescriptorMap<U, O> oldMap) {
-            descriptors = oldMap.descriptors.clone();
-            flatDescs = oldMap.flatDescs.clone();
+            descriptors = oldMap.descriptors == null ? null : oldMap.descriptors.clone();
+            flatDescs = oldMap.flatDescs == null ? null : oldMap.flatDescs.clone();
             count = oldMap.count;
             hwm = oldMap.hwm;
             hasIndex = oldMap.hasIndex;
