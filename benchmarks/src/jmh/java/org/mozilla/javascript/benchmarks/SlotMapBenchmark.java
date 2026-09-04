@@ -3,6 +3,7 @@ package org.mozilla.javascript.benchmarks;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
+import org.mozilla.javascript.CompactDescriptorMap;
 import org.mozilla.javascript.CompactSlotMap;
 import org.mozilla.javascript.EmbeddedSlotMap;
 import org.mozilla.javascript.HashSlotMap;
@@ -52,9 +53,11 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object embeddedInsert1Key(EmbeddedState state) {
+        var obj = new NativeObject();
+        obj.setMap(new EmbeddedSlotMap<>());
         Slot<Scriptable> newSlot = null;
         for (int i = 0; i < 100; i++) {
-            newSlot = state.emptyMap.modify(null, state.randomKeys[i], 0, 0);
+            newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
         if (newSlot == null) {
             throw new AssertionError();
@@ -133,9 +136,11 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object hashInsert1Key(HashState state) {
+        var obj = new NativeObject();
+        obj.setMap(new HashSlotMap<>());
         Slot<Scriptable> newSlot = null;
         for (int i = 0; i < 100; i++) {
-            newSlot = state.emptyMap.modify(null, state.randomKeys[i], 0, 0);
+            newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
         if (newSlot == null) {
             throw new AssertionError();
@@ -206,12 +211,9 @@ public class SlotMapBenchmark {
         final NativeObject emptyOnwer = new NativeObject();
         final NativeObject size10Onwer = new NativeObject();
         final NativeObject size100Onwer = new NativeObject();
-        final CompactSlotMap<Scriptable, ScriptableObject> emptyMap =
-            new CompactSlotMap<>(emptyOnwer);
-        CompactSlotMap<Scriptable, ScriptableObject> size10Map =
-            new CompactSlotMap<>(size10Onwer);
-        CompactSlotMap<Scriptable, ScriptableObject> size100Map =
-            new CompactSlotMap<>(size100Onwer);
+        final CompactSlotMap<Scriptable, ScriptableObject> emptyMap = new CompactSlotMap<>(emptyOnwer);
+        CompactSlotMap<Scriptable, ScriptableObject> size10Map = new CompactSlotMap<>(size10Onwer);
+        CompactSlotMap<Scriptable, ScriptableObject> size100Map = new CompactSlotMap<>(size100Onwer);
 
         final String[] randomKeys = new String[100];
         String size100LastKey;
@@ -239,12 +241,17 @@ public class SlotMapBenchmark {
         }
     }
 
+    private static CompactDescriptorMap<Scriptable, ScriptableObject> EMPTY_DESCS =
+            new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>().build();
+
     @Benchmark
     @OperationsPerInvocation(100)
     public Object compactInsert1Key(CompactState state) {
+        var obj = new NativeObject();
+        obj.setMap(new CompactSlotMap<Scriptable,ScriptableObject>(null, EMPTY_DESCS, obj));
         Slot<Scriptable> newSlot = null;
         for (int i = 0; i < 100; i++) {
-            newSlot = state.emptyMap.modify(state.emptyOnwer, state.randomKeys[i], 0, 0);
+            newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
         if (newSlot == null) {
             throw new AssertionError();
