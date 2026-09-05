@@ -28,6 +28,9 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     int hwm;
     boolean hasIndex = false;
 
+    private SlotDescriptor<?, U, O> successorSlot;
+    private CompactDescriptorMap<U, O> succeessorMap;
+
     // initial table size, must be a power of 2
     private static final int INITIAL_SLOT_SIZE = 4;
 
@@ -136,7 +139,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     // }
 
     public short getStorageSize() {
-        return flatDescs[hwm].nextOffset();
+        return flatDescs == null ? 0 : flatDescs[hwm].nextOffset();
     }
 
     public DescriptorHolder<U, O> getFirst() {
@@ -159,6 +162,16 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         // It only works if the table size is a power of 2.
         // The performance improvement is measurable.
         return indexOrHash & (tableSize - 1);
+    }
+
+    public CompactDescriptorMap<U, O> adding(SlotDescriptor<?, U, O> newDesc) {
+        if (!newDesc.equals(successorSlot)) {
+            var builder = Builder.startingWith(this);
+            builder = builder.withDescriptor(newDesc);
+            successorSlot = newDesc;
+            succeessorMap = builder.build();
+        }
+        return succeessorMap;
     }
 
     public static class Builder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {

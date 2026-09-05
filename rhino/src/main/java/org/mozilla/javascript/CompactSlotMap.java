@@ -149,12 +149,10 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> 
     }
 
     private CompactSlotMap<T, O> replaceAddingDesc(SlotDescriptor<?, T, O> newDesc) {
-        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
-        builder = builder.withDescriptor(newDesc);
-        var newDescs = builder.build();
+        var newDescs = descriptors.adding(newDesc);
         Object[] newValues;
         if (values.length < newDescs.getStorageSize()) {
-            newValues = new Object[newDescs.getStorageSize()];
+            newValues = new Object[Math.max(newDescs.getStorageSize(), values.length * 2)];
             System.arraycopy(values, 0, newValues, 0, values.length);
         } else {
             newValues = values;
