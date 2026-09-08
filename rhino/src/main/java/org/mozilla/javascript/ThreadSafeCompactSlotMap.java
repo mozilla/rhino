@@ -2,11 +2,13 @@ package org.mozilla.javascript;
 
 import java.util.concurrent.locks.StampedLock;
 
-class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> extends CompactSlotMap<T, O> implements LockAwareSlotMap<T> {
+class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
+        extends CompactSlotMap<T, O> implements LockAwareSlotMap<T> {
 
     private final StampedLock lock;
 
-    public ThreadSafeCompactSlotMap(VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
+    public ThreadSafeCompactSlotMap(
+            VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
         super(scope, descriptors, owner);
         this.lock = new StampedLock();
     }
@@ -157,7 +159,8 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    protected ThreadSafeCompactSlotMap<T, O> copyMap(CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
+    protected ThreadSafeCompactSlotMap<T, O> copyMap(
+            CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
         return new ThreadSafeCompactSlotMap<>(descriptors, owner, values, lock);
     }
 }

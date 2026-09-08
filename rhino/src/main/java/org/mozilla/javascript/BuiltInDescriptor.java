@@ -95,7 +95,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     static boolean isBuiltIn(Slot<?> slot) {
         return slot instanceof ACompactSlot<?, ?, ?> cs
-               && cs.getDescriptor() instanceof BuiltInDescriptor;
+                && cs.getDescriptor() instanceof BuiltInDescriptor;
     }
 
     @SuppressWarnings("unchecked")
@@ -106,8 +106,9 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             boolean checkValid,
             Object key,
             int index) {
-        return slot.getDescriptor().propDescSetter.apply(
-                ((T) slot.getRawValue()), slot, id, info, checkValid, key, index);
+        return slot.getDescriptor()
+                .propDescSetter
+                .apply(((T) slot.getRawValue()), slot, id, info, checkValid, key, index);
     }
 
     private static <T extends ScriptableObject> boolean defaultSetter(
@@ -281,23 +282,14 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!super.equals(obj))
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
+        if (this == obj) return true;
+        if (!super.equals(obj)) return false;
+        if (getClass() != obj.getClass()) return false;
         BuiltInDescriptor other = (BuiltInDescriptor) obj;
-        if (!getter.equals(other.getter))
-            return false;
-        if (!setter.equals(other.setter))
-            return false;
-        if (!attrUpdater.equals(other.attrUpdater))
-            return false;
-        if (!propDescSetter.equals(other.propDescSetter))
-            return false;
+        if (!getter.equals(other.getter)) return false;
+        if (!setter.equals(other.setter)) return false;
+        if (!attrUpdater.equals(other.attrUpdater)) return false;
+        if (!propDescSetter.equals(other.propDescSetter)) return false;
         return true;
     }
-
-
 }

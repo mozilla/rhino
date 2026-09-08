@@ -7,8 +7,7 @@ abstract class ACompactSlot<
                 O extends SlotMapOwner<U>>
         extends Slot<U> {
 
-    ACompactSlot() {
-    }
+    ACompactSlot() {}
 
     ACompactSlot(ACompactSlot<T, U, O> oldSlot) {
         super(oldSlot);
@@ -37,10 +36,7 @@ abstract class ACompactSlot<
         return getDescriptor().getAttributes();
     }
 
-    @Override
-    final void setAttributes(int value) {
-        throw new Error();
-    }
+    abstract void setAttributes(int value);
 
     @Override
     final PropertyDescriptor getPropertyDescriptor(Context cx, U start) {
@@ -60,12 +56,14 @@ abstract class ACompactSlot<
     @Override
     public final boolean keyMatches(Object key, int indexOrHash) {
         return indexOrHash == getDescriptor().getIndexOrHash()
-               && Objects.equals(getDescriptor().getName(), key);
+                && Objects.equals(getDescriptor().getName(), key);
     }
 
     @Override
     public final Object getKey() {
-        return getDescriptor().getName() != null ? getDescriptor().getName() : getDescriptor().getIndexOrHash();
+        return getDescriptor().getName() != null
+                ? getDescriptor().getName()
+                : getDescriptor().getIndexOrHash();
     }
 
     @Override

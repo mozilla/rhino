@@ -104,7 +104,9 @@ public class SlotMapTest {
         slot.setRawValue("Testing");
         assertEquals(1 + startingSize, obj.getMap().size());
         assertFalse(obj.getMap().isEmpty());
-        var desc = new SimpleDescriptor<Scriptable, ScriptableObject>("foo", 0, (short) slot.getAttributes());
+        var desc =
+                new SimpleDescriptor<Scriptable, ScriptableObject>(
+                        "foo", 0, (short) slot.getAttributes());
         var newSlot = desc.createSlot(null, obj, (short) slot.getAttributes());
         newSlot.setValue(slot.getValue(obj), obj, obj);
         obj.getMap().compute(obj, "foo", 0, (k, i, e, m, o) -> newSlot);
@@ -202,7 +204,9 @@ public class SlotMapTest {
                                     assertEquals(k, "one");
                                     assertEquals(i, 0);
                                     assertNull(e);
-                                    var desc = new SimpleDescriptor<Scriptable, ScriptableObject>(k, i, (short) 0);
+                                    var desc =
+                                            new SimpleDescriptor<Scriptable, ScriptableObject>(
+                                                    k, i, (short) 0);
                                     var n = desc.createSlot(null, obj, 0);
                                     n.setRawValue("bar");
                                     return n;

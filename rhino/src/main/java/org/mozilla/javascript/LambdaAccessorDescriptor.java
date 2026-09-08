@@ -202,24 +202,16 @@ public class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!super.equals(obj))
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
+        if (this == obj) return true;
+        if (!super.equals(obj)) return false;
+        if (getClass() != obj.getClass()) return false;
         LambdaAccessorDescriptor other = (LambdaAccessorDescriptor) obj;
         if (getter == null) {
-            if (other.getter != null)
-                return false;
-        } else if (!getter.equals(other.getter))
-            return false;
+            if (other.getter != null) return false;
+        } else if (!getter.equals(other.getter)) return false;
         if (setter == null) {
-            if (other.setter != null)
-                return false;
-        } else if (!setter.equals(other.setter))
-            return false;
+            if (other.setter != null) return false;
+        } else if (!setter.equals(other.setter)) return false;
         return true;
     }
-
 }

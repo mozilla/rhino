@@ -15,7 +15,6 @@ package org.mozilla.javascript;
 
 import java.util.Iterator;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 
 public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 

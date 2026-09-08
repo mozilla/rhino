@@ -58,6 +58,11 @@ class EphemeralSlot<
     }
 
     @Override
+    void setAttributes(int value) {
+        holder.descriptor.setAttributes(map, holder, value);
+    }
+
+    @Override
     Slot<U> copySlot() {
         throw new Error();
     }
@@ -73,17 +78,12 @@ class EphemeralSlot<
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (obj == null)
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
+        if (this == obj) return true;
+        if (obj == null) return false;
+        if (getClass() != obj.getClass()) return false;
         EphemeralSlot other = (EphemeralSlot) obj;
-        if (!holder.equals(other.holder))
-            return false;
-        if (!map.equals(other.map))
-            return false;
+        if (!holder.equals(other.holder)) return false;
+        if (!map.equals(other.map)) return false;
         return true;
     }
 }

@@ -6,7 +6,8 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
     @SuppressWarnings("unchecked")
     static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
             CompactSlot<SimpleDescriptor<U, O>, U, O> slotFrom(Slot<U> oldSlot) {
-        if (oldSlot instanceof CompactSlot cs && cs.getDescriptor() instanceof SimpleDescriptor desc) {
+        if (oldSlot instanceof CompactSlot cs
+                && cs.getDescriptor() instanceof SimpleDescriptor desc) {
             return desc.createSlot(null, null, oldSlot.getAttributes());
         } else {
             return new SimpleDescriptor<U, O>(

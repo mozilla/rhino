@@ -5,7 +5,8 @@ import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 import java.util.Iterator;
 import java.util.Objects;
 
-public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> implements SlotMap<T> {
+public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
+        implements SlotMap<T> {
 
     private final CompactDescriptorMap<T, O> descriptors;
     private final Object[] values;
@@ -15,8 +16,8 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> 
         this.descriptors = new CompactDescriptorMap.Builder<T, O>().build();
         this.values = new Object[0];
         this.owner = owner;
-
     }
+
     public CompactSlotMap(VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
         this.descriptors = descriptors;
         this.values = new Object[descriptors.getStorageSize()];
@@ -282,9 +283,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>> 
         System.err.println("Compact map:");
         while (holders.hasNext()) {
             var holder = holders.next();
-            System.err.printf("    %s, %d : %d = %s\n",
-                    holder.descriptor.getName(), holder.descriptor.getIndexOrHash(),
-                    holder.getOffset(), values[holder.getOffset()]);
+            System.err.printf(
+                    "    %s, %d : %d = %s\n",
+                    holder.descriptor.getName(),
+                    holder.descriptor.getIndexOrHash(),
+                    holder.getOffset(),
+                    values[holder.getOffset()]);
         }
     }
 
