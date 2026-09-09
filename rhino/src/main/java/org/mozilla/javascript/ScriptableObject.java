@@ -479,13 +479,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         // Emulate old behavior where nothing happened if it wasn't actually a Function
         if (isSetter) {
             if (getterOrSetter instanceof Function) {
-                aSlot.setSetter(new AccessorSlot.FunctionSetter(getterOrSetter));
+                aSlot.setSetter(new FunctionSetter(getterOrSetter));
             } else {
                 aSlot.setSetter(null);
             }
         } else {
             if (getterOrSetter instanceof Function) {
-                aSlot.setGetter(new AccessorSlot.FunctionGetter(getterOrSetter));
+                aSlot.setGetter(new FunctionGetter(getterOrSetter));
             } else {
                 aSlot.setGetter(null);
             }
@@ -1492,10 +1492,10 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 getMap().compute(this, propertyName, 0, ScriptableObject::ensureAccessorSlot);
         aSlot.setAttributes(attributes);
         if (getterBox != null) {
-            aSlot.setGetter(new AccessorSlot.MemberBoxGetter(getterBox));
+            aSlot.setGetter(new MemberBoxGetter(getterBox));
         }
         if (setterBox != null) {
-            aSlot.setSetter(new AccessorSlot.MemberBoxSetter(setterBox));
+            aSlot.setSetter(new MemberBoxSetter(setterBox));
         }
     }
 
@@ -1700,11 +1700,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 slot = fslot;
             }
             if (info.getter != NOT_FOUND) {
-                fslot.setGetter(new AccessorSlot.FunctionGetter(info.getter));
+                fslot.setGetter(new FunctionGetter(info.getter));
             }
 
             if (info.setter != NOT_FOUND) {
-                fslot.setSetter(new AccessorSlot.FunctionSetter(info.setter));
+                fslot.setSetter(new FunctionSetter(info.setter));
             }
             fslot.setRawValue(Undefined.instance);
             booleanResult.set(true);

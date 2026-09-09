@@ -28,10 +28,10 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
     AccessorSlot asAccessorSlot() {
         AccessorSlot accessorSlot = new AccessorSlot(this);
         if (getterFunction != null) {
-            accessorSlot.setGetter(new AccessorSlot.FunctionGetter(getterFunction));
+            accessorSlot.setGetter(new FunctionGetter(getterFunction));
         }
         if (setterFunction != null) {
-            accessorSlot.setSetter(new AccessorSlot.FunctionSetter(setterFunction));
+            accessorSlot.setSetter(new FunctionSetter(setterFunction));
         }
         return accessorSlot;
     }
