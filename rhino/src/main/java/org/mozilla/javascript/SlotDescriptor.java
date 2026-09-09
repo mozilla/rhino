@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
 
-public abstract class SlotDescriptor<
+abstract class SlotDescriptor<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>

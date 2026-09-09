@@ -1,6 +1,6 @@
 package org.mozilla.javascript;
 
-public class LambdaAccessorDescriptor<T extends ScriptableObject>
+class LambdaAccessorDescriptor<T extends ScriptableObject>
         extends SlotDescriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
 
     private final ScriptableObject.LambdaGetterFunction getter;

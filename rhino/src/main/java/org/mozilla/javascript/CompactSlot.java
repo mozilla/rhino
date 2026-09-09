@@ -1,6 +1,6 @@
 package org.mozilla.javascript;
 
-public class CompactSlot<
+class CompactSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>

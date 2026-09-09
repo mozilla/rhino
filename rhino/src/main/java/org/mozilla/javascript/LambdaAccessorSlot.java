@@ -11,7 +11,7 @@ package org.mozilla.javascript;
  * implementing properties that behave like standard JavaScript properties, but are implemented with
  * native functionality without the need for reflection.
  */
-public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
+class LambdaAccessorSlot extends StandardSlot<Scriptable> {
     private ScriptableObject.LambdaGetterFunction getter;
     private ScriptableObject.LambdaSetterFunction setter;
     private LambdaFunction getterFunction;

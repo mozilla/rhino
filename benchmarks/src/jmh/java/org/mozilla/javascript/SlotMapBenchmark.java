@@ -1,19 +1,8 @@
-package org.mozilla.javascript.benchmarks;
+package org.mozilla.javascript;
 
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
-import org.mozilla.javascript.CompactDescriptorMap;
-import org.mozilla.javascript.CompactSlotMap;
-import org.mozilla.javascript.EmbeddedSlotMap;
-import org.mozilla.javascript.HashSlotMap;
-import org.mozilla.javascript.NativeObject;
-import org.mozilla.javascript.PropHolder;
-import org.mozilla.javascript.Scriptable;
-import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.Slot;
-import org.mozilla.javascript.SlotMap;
-import org.mozilla.javascript.SlotMapOwner;
 import org.openjdk.jmh.annotations.*;
 
 @OutputTimeUnit(TimeUnit.NANOSECONDS)

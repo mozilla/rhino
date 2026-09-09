@@ -13,7 +13,7 @@ import java.io.Serializable;
  * primitive type or another object. Separate classes are used to represent properties that have
  * various types of getter and setter methods.
  */
-public abstract class Slot<T extends PropHolder<T>> implements Serializable {
+abstract class Slot<T extends PropHolder<T>> implements Serializable {
     Slot() {}
 
     abstract Slot<T> copySlot();
