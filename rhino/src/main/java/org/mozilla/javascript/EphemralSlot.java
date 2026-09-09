@@ -59,7 +59,8 @@ class EphemeralSlot<
 
     @Override
     void setAttributes(int value) {
-        holder.descriptor.setAttributes(map, holder, value);
+        var newDesc = holder.descriptor.setAttributes(map, holder, value);
+        map.replaceDesc(holder.descriptor, newDesc);
     }
 
     @Override

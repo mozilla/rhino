@@ -131,6 +131,11 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         }
     }
 
+    public void replaceDesc(SlotDescriptor<?, T, O> oldDesc, SlotDescriptor<?, T, O> newDesc) {
+        var newMap = replaceReplacingDesc(oldDesc, newDesc);
+        owner.setMap(newMap);
+    }
+
     @Override
     public boolean isEmpty() {
         return descriptors.isEmpty();
