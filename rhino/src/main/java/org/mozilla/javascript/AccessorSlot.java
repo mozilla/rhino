@@ -29,8 +29,24 @@ public class AccessorSlot extends StandardSlot<Scriptable> {
 
     // The Getter and Setter may each be of a different type (JavaScript function, Java
     // function, or neither). So, use an abstraction to distinguish them.
-    transient Getter getter;
-    transient Setter setter;
+    private transient Getter getter;
+    private transient Setter setter;
+
+    Getter getGetter() {
+        return getter;
+    }
+
+    void setGetter(Getter getter) {
+        this.getter = getter;
+    }
+
+    Setter getSetter() {
+        return setter;
+    }
+
+    void setSetter(Setter setter) {
+        this.setter = setter;
+    }
 
     @Override
     boolean isValueSlot() {

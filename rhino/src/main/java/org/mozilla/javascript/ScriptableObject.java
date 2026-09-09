@@ -479,15 +479,15 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         // Emulate old behavior where nothing happened if it wasn't actually a Function
         if (isSetter) {
             if (getterOrSetter instanceof Function) {
-                aSlot.setter = new AccessorSlot.FunctionSetter(getterOrSetter);
+                aSlot.setSetter(new AccessorSlot.FunctionSetter(getterOrSetter));
             } else {
-                aSlot.setter = null;
+                aSlot.setSetter(null);
             }
         } else {
             if (getterOrSetter instanceof Function) {
-                aSlot.getter = new AccessorSlot.FunctionGetter(getterOrSetter);
+                aSlot.setGetter(new AccessorSlot.FunctionGetter(getterOrSetter));
             } else {
-                aSlot.getter = null;
+                aSlot.setGetter(null);
             }
         }
 
@@ -1492,10 +1492,10 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 getMap().compute(this, propertyName, 0, ScriptableObject::ensureAccessorSlot);
         aSlot.setAttributes(attributes);
         if (getterBox != null) {
-            aSlot.getter = new AccessorSlot.MemberBoxGetter(getterBox);
+            aSlot.setGetter(new AccessorSlot.MemberBoxGetter(getterBox));
         }
         if (setterBox != null) {
-            aSlot.setter = new AccessorSlot.MemberBoxSetter(setterBox);
+            aSlot.setSetter(new AccessorSlot.MemberBoxSetter(setterBox));
         }
     }
 
@@ -1700,11 +1700,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 slot = fslot;
             }
             if (info.getter != NOT_FOUND) {
-                fslot.getter = new AccessorSlot.FunctionGetter(info.getter);
+                fslot.setGetter(new AccessorSlot.FunctionGetter(info.getter));
             }
 
             if (info.setter != NOT_FOUND) {
-                fslot.setter = new AccessorSlot.FunctionSetter(info.setter);
+                fslot.setSetter(new AccessorSlot.FunctionSetter(info.setter));
             }
             fslot.setRawValue(Undefined.instance);
             booleanResult.set(true);
