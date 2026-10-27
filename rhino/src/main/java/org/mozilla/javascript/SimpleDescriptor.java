@@ -42,7 +42,7 @@ public class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>
             U start,
             boolean isThrow) {
         if ((slot.getAttributes() & ScriptableObject.READONLY) != 0) {
-            if (isThrow) {
+            if ((slot.getAttributes() & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
             }
             return true;
