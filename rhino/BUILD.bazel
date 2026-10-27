@@ -21,6 +21,16 @@ java_test_suite(
         "//:rhino-test.config",
     ],
     javacopts = TEST_OPTS,
+    # Required for reflection-based tests (e.g., FEATURE_ENHANCED_JAVA_ACCESS),
+    # mirroring the flags used by the tests module
+    jvm_flags = [
+        "--add-opens",
+        "java.desktop/javax.swing.table=ALL-UNNAMED",
+        "--add-opens",
+        "java.base/java.util=ALL-UNNAMED",
+        "--add-opens",
+        "java.base/java.lang=ALL-UNNAMED",
+    ],
     resources = glob(["src/test/resources/**"]),
     runner = "junit5",
     test_suffixes = ["Test.java"],

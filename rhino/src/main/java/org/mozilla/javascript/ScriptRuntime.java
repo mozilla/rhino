@@ -200,6 +200,7 @@ public class ScriptRuntime {
     public static final Class<VarScope> VarScopeClass = VarScope.class;
 
     private static final Object LIBRARY_SCOPE_KEY = "LIBRARY_SCOPE";
+    private static final Object JAVA_ACCESS_KEY = "JAVA_ACCESS";
 
     public static boolean isRhinoRuntimeType(Class<?> cl) {
         if (cl.isPrimitive()) {
@@ -351,6 +352,9 @@ public class ScriptRuntime {
 
     private static TopLevel initStandardObjectsInt(Context cx, TopLevel scope, boolean sealed) {
         TopLevel s = initSafeStandardObjects(cx, scope, sealed);
+        // Mark scopes with direct access to Java classes so that error objects may expose the
+        // underlying Java exception; see javaAccessAllowed().
+        s.associateValue(JAVA_ACCESS_KEY, Boolean.TRUE);
 
         // These depend on the legacy initialization behavior of the lazy loading mechanism
         new LazilyLoadedCtor<>(
@@ -5218,6 +5222,7 @@ public class ScriptRuntime {
             VarScope scope) {
         Object obj;
         boolean cacheObj;
+        boolean javaAccess = javaAccessAllowed(scope);
 
         getObj:
         if (t instanceof JavaScriptException) {
@@ -5294,7 +5299,7 @@ public class ScriptRuntime {
                 ((NativeError) errorObject).setStackProvider(re);
             }
 
-            if (javaException != null && isVisible(cx, javaException)) {
+            if (javaException != null && javaAccess && isVisible(cx, javaException)) {
                 Object wrap = cx.getWrapFactory().wrap(cx, scope, javaException, TypeInfo.NONE);
                 ScriptableObject.defineProperty(
                         errorObject,
@@ -5304,7 +5309,7 @@ public class ScriptRuntime {
                                 | ScriptableObject.READONLY
                                 | ScriptableObject.DONTENUM);
             }
-            if (isVisible(cx, re)) {
+            if (javaAccess && isVisible(cx, re)) {
                 Object wrap = cx.getWrapFactory().wrap(cx, scope, re, TypeInfo.NONE);
                 ScriptableObject.defineProperty(
                         errorObject,
@@ -5323,7 +5328,7 @@ public class ScriptRuntime {
             catchScope.defineProperty(exceptionName, obj, ScriptableObject.PERMANENT);
         }
 
-        if (cx.hasFeature(Context.FEATURE_ENHANCED_JAVA_ACCESS) && isVisible(cx, t)) {
+        if (javaAccess && cx.hasFeature(Context.FEATURE_ENHANCED_JAVA_ACCESS) && isVisible(cx, t)) {
             // Add special Rhino object __exception__ defined in the catch
             // scope that can be used to retrieve the Java exception associated
             // with the JavaScript exception (to get stack trace info, etc.)
@@ -5340,6 +5345,7 @@ public class ScriptRuntime {
     }
 
     public static Scriptable wrapException(Throwable t, VarScope scope, Context cx) {
+        boolean javaAccess = javaAccessAllowed(scope);
         RhinoException re;
         String errorName;
         String errorMsg;
@@ -5393,7 +5399,7 @@ public class ScriptRuntime {
             ((NativeError) errorObject).setStackProvider(re);
         }
 
-        if (javaException != null && isVisible(cx, javaException)) {
+        if (javaException != null && javaAccess && isVisible(cx, javaException)) {
             Object wrap = cx.getWrapFactory().wrap(cx, scope, javaException, TypeInfo.NONE);
             ScriptableObject.defineProperty(
                     errorObject,
@@ -5403,7 +5409,7 @@ public class ScriptRuntime {
                             | ScriptableObject.READONLY
                             | ScriptableObject.DONTENUM);
         }
-        if (isVisible(cx, re)) {
+        if (javaAccess && isVisible(cx, re)) {
             Object wrap = cx.getWrapFactory().wrap(cx, scope, re, TypeInfo.NONE);
             ScriptableObject.defineProperty(
                     errorObject,
@@ -5419,6 +5425,17 @@ public class ScriptRuntime {
     private static boolean isVisible(Context cx, Object obj) {
         ClassShutter shutter = cx.getClassShutter();
         return shutter == null || shutter.visibleToScripts(obj.getClass().getName());
+    }
+
+    /**
+     * Returns true if the scope was initialized with {@link #initStandardObjects}, which gives
+     * scripts direct access to Java classes. Error objects in scopes without such access (e.g.
+     * created via {@link #initSafeStandardObjects}) must not expose the underlying Java exception,
+     * because the LiveConnect wrapper would allow scripts to reach arbitrary Java classes via
+     * getClass().
+     */
+    private static boolean javaAccessAllowed(VarScope scope) {
+        return ScriptableObject.getTopScopeValue(scope, JAVA_ACCESS_KEY) != null;
     }
 
     public static VarScope enterWith(Object obj, Context cx, VarScope scope) {

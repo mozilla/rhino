@@ -1095,6 +1095,10 @@ public class Context implements Closeable {
      *
      * <p>This method does not affect the Context it is called upon.
      *
+     * <p>Error objects for exceptions caught in scripts running in this scope do not expose the
+     * underlying Java exception; the non-standard {@code rhinoException} and {@code javaException}
+     * properties are not attached to them.
+     *
      * @return the initialized scope
      */
     public final TopLevel initSafeStandardObjects() {
@@ -1137,6 +1141,10 @@ public class Context implements Closeable {
      * scope.
      *
      * <p>This method does not affect the Context it is called upon.
+     *
+     * <p>Error objects for exceptions caught in scripts running in this scope do not expose the
+     * underlying Java exception; the non-standard {@code rhinoException} and {@code javaException}
+     * properties are not attached to them.
      *
      * @param scope the scope to initialize, or null, in which case a new object will be created to
      *     serve as the scope
@@ -1195,6 +1203,10 @@ public class Context implements Closeable {
      * is sealed cannot have properties added, changed, or removed. This is useful to create a
      * "superglobal" that can be shared among several top-level objects. Note that sealing is not
      * allowed in the current ECMA/ISO language specification, but is likely for the next version.
+     *
+     * <p>Error objects for exceptions caught in scripts running in this scope do not expose the
+     * underlying Java exception; the non-standard {@code rhinoException} and {@code javaException}
+     * properties are not attached to them.
      *
      * @param scope the scope to initialize, or null, in which case a new object will be created to
      *     serve as the scope
