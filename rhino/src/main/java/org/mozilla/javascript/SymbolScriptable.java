@@ -20,7 +20,4 @@ public interface SymbolScriptable {
 
     /** Return true if the specified property exists. */
     boolean has(SymbolKey key, Scriptable start);
-
-    /** Add a new property to to the object. */
-    void put(SymbolKey key, Scriptable start, Object value);
 }

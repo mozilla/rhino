@@ -5762,10 +5762,8 @@ public class ScriptRuntime {
             Object value = propertyValues[i];
 
             if (getterSetter == 0) {
-                if (id instanceof SymbolKey) {
-                    SymbolKey sym = (SymbolKey) id;
-                    SymbolScriptable so = (SymbolScriptable) object;
-                    so.put(sym, object, value);
+                if (id instanceof SymbolKey sym) {
+                    object.put(sym, object, value);
                 } else if (id instanceof Integer && ((Integer) id) >= 0) {
                     int index = (Integer) id;
                     object.put(index, object, value);

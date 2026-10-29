@@ -548,9 +548,8 @@ public class NativeObject extends ScriptableObject implements Map {
                 arg,
                 (rawKey, value) -> {
                     Object key = ScriptRuntime.toPropertyKey(rawKey);
-                    if (ScriptRuntime.isSymbol(key)) {
-                        ScriptableObject.ensureSymbolScriptable(obj)
-                                .put((SymbolKey) key, obj, value);
+                    if (key instanceof SymbolKey && obj instanceof SymbolScriptable) {
+                        obj.put((SymbolKey) key, obj, value);
                     } else {
                         StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key);
                         if (id.stringId == null) {
