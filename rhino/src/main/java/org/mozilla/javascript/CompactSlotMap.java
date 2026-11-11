@@ -8,6 +8,9 @@ import java.util.Objects;
 public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         implements SlotMap<T> {
 
+    // Adding a descriptor copies the descriptor map, so large maps are promoted to a hash map.
+    private static final int MAX_COMPACT_SIZE = SlotMapOwner.LARGE_HASH_SIZE;
+
     private final CompactDescriptorMap<T, O> descriptors;
     private final Object[] values;
     private final O owner;
@@ -41,7 +44,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     private void createNewEntry(SlotMapOwner<T> owner, Slot<T> newSlot) {
-        if (newSlot instanceof CompactSlot) {
+        if (newSlot instanceof CompactSlot && descriptors.size() < MAX_COMPACT_SIZE) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
             var newMap = replaceAddingDesc(cs.getDescriptor());
@@ -49,16 +52,13 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             holder.descriptor.copyValues(cs, holder, newMap);
             owner.setMap(newMap);
         } else {
-            var map = new EmbeddedSlotMap<T>(dirtySize());
-            var holders = descriptors.holders();
-            while (holders.hasNext()) {
-                var holder = holders.next();
-                var slot = holder.getDescriptor().createSlot(null, null, 0);
-                // create the slot, fill in raw values.
-            }
-            owner.setMap(map);
-            // Make an embedded slot map and add all the slots.
+            owner.setMap(promote(newSlot));
         }
+    }
+
+    /** Create a non-compact map containing copies of all of this map's slots and newSlot. */
+    protected SlotMap<T> promote(Slot<T> newSlot) {
+        return new HashSlotMap<>(this, newSlot);
     }
 
     @Override
@@ -146,6 +146,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
+        } else if (descriptors.size() >= MAX_COMPACT_SIZE) {
+            var newSlot =
+                    new SimpleDescriptor<T, O>(key, index, (short) attributes)
+                            .createSlot(null, null, attributes);
+            owner.setMap(promote(newSlot));
+            return newSlot;
         } else {
             var newDesc = new SimpleDescriptor<T, O>(key, index, (short) attributes);
             var newMap = replaceAddingDesc(newDesc);

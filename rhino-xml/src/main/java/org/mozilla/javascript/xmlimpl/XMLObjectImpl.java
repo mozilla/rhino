@@ -92,8 +92,9 @@ abstract class XMLObjectImpl extends XMLObject {
                 .withMethod(PROTO, "valueOf", 0, XMLObjectImpl::js_valueOf);
     }
 
-    public static <T extends XMLObjectImpl> ClassDescriptor.Builder<T> populateConstructorDescriptor(
-            ClassDescriptor.Builder<T> builder) {
+    public static <T extends XMLObjectImpl>
+            ClassDescriptor.Builder<T> populateConstructorDescriptor(
+                    ClassDescriptor.Builder<T> builder) {
         return builder.withMethod(CTOR, "defaultSettings", 0, XMLObjectImpl::js_defaultSettings)
                 .withMethod(CTOR, "settings", 0, XMLObjectImpl::js_settings)
                 .withMethod(CTOR, "setSettings", 0, XMLObjectImpl::js_setSettings)

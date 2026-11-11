@@ -11,6 +11,9 @@ import static org.mozilla.javascript.ScriptableObject.LEGACY_CONST;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 
 import java.io.Serial;
+import java.util.Arrays;
+import java.util.concurrent.locks.StampedLock;
+import org.mozilla.javascript.ast.FunctionNode;
 
 /**
  * This class implements the activation object.
@@ -39,6 +42,65 @@ public final class NativeCall extends DeclarationScope {
 
         this.originalArgs = (args == null) ? ScriptRuntime.emptyArgs : args;
 
+        var desc = function.getDescriptor();
+        if (argsHasRest == desc.hasRestArg()
+                && requiresArgumentObject == desc.requiresArgumentObject()
+                && isArrow == (desc.getFunctionType() == FunctionNode.ARROW_FUNCTION)) {
+            initFromDescriptorMap(desc, cx, scope, originalArgs, argsHasRest);
+        } else {
+            initFromProperties(
+                    cx, scope, originalArgs, isArrow, argsHasRest, requiresArgumentObject);
+        }
+    }
+
+    private void initFromDescriptorMap(
+            JSDescriptor<JSFunction> desc,
+            Context cx,
+            VarScope scope,
+            Object[] args,
+            boolean argsHasRest) {
+        var descriptors = desc.getActivationMap(cx.getLanguageVersion() >= Context.VERSION_ES6);
+        if (descriptors.isEmpty()) {
+            return;
+        }
+        Object[] values = new Object[descriptors.getStorageSize()];
+        Arrays.fill(values, Undefined.instance);
+
+        int paramCount = function.getParamCount();
+        for (int i = 0; i < paramCount; ++i) {
+            values[descriptors.query(function.getParamOrVarName(i), 0).getOffset()] =
+                    i < args.length ? args[i] : Undefined.instance;
+        }
+        if (argsHasRest) {
+            Object[] vals;
+            if (args.length >= paramCount) {
+                vals = new Object[args.length - paramCount];
+                System.arraycopy(args, paramCount, vals, 0, args.length - paramCount);
+            } else {
+                vals = ScriptRuntime.emptyArgs;
+            }
+            values[descriptors.query(function.getParamOrVarName(paramCount), 0).getOffset()] =
+                    cx.newArray(scope, vals);
+        }
+
+        if (cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS)) {
+            setMap(new ThreadSafeCompactSlotMap<>(descriptors, this, values, new StampedLock()));
+        } else {
+            setMap(new CompactSlotMap<>(descriptors, this, values));
+        }
+
+        if (desc.activationHasArgumentsObject()) {
+            values[descriptors.query("arguments", 0).getOffset()] = new Arguments(this, cx);
+        }
+    }
+
+    private void initFromProperties(
+            Context cx,
+            VarScope scope,
+            Object[] args,
+            boolean isArrow,
+            boolean argsHasRest,
+            boolean requiresArgumentObject) {
         // initialize values of arguments
         int paramAndVarCount = function.getParamAndVarCount();
         int paramCount = function.getParamCount();

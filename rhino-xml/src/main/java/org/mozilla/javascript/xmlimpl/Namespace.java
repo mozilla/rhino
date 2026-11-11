@@ -29,8 +29,12 @@ class Namespace extends ScriptableObject {
     private static final ClassDescriptor<Namespace> DESCRIPTOR;
 
     private static final SlotMapDescriptor<Scriptable, Namespace> INSTANCE_DESCRIPTOR =
-            startingWith(builtInDesc("prefix", Namespace::getPrefix, PERMANENT | READONLY), PERMANENT | READONLY)
-                    .withSlot(builtInDesc("uri", Namespace::getURI, PERMANENT | READONLY), PERMANENT | READONLY)
+            startingWith(
+                            builtInDesc("prefix", Namespace::getPrefix, PERMANENT | READONLY),
+                            PERMANENT | READONLY)
+                    .withSlot(
+                            builtInDesc("uri", Namespace::getURI, PERMANENT | READONLY),
+                            PERMANENT | READONLY)
                     .build();
 
     static {

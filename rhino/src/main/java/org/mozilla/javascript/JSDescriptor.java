@@ -1,5 +1,9 @@
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.ScriptableObject.CONST;
+import static org.mozilla.javascript.ScriptableObject.LEGACY_CONST;
+import static org.mozilla.javascript.ScriptableObject.PERMANENT;
+
 import java.io.IOException;
 import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
@@ -8,7 +12,9 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.mozilla.javascript.ast.FunctionNode;
@@ -58,6 +64,10 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
     private final SecurityController securityController;
     private final Object securityDomain;
     private final int functionType;
+    private final boolean activationHasArgumentsObject;
+
+    private transient volatile CompactDescriptorMap<VarScope, NativeCall> activationMap;
+    private transient volatile CompactDescriptorMap<VarScope, NativeCall> legacyActivationMap;
 
     public JSDescriptor(
             JSCode<T> code,
@@ -131,6 +141,9 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         this.securityController = securityController;
         this.securityDomain = securityDomain;
         this.functionType = functionType;
+        this.activationHasArgumentsObject =
+                computeActivationHasArgumentsObject(
+                        requiresArgumentObject, functionType, paramAndVarNames, paramCount);
     }
 
     public JSCode<T> getCode() {
@@ -239,6 +252,80 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
     @Override
     public String getParamOrVarName(int index) {
         return paramAndVarNames[index];
+    }
+
+    /**
+     * Returns the descriptors for the properties of an activation ({@link NativeCall}) of this
+     * function: the parameters, then {@code arguments} if required, then the variables. Variables
+     * which share their name with a function statement are omitted as they are defined when the
+     * function statements are initialised.
+     */
+    CompactDescriptorMap<VarScope, NativeCall> getActivationMap(boolean es6Const) {
+        var map = es6Const ? activationMap : legacyActivationMap;
+        if (map == null) {
+            map = buildActivationMap(es6Const);
+            if (es6Const) {
+                activationMap = map;
+            } else {
+                legacyActivationMap = map;
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Whether an activation of this function defines {@code arguments} as the arguments object,
+     * rather than it being absent or shadowed by a parameter.
+     */
+    boolean activationHasArgumentsObject() {
+        return activationHasArgumentsObject;
+    }
+
+    private static boolean computeActivationHasArgumentsObject(
+            boolean requiresArgumentObject,
+            int functionType,
+            String[] paramAndVarNames,
+            int paramCount) {
+        if (!requiresArgumentObject || functionType == FunctionNode.ARROW_FUNCTION) {
+            return false;
+        }
+        for (int i = 0; i < paramCount; i++) {
+            if ("arguments".equals(paramAndVarNames[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private CompactDescriptorMap<VarScope, NativeCall> buildActivationMap(boolean es6Const) {
+        var builder = new CompactDescriptorMap.Builder<VarScope, NativeCall>();
+        var defined = new HashSet<String>();
+        for (int i = 0; i < paramCount; i++) {
+            addActivationProperty(builder, defined, paramAndVarNames[i], PERMANENT);
+        }
+        if (activationHasArgumentsObject()) {
+            addActivationProperty(builder, defined, "arguments", PERMANENT);
+        }
+        int constAttrs = es6Const ? CONST : LEGACY_CONST;
+        for (int i = paramCount; i < paramAndVarCount; i++) {
+            String name = paramAndVarNames[i];
+            if (paramIsConst[i]) {
+                addActivationProperty(builder, defined, name, constAttrs);
+            } else if (hasNoFunctionStatementNamed(name)) {
+                addActivationProperty(builder, defined, name, PERMANENT);
+            }
+        }
+        return builder.build();
+    }
+
+    private static void addActivationProperty(
+            CompactDescriptorMap.Builder<VarScope, NativeCall> builder,
+            Set<String> defined,
+            String name,
+            int attributes) {
+        if (defined.add(name)) {
+            builder.withDescriptor(new SimpleDescriptor<>(name, 0, (short) attributes));
+        }
     }
 
     public boolean hasDefaultParameters() {

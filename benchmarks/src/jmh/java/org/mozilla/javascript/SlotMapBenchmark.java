@@ -2,7 +2,6 @@ package org.mozilla.javascript;
 
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
-
 import org.openjdk.jmh.annotations.*;
 
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
@@ -163,7 +162,6 @@ public class SlotMapBenchmark {
         return slot;
     }
 
-
     @Benchmark
     @OperationsPerInvocation(100)
     public Object hashQueryValue100Entries(HashState state) {
@@ -188,7 +186,8 @@ public class SlotMapBenchmark {
     }
 
     /** Insert a random key and value into the map */
-    private static <T extends PropHolder<T>> String insertRandomEntry(SlotMapOwner<T> owner, SlotMap<T> map) {
+    private static <T extends PropHolder<T>> String insertRandomEntry(
+            SlotMapOwner<T> owner, SlotMap<T> map) {
         String key = makeRandomString();
         Slot<T> slot = map.modify(owner, key, 0, 0);
         slot.setValue(key, null, null);
@@ -200,9 +199,11 @@ public class SlotMapBenchmark {
         final NativeObject emptyOnwer = new NativeObject();
         final NativeObject size10Onwer = new NativeObject();
         final NativeObject size100Onwer = new NativeObject();
-        final CompactSlotMap<Scriptable, ScriptableObject> emptyMap = new CompactSlotMap<>(emptyOnwer);
+        final CompactSlotMap<Scriptable, ScriptableObject> emptyMap =
+                new CompactSlotMap<>(emptyOnwer);
         CompactSlotMap<Scriptable, ScriptableObject> size10Map = new CompactSlotMap<>(size10Onwer);
-        CompactSlotMap<Scriptable, ScriptableObject> size100Map = new CompactSlotMap<>(size100Onwer);
+        CompactSlotMap<Scriptable, ScriptableObject> size100Map =
+                new CompactSlotMap<>(size100Onwer);
 
         final String[] randomKeys = new String[100];
         String size100LastKey;
@@ -237,7 +238,7 @@ public class SlotMapBenchmark {
     @OperationsPerInvocation(100)
     public Object compactInsert1Key(CompactState state) {
         var obj = new NativeObject();
-        obj.setMap(new CompactSlotMap<Scriptable,ScriptableObject>(null, EMPTY_DESCS, obj));
+        obj.setMap(new CompactSlotMap<Scriptable, ScriptableObject>(null, EMPTY_DESCS, obj));
         Slot<Scriptable> newSlot = null;
         for (int i = 0; i < 100; i++) {
             newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);

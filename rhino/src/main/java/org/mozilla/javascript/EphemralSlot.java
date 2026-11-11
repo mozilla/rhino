@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
+
 class EphemeralSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
@@ -65,7 +67,22 @@ class EphemeralSlot<
 
     @Override
     Slot<U> copySlot() {
-        throw new Error();
+        var desc = getDescriptor();
+        var slot = desc.createSlot(null, null, getAttributes());
+        if (desc.requiredStorage() > 0) {
+            slot.setRawValue(getRawValue());
+            if (desc.requiredStorage() == 3 && slot instanceof Slot3) {
+                var s3 = (Slot3) slot;
+                s3.setRawValue2(getRawValue2());
+                s3.setRawValue3(getRawValue3());
+            }
+        }
+        return slot;
+    }
+
+    @Serial
+    private Object writeReplace() {
+        return copySlot();
     }
 
     @Override

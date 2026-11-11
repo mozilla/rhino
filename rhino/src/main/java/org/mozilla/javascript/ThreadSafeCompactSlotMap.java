@@ -159,6 +159,11 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
+    protected SlotMap<T> promote(Slot<T> newSlot) {
+        return new ThreadSafeHashSlotMap<>(lock, this, newSlot);
+    }
+
+    @Override
     protected ThreadSafeCompactSlotMap<T, O> copyMap(
             CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
         return new ThreadSafeCompactSlotMap<>(descriptors, owner, values, lock);
