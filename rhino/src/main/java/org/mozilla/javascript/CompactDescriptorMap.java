@@ -28,8 +28,18 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     int hwm;
     boolean hasIndex = false;
 
-    private SlotDescriptor<?, U, O> successorSlot;
-    private CompactDescriptorMap<U, O> succeessorMap;
+    // Maps may be shared between threads, so the cached successor is published as a single object.
+    private volatile Successor<U, O> successor;
+
+    private static final class Successor<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
+        final SlotDescriptor<?, U, O> descriptor;
+        final CompactDescriptorMap<U, O> map;
+
+        Successor(SlotDescriptor<?, U, O> descriptor, CompactDescriptorMap<U, O> map) {
+            this.descriptor = descriptor;
+            this.map = map;
+        }
+    }
 
     // initial table size, must be a power of 2
     private static final int INITIAL_SLOT_SIZE = 4;
@@ -165,13 +175,14 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     }
 
     public CompactDescriptorMap<U, O> adding(SlotDescriptor<?, U, O> newDesc) {
-        if (!newDesc.equals(successorSlot)) {
-            var builder = Builder.startingWith(this);
-            builder = builder.withDescriptor(newDesc);
-            successorSlot = newDesc;
-            succeessorMap = builder.build();
+        var s = successor;
+        if (s == null || !newDesc.equals(s.descriptor)) {
+            s =
+                    new Successor<>(
+                            newDesc, Builder.startingWith(this).withDescriptor(newDesc).build());
+            successor = s;
         }
-        return succeessorMap;
+        return s.map;
     }
 
     public static class Builder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {

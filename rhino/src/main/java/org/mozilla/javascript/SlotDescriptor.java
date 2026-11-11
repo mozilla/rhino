@@ -115,6 +115,22 @@ abstract class SlotDescriptor<
 
     public abstract short requiredStorage();
 
+    Function getGetterFunction(ACompactSlot<T, U, O> slot, String name, U start) {
+        return null;
+    }
+
+    Function getSetterFunction(ACompactSlot<T, U, O> slot, String name, U start) {
+        return null;
+    }
+
+    boolean isSameGetterFunction(ACompactSlot<T, U, O> slot, Object function) {
+        return false;
+    }
+
+    boolean isSameSetterFunction(ACompactSlot<T, U, O> slot, Object function) {
+        return false;
+    }
+
     protected void throwNoSetterException(U start, Object newValue) {
         Context cx = Context.getContext();
         if (cx.isStrictMode()

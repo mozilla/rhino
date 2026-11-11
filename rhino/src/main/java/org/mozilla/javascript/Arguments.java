@@ -7,6 +7,7 @@
 package org.mozilla.javascript;
 
 import java.io.Serial;
+import java.util.concurrent.locks.StampedLock;
 
 /**
  * This class implements the "arguments" object.
@@ -34,6 +35,51 @@ class Arguments extends ScriptableObject {
     // it indicates deleted index, in which case super class is queried.
     private Object[] args;
 
+    private static final CompactDescriptorMap<Scriptable, Arguments> SLOPPY_MAP =
+            buildMap(false, false);
+    private static final CompactDescriptorMap<Scriptable, Arguments> STRICT_MAP =
+            buildMap(true, false);
+    // Strict mode for language versions up to 1.8 also poisons "caller".
+    private static final CompactDescriptorMap<Scriptable, Arguments> LEGACY_STRICT_MAP =
+            buildMap(true, true);
+
+    private static final int ITERATOR_OFFSET = offset(SLOPPY_MAP, SymbolKey.ITERATOR);
+    private static final int LENGTH_OFFSET = offset(SLOPPY_MAP, "length");
+    private static final int SLOPPY_CALLEE_OFFSET = offset(SLOPPY_MAP, "callee");
+    private static final int STRICT_CALLEE_OFFSET = offset(STRICT_MAP, "callee");
+    private static final int LEGACY_STRICT_CALLER_OFFSET = offset(LEGACY_STRICT_MAP, "caller");
+    private static final int LEGACY_STRICT_CALLEE_OFFSET = offset(LEGACY_STRICT_MAP, "callee");
+
+    private static CompactDescriptorMap<Scriptable, Arguments> buildMap(
+            boolean strict, boolean poisonCaller) {
+        var builder = new CompactDescriptorMap.Builder<Scriptable, Arguments>();
+        builder.withDescriptor(new SimpleDescriptor<>(SymbolKey.ITERATOR, 0, (short) DONTENUM));
+        builder.withDescriptor(new SimpleDescriptor<>("length", 0, (short) DONTENUM));
+        if (strict) {
+            // ECMAScript2015
+            // 9.4.4.6 CreateUnmappedArgumentsObject(argumentsList)
+            //   8. Perform DefinePropertyOrThrow(obj, "caller", PropertyDescriptor {[[Get]]:
+            // %ThrowTypeError%,
+            //      [[Set]]: %ThrowTypeError%, [[Enumerable]]: false, [[Configurable]]: false}).
+            //   9. Perform DefinePropertyOrThrow(obj, "callee", PropertyDescriptor {[[Get]]:
+            // %ThrowTypeError%,
+            //      [[Set]]: %ThrowTypeError%, [[Enumerable]]: false, [[Configurable]]: false}).
+            if (poisonCaller) {
+                builder.withDescriptor(
+                        new AccessorDescriptor<>("caller", 0, (short) (DONTENUM | PERMANENT)));
+            }
+            builder.withDescriptor(
+                    new AccessorDescriptor<>("callee", 0, (short) (DONTENUM | PERMANENT)));
+        } else {
+            builder.withDescriptor(new SimpleDescriptor<>("callee", 0, (short) DONTENUM));
+        }
+        return builder.build();
+    }
+
+    private static int offset(CompactDescriptorMap<Scriptable, Arguments> map, Object key) {
+        return map.query(key, 0).getOffset();
+    }
+
     public Arguments(NativeCall activation, Context cx) {
         this.activation = activation;
 
@@ -47,40 +93,44 @@ class Arguments extends ScriptableObject {
         JSFunction f = activation.function;
         calleeObj = f;
 
-        var iter =
-                TopLevel.getBuiltinPrototype(
-                        ScriptableObject.getTopLevelScope(parent), TopLevel.Builtins.Array);
-
-        defineProperty(SymbolKey.ITERATOR, iter.get("values", iter), ScriptableObject.DONTENUM);
-        defineProperty("length", lengthObj, ScriptableObject.DONTENUM);
-
+        CompactDescriptorMap<Scriptable, Arguments> descriptors;
+        Object[] values;
         if (f.isStrict()) {
-            // ECMAScript2015
-            // 9.4.4.6 CreateUnmappedArgumentsObject(argumentsList)
-            //   8. Perform DefinePropertyOrThrow(obj, "caller", PropertyDescriptor {[[Get]]:
-            // %ThrowTypeError%,
-            //      [[Set]]: %ThrowTypeError%, [[Enumerable]]: false, [[Configurable]]: false}).
-            //   9. Perform DefinePropertyOrThrow(obj, "callee", PropertyDescriptor {[[Get]]:
-            // %ThrowTypeError%,
-            //      [[Set]]: %ThrowTypeError%, [[Enumerable]]: false, [[Configurable]]: false}).
             BaseFunction typeErrorThrower = ScriptRuntime.typeErrorThrower(cx);
-            int version = cx.getLanguageVersion();
-            if (version <= Context.VERSION_1_8) {
-                setGetterOrSetter("caller", 0, typeErrorThrower, true);
-                setGetterOrSetter("caller", 0, typeErrorThrower, false);
-                setGetterOrSetter("callee", 0, typeErrorThrower, true);
-                setGetterOrSetter("callee", 0, typeErrorThrower, false);
-                setAttributes("caller", DONTENUM | PERMANENT);
-                setAttributes("callee", DONTENUM | PERMANENT);
+            if (cx.getLanguageVersion() <= Context.VERSION_1_8) {
+                descriptors = LEGACY_STRICT_MAP;
+                values = new Object[descriptors.getStorageSize()];
+                setThrowingAccessor(values, LEGACY_STRICT_CALLER_OFFSET, typeErrorThrower);
+                setThrowingAccessor(values, LEGACY_STRICT_CALLEE_OFFSET, typeErrorThrower);
             } else {
-                setGetterOrSetter("callee", 0, typeErrorThrower, true);
-                setGetterOrSetter("callee", 0, typeErrorThrower, false);
-                setAttributes("callee", DONTENUM | PERMANENT);
+                descriptors = STRICT_MAP;
+                values = new Object[descriptors.getStorageSize()];
+                setThrowingAccessor(values, STRICT_CALLEE_OFFSET, typeErrorThrower);
             }
             calleeObj = null;
         } else {
-            defineProperty("callee", calleeObj, ScriptableObject.DONTENUM);
+            descriptors = SLOPPY_MAP;
+            values = new Object[descriptors.getStorageSize()];
+            values[SLOPPY_CALLEE_OFFSET] = calleeObj;
         }
+
+        var iter =
+                TopLevel.getBuiltinPrototype(
+                        ScriptableObject.getTopLevelScope(parent), TopLevel.Builtins.Array);
+        values[ITERATOR_OFFSET] = iter.get("values", iter);
+        values[LENGTH_OFFSET] = lengthObj;
+
+        if (cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS)) {
+            setMap(new ThreadSafeCompactSlotMap<>(descriptors, this, values, new StampedLock()));
+        } else {
+            setMap(new CompactSlotMap<>(descriptors, this, values));
+        }
+    }
+
+    private static void setThrowingAccessor(Object[] values, int offset, BaseFunction thrower) {
+        values[offset] = Undefined.instance;
+        values[offset + 1] = new FunctionGetter(thrower);
+        values[offset + 2] = new FunctionSetter(thrower);
     }
 
     /** Arguments provides an own indexed property for every argument it holds. */

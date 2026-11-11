@@ -54,6 +54,26 @@ abstract class ACompactSlot<
     }
 
     @Override
+    Function getGetterFunction(String name, U start) {
+        return getDescriptor().getGetterFunction(this, name, start);
+    }
+
+    @Override
+    Function getSetterFunction(String name, U start) {
+        return getDescriptor().getSetterFunction(this, name, start);
+    }
+
+    @Override
+    boolean isSameGetterFunction(Object function) {
+        return getDescriptor().isSameGetterFunction(this, function);
+    }
+
+    @Override
+    boolean isSameSetterFunction(Object function) {
+        return getDescriptor().isSameSetterFunction(this, function);
+    }
+
+    @Override
     public final boolean keyMatches(Object key, int indexOrHash) {
         return indexOrHash == getDescriptor().getIndexOrHash()
                 && Objects.equals(getDescriptor().getName(), key);

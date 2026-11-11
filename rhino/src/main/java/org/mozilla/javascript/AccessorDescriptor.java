@@ -78,9 +78,10 @@ class AccessorDescriptor<T extends ScriptableObject>
         if (setter == null) {
             if (getGetter(slot) != null) {
                 slot.throwNoSetterException(start, value);
+                return true;
             }
         } else {
-            setter.setValue(value, owner, start);
+            return setter.setValue(value, owner, start);
         }
         return super.setValue(slot, value, owner, start, isThrow);
     }
@@ -97,9 +98,10 @@ class AccessorDescriptor<T extends ScriptableObject>
         if (setter == null) {
             if (getGetter(map, holder) != null) {
                 throwNoSetterException(start, value);
+                return true;
             }
         } else {
-            setter.setValue(value, owner, start);
+            return setter.setValue(value, owner, start);
         }
         return super.setValue(map, holder, value, owner, start, isThrow);
     }
@@ -119,14 +121,46 @@ class AccessorDescriptor<T extends ScriptableObject>
     @Override
     public PropertyDescriptor getPropertyDescriptor(
             ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Context cx, Scriptable start) {
-        int attr = slot.getAttributes();
+        return buildPropertyDescriptor(getGetter(slot), getSetter(slot), cx, start);
+    }
+
+    @Override
+    public PropertyDescriptor getPropertyDescriptor(
+            CompactSlotMap<Scriptable, T> map,
+            DescriptorHolder<Scriptable, T> holder,
+            Context cx,
+            Scriptable start) {
+        return buildPropertyDescriptor(getGetter(map, holder), getSetter(map, holder), cx, start);
+    }
+
+    // This must match AccessorSlot.getPropertyDescriptor.
+    private PropertyDescriptor buildPropertyDescriptor(
+            Getter getter, Setter setter, Context cx, Scriptable start) {
+        int attr = getAttributes();
         PropertyDescriptor desc;
         boolean es6 = cx.getLanguageVersion() >= Context.VERSION_ES6;
+        if (es6) {
+            desc = new PropertyDescriptor(ScriptableObject.NOT_FOUND, attr, false);
+            if (getter == null && setter == null) {
+                desc.writable = (attr & ScriptableObject.READONLY) == 0;
+            }
+        } else {
+            desc =
+                    new PropertyDescriptor(
+                            ScriptableObject.NOT_FOUND, attr, getter == null && setter == null);
+        }
 
-        desc = new PropertyDescriptor(ScriptableObject.NOT_FOUND, attr, false);
-        desc.getter = getGetter(slot);
-        var setter = getSetter(slot);
-        desc.setter = setter != null ? setter : Undefined.instance;
+        String fName = getName() == null ? "f" : getName().toString();
+        if (getter != null) {
+            Function f = getter.asGetterFunction(fName, start);
+            desc.getter = f == null ? Undefined.instance : f;
+        }
+        if (setter != null) {
+            Function f = setter.asSetterFunction(fName, start);
+            desc.setter = f == null ? Undefined.instance : f;
+        } else if (es6) {
+            desc.setter = Undefined.instance;
+        }
 
         if (es6) {
             desc.enumerable = (attr & ScriptableObject.DONTENUM) == 0;
@@ -136,25 +170,61 @@ class AccessorDescriptor<T extends ScriptableObject>
     }
 
     @Override
-    public PropertyDescriptor getPropertyDescriptor(
-            CompactSlotMap<Scriptable, T> map,
-            DescriptorHolder<Scriptable, T> holder,
-            Context cx,
+    Function getGetterFunction(
+            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot,
+            String name,
             Scriptable start) {
-        int attr = getAttributes();
-        PropertyDescriptor desc;
-        boolean es6 = cx.getLanguageVersion() >= Context.VERSION_ES6;
+        Getter getter = getGetter(slot);
+        return getter == null ? null : getter.asGetterFunction(name, start);
+    }
 
-        desc = new PropertyDescriptor(ScriptableObject.NOT_FOUND, attr, false);
-        desc.getter = getGetter(map, holder);
-        var setter = getSetter(map, holder);
-        desc.setter = setter != null ? setter : Undefined.instance;
+    @Override
+    Function getSetterFunction(
+            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot,
+            String name,
+            Scriptable start) {
+        Setter setter = getSetter(slot);
+        return setter == null ? null : setter.asSetterFunction(name, start);
+    }
 
-        if (es6) {
-            desc.enumerable = (attr & ScriptableObject.DONTENUM) == 0;
-            desc.configurable = (attr & ScriptableObject.PERMANENT) == 0;
+    @Override
+    boolean isSameGetterFunction(
+            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+        if (function == Scriptable.NOT_FOUND) {
+            return true;
         }
-        return desc;
+        Getter getter = getGetter(slot);
+        if (getter == null) {
+            return ScriptRuntime.shallowEq(Undefined.instance, function);
+        }
+        return getter.isSameGetterFunction(function);
+    }
+
+    @Override
+    boolean isSameSetterFunction(
+            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+        if (function == Scriptable.NOT_FOUND) {
+            return true;
+        }
+        Setter setter = getSetter(slot);
+        if (setter == null) {
+            return ScriptRuntime.shallowEq(Undefined.instance, function);
+        }
+        return setter.isSameSetterFunction(function);
+    }
+
+    static boolean isCompactAccessor(Slot<?> slot) {
+        return slot instanceof ACompactSlot
+                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof AccessorDescriptor;
+    }
+
+    /** Convert a compact accessor slot to an {@link AccessorSlot} with the same state. */
+    static AccessorSlot toAccessorSlot(Slot<Scriptable> slot) {
+        var s3 = (Slot3) slot;
+        var newSlot = new AccessorSlot(slot);
+        newSlot.setGetter((Getter) s3.getRawValue2());
+        newSlot.setSetter((Setter) s3.getRawValue3());
+        return newSlot;
     }
 
     @Override
@@ -192,8 +262,8 @@ class AccessorDescriptor<T extends ScriptableObject>
             CompactSlotMap<Scriptable, T> map) {
         var s = (Slot3) slot;
         map.setInValues(holder, slot.getRawValue());
-        map.setInValues(holder, s.getRawValue2());
-        map.setInValues(holder, s.getRawValue3());
+        map.setInValues2(holder, s.getRawValue2());
+        map.setInValues3(holder, s.getRawValue3());
     }
 
     public short requiredStorage() {

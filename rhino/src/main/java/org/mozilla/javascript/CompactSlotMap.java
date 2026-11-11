@@ -48,7 +48,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
             var newMap = replaceAddingDesc(cs.getDescriptor());
-            var holder = newMap.descriptors.query(cs.getKey(), cs.getIndexOrHash());
+            var holder = newMap.descriptors.query(cs.getName(), cs.getIndexOrHash());
             holder.descriptor.copyValues(cs, holder, newMap);
             owner.setMap(newMap);
         } else {
@@ -128,6 +128,8 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
             newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
             owner.setMap(newMap);
+        } else {
+            owner.setMap(promote(newSlot));
         }
     }
 
@@ -263,7 +265,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     void setInValues3(DescriptorHolder<T, O> holder, Object value) {
-        values[holder.getOffset() + 3] = value;
+        values[holder.getOffset() + 2] = value;
     }
 
     Object getOwner() {
