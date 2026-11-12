@@ -6,6 +6,8 @@
 
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
+
 /*
  * This class implements the SlotMap interface using an embedded hash table. This hash table
  * has the minimum overhead needed to get the job done. In particular, it embeds the Slot
@@ -112,6 +114,23 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         return null;
     }
 
+    @Override
+    public Object queryValue(T start, Object key, int index) {
+        if (slots == null || (key == null && !hasIndex)) {
+            return NOT_FOUND;
+        }
+
+        int indexOrHash = (key != null ? key.hashCode() : index);
+        int slotIndex = getSlotIndex(slots.length, indexOrHash);
+        for (SlotHolder<T> holder = slots[slotIndex]; holder != null; holder = holder.next) {
+            if (holder.slot.keyMatches(key, indexOrHash)) {
+                return holder.slot.getValue(start);
+            }
+        }
+        return NOT_FOUND;
+    }
+
+
     /**
      * Locate the slot with given name or index, and create a new one if necessary.
      *
@@ -143,7 +162,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         }
 
         // Check if the table is not too full before inserting.
-        if (4 * (count + 1) > 3 * slots.length) {
+        if (4 * (count + 1) > 2 * slots.length) {
             // table size must be a power of 2 -- always grow by x2!
             if (count >= SlotMapOwner.LARGE_HASH_SIZE) {
                 promoteMap(owner, newSlot);

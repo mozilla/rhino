@@ -172,11 +172,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      */
     @Override
     public Object get(String name, VarScope start) {
-        var slot = getMap().query(name, 0);
-        if (slot == null) {
-            return Scriptable.NOT_FOUND;
-        }
-        return slot.getValue(start);
+        return getMap().queryValue(this, name, 0);
     }
 
     /**
