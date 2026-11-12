@@ -10,7 +10,7 @@ abstract class SlotDescriptor<
                 O extends SlotMapOwner<U>>
         implements Serializable {
     final Object name;
-    int indexOrHash;
+    final int indexOrHash;
     final short attributes;
 
     protected SlotDescriptor(Object name, int indexOrHash, short attributes) {
@@ -23,7 +23,7 @@ abstract class SlotDescriptor<
         return name;
     }
 
-    public int getIndexOrHash() {
+    public final int getIndexOrHash() {
         return indexOrHash;
     }
 
@@ -100,9 +100,9 @@ abstract class SlotDescriptor<
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
-        if (name != null) {
-            indexOrHash = name.hashCode();
-        }
+        // if (name != null) {
+        //     indexOrHash = name.hashCode();
+        // }
     }
 
     public boolean isValueDescriptor() {
