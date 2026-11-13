@@ -670,7 +670,7 @@ public class NativeArray extends ScriptableObject implements List {
                     descSetter, builtIn, map, id, info, checkValid, key, index)) {
                 var currentAttrs = current.getAttributes();
                 var newAttrs = newWritable ? (currentAttrs & ~READONLY) : (currentAttrs | READONLY);
-                current.setAttributes(newAttrs);
+                current.setAttributes(builtIn, newAttrs);
                 return true;
             }
         }

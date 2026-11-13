@@ -120,6 +120,24 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         return true;
     }
 
+    static boolean isAccessor(Slot<?> slot) {
+        return slot instanceof ACompactSlot
+                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof LambdaAccessorDescriptor;
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T extends PropHolder<T>> CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> asAccessor(
+            Slot<?> slot) {
+        return (CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T extends PropHolder<T>> CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> toAccessor(
+            Slot<?> slot) {
+        var lSlot = (CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
+        return lSlot.getDescriptor().toAccessorSlot();
+    }
+
     @Override
     public CompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> createSlot(
             VarScope scope, T owner, int attr) {
@@ -129,6 +147,18 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
             slot.setRawValue3(makeSetter(scope));
         }
         return slot;
+    }
+
+    public CompactSlot<AccessorDescriptor<T>, Scriptable, T> toAccessorSlot() {
+        var accessorDesc = new AccessorDescriptor<T>(name, indexOrHash, attributes);
+        var newSlot = new CompactSlot<>(accessorDesc, 0);
+        if (getter != null) {
+            accessorDesc.setGetter(newSlot, new FunctionGetter(getter));
+        }
+        if (setter != null) {
+            accessorDesc.setSetter(newSlot, new FunctionSetter(setter));
+        }
+        return newSlot;
     }
 
     private LambdaFunction makeGetter(VarScope scope) {

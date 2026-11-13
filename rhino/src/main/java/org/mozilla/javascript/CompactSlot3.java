@@ -25,6 +25,15 @@ public class CompactSlot3<
     }
 
     @Override
+    CompactSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
+        var res = new CompactSlot3<>(getDescriptor().setAttributes(this, value), (short) value);
+        res.setRawValue(this.getRawValue());
+        res.setRawValue2(this.getRawValue2());
+        res.setRawValue3(this.getRawValue3());
+        return res;
+    }
+
+    @Override
     public final Object getRawValue2() {
         return value2;
     }

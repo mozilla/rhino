@@ -33,4 +33,9 @@ class LazyLoadSlot<T extends PropHolder<T>> extends StandardSlot<T> {
         }
         return val;
     }
+
+    @Override
+    LazyLoadSlot<T> setAttributes(SlotMapOwner<T> owner, int value) {
+        return (LazyLoadSlot<T>) super.setAttributes(owner, value);
+    }
 }

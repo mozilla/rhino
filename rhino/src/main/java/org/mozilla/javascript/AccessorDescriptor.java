@@ -1,6 +1,6 @@
 package org.mozilla.javascript;
 
-class AccessorDescriptor<T extends ScriptableObject>
+class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         extends SlotDescriptor<AccessorDescriptor<T>, Scriptable, T> {
 
     public AccessorDescriptor(Object name, int indexOrHash, short attributes) {
@@ -213,18 +213,15 @@ class AccessorDescriptor<T extends ScriptableObject>
         return setter.isSameSetterFunction(function);
     }
 
-    static boolean isCompactAccessor(Slot<?> slot) {
+    static boolean isAccessor(Slot<?> slot) {
         return slot instanceof ACompactSlot
                 && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof AccessorDescriptor;
     }
 
-    /** Convert a compact accessor slot to an {@link AccessorSlot} with the same state. */
-    static AccessorSlot toAccessorSlot(Slot<Scriptable> slot) {
-        var s3 = (Slot3) slot;
-        var newSlot = new AccessorSlot(slot);
-        newSlot.setGetter((Getter) s3.getRawValue2());
-        newSlot.setSetter((Setter) s3.getRawValue3());
-        return newSlot;
+    @SuppressWarnings("unchecked")
+    static <T extends SlotMapOwner<Scriptable>> CompactSlot<AccessorDescriptor<T>, Scriptable, T> asAccessor(
+            Slot<?> slot) {
+        return (CompactSlot<AccessorDescriptor<T>, Scriptable, T>) slot;
     }
 
     @Override

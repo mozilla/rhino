@@ -36,7 +36,7 @@ abstract class ACompactSlot<
         return getDescriptor().getAttributes();
     }
 
-    abstract void setAttributes(int value);
+    abstract Slot setAttributes(SlotMapOwner<U> owner, int value);
 
     @Override
     final PropertyDescriptor getPropertyDescriptor(Context cx, U start) {

@@ -7,7 +7,7 @@ class CompactSlot<
         extends ACompactSlot<T, U, O> {
 
     private Object value;
-    private T descriptor;
+    private final T descriptor;
 
     CompactSlot(T descriptor, int attr) {
         this.descriptor = descriptor;
@@ -54,8 +54,10 @@ class CompactSlot<
     }
 
     @Override
-    void setAttributes(int value) {
-        descriptor = descriptor.setAttributes(this, value);
+    CompactSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
+        var res = new CompactSlot<>(descriptor.setAttributes(this, value), (short) value);
+        res.setRawValue(this.getRawValue());
+        return res;
     }
 
     @Override

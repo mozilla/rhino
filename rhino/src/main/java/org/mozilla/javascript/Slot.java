@@ -51,7 +51,7 @@ abstract class Slot<T extends PropHolder<T>> implements Serializable {
 
     abstract int getAttributes();
 
-    abstract void setAttributes(int value);
+    abstract Slot<T> setAttributes(SlotMapOwner<T> owner, int value);
 
     PropertyDescriptor getPropertyDescriptor(Context cx, T scope) {
         return ScriptableObject.buildDataDescriptor(getRawValue(), getAttributes());

@@ -60,9 +60,10 @@ class EphemeralSlot<
     }
 
     @Override
-    void setAttributes(int value) {
+    EphemeralSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
         var newDesc = holder.descriptor.setAttributes(map, holder, value);
         map.replaceDesc(holder.descriptor, newDesc);
+        return this;
     }
 
     @Override

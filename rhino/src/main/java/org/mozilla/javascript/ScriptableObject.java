@@ -458,31 +458,31 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         if (name != null && index != 0) throw new IllegalArgumentException(name.toString());
         checkNotSealed(name, index);
 
-        AccessorSlot aSlot;
-        if (isExtensible() || isAccessorSlot(getMap().query(name, index))) {
-            // Create a new AccessorSlot, or cast it if it's already set
-            aSlot = getMap().compute(this, name, index, ScriptableObject::ensureAccessorSlot);
-        } else {
+        if (!isExtensible() && !isAccessor(getMap().query(name, index))) {
             return;
         }
+        // Create a new accessor slot, or cast it if it's already set
+        var aSlot = getMap().compute(this, name, index, ScriptableObject::ensureAccessorSlot);
 
         int attributes = aSlot.getAttributes();
         if ((attributes & READONLY) != 0) {
             throw Context.reportRuntimeErrorById("msg.modify.readonly", name);
         }
 
+        var desc = aSlot.getDescriptor();
+
         // Emulate old behavior where nothing happened if it wasn't actually a Function
         if (isSetter) {
             if (getterOrSetter instanceof Function) {
-                aSlot.setSetter(new FunctionSetter(getterOrSetter));
+                desc.setSetter(aSlot, new FunctionSetter(getterOrSetter));
             } else {
-                aSlot.setSetter(null);
+                desc.setSetter(aSlot, null);
             }
         } else {
             if (getterOrSetter instanceof Function) {
-                aSlot.setGetter(new FunctionGetter(getterOrSetter));
+                desc.setGetter(aSlot, new FunctionGetter(getterOrSetter));
             } else {
-                aSlot.setGetter(null);
+                desc.setGetter(aSlot, null);
             }
         }
 
@@ -555,18 +555,24 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     void addLazilyInitializedValue(String name, int index, LazilyLoadedCtor init, int attributes) {
         if (name != null && index != 0) throw new IllegalArgumentException(name);
         checkNotSealed(name, index);
-        LazyLoadSlot lslot = getMap().compute(this, name, index, ScriptableObject::ensureLazySlot);
-        lslot.setAttributes(attributes);
-        lslot.setRawValue(init);
+        getMap().compute(this, name, index, (n, i, e, c, o) -> {
+            var lslot = ensureLazySlot(n, i, e, c, o);
+            lslot = lslot.setAttributes(this, attributes);
+            lslot.setRawValue(init);
+            return lslot;
+        });
     }
 
     @Override
     void addLazilyInitializedValue(Symbol key, int index, LazilyLoadedCtor init, int attributes) {
         if (key != null && index != 0) throw new IllegalArgumentException(key.toString());
         checkNotSealed(key, index);
-        LazyLoadSlot lslot = getMap().compute(this, key, index, ScriptableObject::ensureLazySlot);
-        lslot.setAttributes(attributes);
-        lslot.setRawValue(init);
+        getMap().compute(this, key, index, (n, i, e, c, o) -> {
+            var lslot = ensureLazySlot(n, i, e, c, o);
+            lslot = lslot.setAttributes(this, attributes);
+            lslot.setRawValue(init);
+            return lslot;
+        });
     }
 
     /**
@@ -1483,14 +1489,15 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             }
         }
 
-        AccessorSlot aSlot =
-                getMap().compute(this, propertyName, 0, ScriptableObject::ensureAccessorSlot);
-        aSlot.setAttributes(attributes);
+        var aSlot =
+            getMap().compute(this, propertyName, 0, (n, i, e, c, o) ->
+                ensureAccessorSlot(n, i, e, c, o).setAttributes(o, attributes));
+        var desc = aSlot.getDescriptor();
         if (getterBox != null) {
-            aSlot.setGetter(new MemberBoxGetter(getterBox));
+            desc.setGetter(aSlot, new MemberBoxGetter(getterBox));
         }
         if (setterBox != null) {
-            aSlot.setSetter(new MemberBoxSetter(setterBox));
+            desc.setSetter(aSlot, new MemberBoxSetter(setterBox));
         }
     }
 
@@ -1656,7 +1663,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                                     owner, info, key, existing, map, slot, booleanResult);
 
                     // After all that, whatever we return now ends up in the map
-                    slot.setAttributes(attributes);
+                    slot = slot.setAttributes(owner, attributes);
                     return slot;
                 });
         return booleanResult.get();
@@ -1682,29 +1689,25 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Slot<Scriptable> slot,
             AtomicBoolean booleanResult) {
         if (info.accessorDescriptor) {
-            AccessorSlot fslot;
-            if (slot instanceof AccessorSlot) {
-                fslot = (AccessorSlot) slot;
+            CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> fslot;
+            if (AccessorDescriptor.isAccessor(slot)) {
+                fslot = AccessorDescriptor.asAccessor(slot);
+            } else if ((LambdaAccessorDescriptor.isAccessor(slot))
+                       && NativeObject.PROTO_PROPERTY.equals(key)) {
+                fslot = LambdaAccessorDescriptor.toAccessor(slot);
             } else {
-                if ((slot instanceof LambdaAccessorSlot)
-                        && NativeObject.PROTO_PROPERTY.equals(key)) {
-                    fslot = ((LambdaAccessorSlot) slot).asAccessorSlot();
-                } else if (AccessorDescriptor.isCompactAccessor(slot)) {
-                    fslot = AccessorDescriptor.toAccessorSlot(slot);
-                } else {
-                    fslot = new AccessorSlot(slot);
-                }
-                slot = fslot;
+                fslot = new AccessorDescriptor<ScriptableObject>(slot.getName(), slot.getIndexOrHash(), (short) 0).createSlot(null, owner, 0);
             }
+            var desc = fslot.getDescriptor();
             if (info.getter != NOT_FOUND) {
-                fslot.setGetter(new FunctionGetter(info.getter));
+                desc.setGetter(fslot, new FunctionGetter(info.getter));
             }
-
             if (info.setter != NOT_FOUND) {
-                fslot.setSetter(new FunctionSetter(info.setter));
+                desc.setSetter(fslot, new FunctionSetter(info.setter));
             }
             fslot.setRawValue(Undefined.instance);
             booleanResult.set(true);
+            slot = fslot;
         } else if (BuiltInDescriptor.isBuiltIn(slot)) {
             if (info.value != NOT_FOUND) {
                 @SuppressWarnings("unchecked")
@@ -1751,10 +1754,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      */
     public void defineProperty(
             String name, Supplier<Object> getter, Consumer<Object> setter, int attributes) {
-        LambdaSlot slot = getMap().compute(this, name, 0, ScriptableObject::ensureLambdaSlot);
-        slot.setAttributes(attributes);
-        slot.getter = getter;
-        slot.setter = setter;
+        getMap().compute(this, name, 0, (n, i, e, c, o) -> {
+            LambdaSlot slot = ensureLambdaSlot(n, i, e, c, o);
+            slot = slot.setAttributes(o, attributes);
+            slot.getter = getter;
+            slot.setter = setter;
+            return slot;
+        });
     }
 
     /**
@@ -1911,7 +1917,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                             throw ScriptRuntime.typeErrorById(
                                     "msg.change.value.with.writable.false", id);
                     }
-                } else if (isAccessor && isAccessorSlot(current)) {
+                } else if (isAccessor && isAccessor(current)) {
                     if (!current.isSameSetterFunction(info.setter))
                         throw ScriptRuntime.typeErrorById(
                                 "msg.change.setter.with.configurable.false", id);
@@ -2764,7 +2770,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             slot = getMap().query(key, index);
             if (!isExtensible
                     && (slot == null
-                            || (!isAccessorSlot(slot) && (slot.getAttributes() & READONLY) != 0))
+                            || (!isAccessor(slot) && (slot.getAttributes() & READONLY) != 0))
                     && isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.not.extensible");
             }
@@ -2773,7 +2779,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             }
         } else if (!isExtensible) {
             slot = getMap().query(key, index);
-            if ((slot == null || (!isAccessorSlot(slot) && (slot.getAttributes() & READONLY) != 0))
+            if ((slot == null || (!isAccessor(slot) && (slot.getAttributes() & READONLY) != 0))
                     && isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.not.extensible");
             }
@@ -2902,24 +2908,24 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     /*
      * These are handy for changing slot types in one "compute" operation.
      */
-    private static boolean isAccessorSlot(Slot<?> slot) {
-        return slot instanceof AccessorSlot || AccessorDescriptor.isCompactAccessor(slot);
+    private static boolean isAccessor(Slot<?> slot) {
+        return AccessorDescriptor.isAccessor(slot);
     }
 
-    private static AccessorSlot ensureAccessorSlot(
+    private static <T extends SlotMapOwner<Scriptable>> CompactSlot<AccessorDescriptor<T>, Scriptable, T> ensureAccessorSlot(
             Object name,
             int index,
             Slot<Scriptable> existing,
             SlotMap<Scriptable> compoundOp,
-            SlotMapOwner<Scriptable> owner) {
-        if (existing == null) {
-            return new AccessorSlot(name, index);
-        } else if (existing instanceof AccessorSlot) {
-            return (AccessorSlot) existing;
-        } else if (AccessorDescriptor.isCompactAccessor(existing)) {
-            return AccessorDescriptor.toAccessorSlot(existing);
+            T owner) {
+        if (AccessorDescriptor.isAccessor(existing)) {
+            return AccessorDescriptor.asAccessor(existing);
         } else {
-            return new AccessorSlot(existing);
+            var res = new AccessorDescriptor<T>(name, index, (short) 0).createSlot(null, owner, 0);
+            if (existing != null) {
+                res.setRawValue(existing.getRawValue());
+            }
+            return res;
         }
     }
 

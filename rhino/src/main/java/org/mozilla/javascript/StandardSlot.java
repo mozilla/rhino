@@ -97,9 +97,10 @@ class StandardSlot<T extends PropHolder<T>> extends Slot<T> {
     }
 
     @Override
-    void setAttributes(int value) {
+    StandardSlot<T> setAttributes(SlotMapOwner<T> owner, int value) {
         ScriptableObject.checkValidAttributes(value);
         attributes = (short) value;
+        return this;
     }
 
     @Override
