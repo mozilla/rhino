@@ -32,6 +32,7 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
     private JSDescriptor.Builder<T> builder;
 
     private ScriptNode scriptOrFn;
+    private CodeGenUtils.ActivationLayout activationLayout;
     private int iCodeTop;
     private int stackDepth;
     private int lineNumber = -1;
@@ -112,6 +113,7 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
         itsInFunctionFlag = true;
 
         FunctionNode theFunction = (FunctionNode) scriptOrFn;
+        activationLayout = CodeGenUtils.activationLayout(theFunction);
 
         CodeGenUtils.setConstructor(builder, theFunction);
 
@@ -1033,10 +1035,20 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
             case Token.SETNAME:
                 {
                     String name = child.getString();
-                    visitExpression(child, 0);
+                    int offset = writableActivationOffset(name);
+                    if (offset >= 0) {
+                        addStringOp(Icode.ACTIVATION_BIND, name);
+                        stackChange(1);
+                    } else {
+                        visitExpression(child, 0);
+                    }
                     child = child.getNext();
                     visitExpression(child, 0);
-                    addStringOp(type, name);
+                    if (offset >= 0) {
+                        addActivationOp(Icode.ACTIVATION_SET, offset, name);
+                    } else {
+                        addStringOp(type, name);
+                    }
                     stackChange(-1);
                 }
                 break;
@@ -1060,7 +1072,12 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
                     // since the vars all exist there instead of in jregs
                     if (itsInFunctionFlag && !builder.requiresActivationFrame)
                         index = scriptOrFn.getIndexForNameNode(node);
-                    if (index == -1) {
+                    int offset = activationOffset(node.getString());
+                    if (offset >= 0) {
+                        addActivationOp(Icode.ACTIVATION_GET, offset, node.getString());
+                        stackChange(1);
+                        addToken(Token.TYPEOF);
+                    } else if (index == -1) {
                         addStringOp(Icode.TYPEOFNAME, node.getString());
                         stackChange(1);
                     } else {
@@ -1072,8 +1089,20 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
                 }
                 break;
 
-            case Token.BINDNAME:
             case Token.NAME:
+                {
+                    String name = node.getString();
+                    int offset = activationOffset(name);
+                    if (offset >= 0) {
+                        addActivationOp(Icode.ACTIVATION_GET, offset, name);
+                    } else {
+                        addStringOp(type, name);
+                    }
+                    stackChange(1);
+                }
+                break;
+
+            case Token.BINDNAME:
             case Token.STRING:
                 addStringOp(type, node.getString());
                 stackChange(1);
@@ -1350,7 +1379,12 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
                         stackChange(2);
                         return completeOptionalCallJump();
                     } else {
-                        addStringOp(Icode.NAME_AND_THIS, name);
+                        int offset = activationOffset(name);
+                        if (offset >= 0) {
+                            addActivationOp(Icode.ACTIVATION_AND_THIS, offset, name);
+                        } else {
+                            addStringOp(Icode.NAME_AND_THIS, name);
+                        }
                         stackChange(2);
                     }
                     break;
@@ -1441,7 +1475,12 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
             case Token.NAME:
                 {
                     String name = child.getString();
-                    addStringOp(Icode.NAME_INC_DEC, name);
+                    int offset = writableActivationOffset(name);
+                    if (offset >= 0) {
+                        addActivationOp(Icode.ACTIVATION_INC_DEC, offset, name);
+                    } else {
+                        addStringOp(Icode.NAME_INC_DEC, name);
+                    }
                     addUint8(incrDecrMask);
                     stackChange(1);
                     break;
@@ -1975,6 +2014,19 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
         } else {
             addToken(op);
         }
+    }
+
+    private int activationOffset(String name) {
+        return activationLayout == null ? -1 : activationLayout.offsetOf(name);
+    }
+
+    private int writableActivationOffset(String name) {
+        return activationLayout == null ? -1 : activationLayout.writableOffsetOf(name);
+    }
+
+    private void addActivationOp(int op, int offset, String name) {
+        addIndexPrefix(offset);
+        addStringOp(op, name);
     }
 
     private void addIndexOp(int op, int index) {

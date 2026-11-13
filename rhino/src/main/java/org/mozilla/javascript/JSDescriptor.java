@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.mozilla.javascript.ast.FunctionNode;
@@ -256,9 +255,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
 
     /**
      * Returns the descriptors for the properties of an activation ({@link NativeCall}) of this
-     * function: the parameters, then {@code arguments} if required, then the variables. Variables
-     * which share their name with a function statement are omitted as they are defined when the
-     * function statements are initialised.
+     * function, laid out as described by {@link #forEachActivationProperty}.
      */
     CompactDescriptorMap<VarScope, NativeCall> getActivationMap(boolean es6Const) {
         var map = es6Const ? activationMap : legacyActivationMap;
@@ -281,7 +278,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         return activationHasArgumentsObject;
     }
 
-    private static boolean computeActivationHasArgumentsObject(
+    static boolean computeActivationHasArgumentsObject(
             boolean requiresArgumentObject,
             int functionType,
             String[] paramAndVarNames,
@@ -297,35 +294,61 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         return true;
     }
 
-    private CompactDescriptorMap<VarScope, NativeCall> buildActivationMap(boolean es6Const) {
-        var builder = new CompactDescriptorMap.Builder<VarScope, NativeCall>();
-        var defined = new HashSet<String>();
-        for (int i = 0; i < paramCount; i++) {
-            addActivationProperty(builder, defined, paramAndVarNames[i], PERMANENT);
-        }
-        if (activationHasArgumentsObject()) {
-            addActivationProperty(builder, defined, "arguments", PERMANENT);
-        }
-        int constAttrs = es6Const ? CONST : LEGACY_CONST;
-        for (int i = paramCount; i < paramAndVarCount; i++) {
-            String name = paramAndVarNames[i];
-            if (paramIsConst[i]) {
-                addActivationProperty(builder, defined, name, constAttrs);
-            } else if (hasNoFunctionStatementNamed(name)) {
-                addActivationProperty(builder, defined, name, PERMANENT);
-            }
-        }
-        return builder.build();
+    interface ActivationPropertyVisitor {
+        /**
+         * @param name the property name
+         * @param varIndex the index of the parameter or variable, or -1 for the arguments object
+         * @param offset the property's offset in the activation's storage
+         */
+        void visit(String name, int varIndex, int offset);
     }
 
-    private static void addActivationProperty(
-            CompactDescriptorMap.Builder<VarScope, NativeCall> builder,
-            Set<String> defined,
-            String name,
-            int attributes) {
-        if (defined.add(name)) {
-            builder.withDescriptor(new SimpleDescriptor<>(name, 0, (short) attributes));
+    /**
+     * Visit the properties of an activation in storage order: the parameters, then {@code
+     * arguments} if required, then the variables (including function statement names). Only the
+     * first occurrence of a name defines a property. Every property takes one storage slot, and the
+     * layout does not depend on const attributes, so compilers can use it to address an
+     * activation's properties by offset.
+     */
+    static void forEachActivationProperty(
+            String[] paramAndVarNames,
+            int paramCount,
+            int paramAndVarCount,
+            boolean hasArgumentsObject,
+            ActivationPropertyVisitor visitor) {
+        var defined = new HashSet<String>();
+        int offset = 0;
+        for (int i = 0; i < paramCount; i++) {
+            if (defined.add(paramAndVarNames[i])) {
+                visitor.visit(paramAndVarNames[i], i, offset++);
+            }
         }
+        if (hasArgumentsObject && defined.add("arguments")) {
+            visitor.visit("arguments", -1, offset++);
+        }
+        for (int i = paramCount; i < paramAndVarCount; i++) {
+            if (defined.add(paramAndVarNames[i])) {
+                visitor.visit(paramAndVarNames[i], i, offset++);
+            }
+        }
+    }
+
+    private CompactDescriptorMap<VarScope, NativeCall> buildActivationMap(boolean es6Const) {
+        var builder = new CompactDescriptorMap.Builder<VarScope, NativeCall>();
+        int constAttrs = es6Const ? CONST : LEGACY_CONST;
+        forEachActivationProperty(
+                paramAndVarNames,
+                paramCount,
+                paramAndVarCount,
+                activationHasArgumentsObject,
+                (name, varIndex, offset) -> {
+                    int attrs =
+                            varIndex >= paramCount && paramIsConst[varIndex]
+                                    ? constAttrs
+                                    : PERMANENT;
+                    builder.withDescriptor(new SimpleDescriptor<>(name, 0, (short) attrs));
+                });
+        return builder.build();
     }
 
     public boolean hasDefaultParameters() {

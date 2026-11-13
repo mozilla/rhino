@@ -46,8 +46,10 @@ public final class NativeCall extends DeclarationScope {
         if (argsHasRest == desc.hasRestArg()
                 && requiresArgumentObject == desc.requiresArgumentObject()
                 && isArrow == (desc.getFunctionType() == FunctionNode.ARROW_FUNCTION)) {
+            fixedLayout = true;
             initFromDescriptorMap(desc, cx, scope, originalArgs, argsHasRest);
         } else {
+            fixedLayout = false;
             initFromProperties(
                     cx, scope, originalArgs, isArrow, argsHasRest, requiresArgumentObject);
         }
@@ -161,12 +163,35 @@ public final class NativeCall extends DeclarationScope {
         }
     }
 
+    @Override
+    public Object getAtOffset(int offset, String name, VarScope start) {
+        if (fixedLayout) {
+            return getMap().getAtOffset(start, offset, name);
+        }
+        return get(name, start);
+    }
+
+    @Override
+    public void putAtOffset(int offset, String name, VarScope start, Object value) {
+        if (fixedLayout) {
+            getMap().putAtOffset(start, this, offset, name, value);
+        } else {
+            put(name, start, value);
+        }
+    }
+
     public Scriptable getHomeObject() {
         return function.getHomeObject();
     }
 
     final JSFunction function;
     final Object[] originalArgs;
+
+    /**
+     * Whether the properties were laid out from {@link JSDescriptor#getActivationMap}, so that the
+     * offsets compilers derive from {@link CodeGenUtils#activationLayout} are valid.
+     */
+    private final boolean fixedLayout;
 
     transient NativeCall parentActivationCall;
 }

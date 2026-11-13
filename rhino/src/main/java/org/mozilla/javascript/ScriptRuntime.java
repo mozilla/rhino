@@ -2388,6 +2388,62 @@ public class ScriptRuntime {
     }
 
     /** Looks up a name in the scope chain and returns its value. */
+    /**
+     * Get a property of the current function's activation, which a compiler has determined is at
+     * {@code offset}. If the current scope is not the activation, for example inside a block scope
+     * or a with statement, the name is looked up as normal.
+     */
+    public static Object activationName(Context cx, VarScope scope, int offset, String name) {
+        if (scope instanceof NativeCall) {
+            return scope.getAtOffset(offset, name, scope);
+        }
+        return name(cx, scope, name);
+    }
+
+    /** Bind a name which is a property of the current function's activation. */
+    public static VarScope activationBind(Context cx, VarScope scope, String name) {
+        if (scope instanceof NativeCall) {
+            return scope;
+        }
+        return bind(cx, scope, name);
+    }
+
+    /**
+     * Set a name bound by {@link #activationBind}. The activation always holds the name, so {@code
+     * bound} is never null.
+     */
+    public static Object activationSetName(
+            VarScope bound, Object value, Context cx, VarScope scope, int offset, String name) {
+        if (bound instanceof NativeCall) {
+            bound.putAtOffset(offset, name, bound, value);
+            return value;
+        }
+        return setName(bound, value, cx, scope, name);
+    }
+
+    /** Increment or decrement a writable property of the current function's activation. */
+    public static Object activationIncrDecr(
+            Context cx, VarScope scope, int offset, String name, int incrDecrMask) {
+        if (scope instanceof NativeCall) {
+            Object value = scope.getAtOffset(offset, name, scope);
+            Number number = value instanceof Number ? (Number) value : toNumeric(value);
+            Number result = incrDecrNumber(number, incrDecrMask);
+            scope.putAtOffset(offset, name, scope, result);
+            return (incrDecrMask & Node.POST_FLAG) != 0 ? number : result;
+        }
+        return nameIncrDecr(scope, name, cx, incrDecrMask);
+    }
+
+    /** Look up a property of the current function's activation to call it. */
+    public static LookupResult activationNameAndThis(
+            Context cx, VarScope scope, int offset, String name) {
+        if (scope instanceof NativeCall) {
+            return new LookupResult(
+                    scope.getAtOffset(offset, name, scope), Undefined.instance, name);
+        }
+        return getNameAndThis(name, cx, scope);
+    }
+
     public static Object name(Context cx, VarScope scope, String name) {
         VarScope parent = scope.getParentScope();
         if (parent == null) {

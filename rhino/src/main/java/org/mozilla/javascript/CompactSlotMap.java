@@ -235,6 +235,16 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     @Override
+    public Object getAtOffset(T start, int offset, String name) {
+        return values[offset];
+    }
+
+    @Override
+    public void putAtOffset(T start, T owner, int offset, String name, Object value) {
+        values[offset] = value;
+    }
+
+    @Override
     public int size() {
         return descriptors.size();
     }

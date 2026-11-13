@@ -255,6 +255,7 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
 
             case Icode.VAR_INC_DEC:
             case Icode.NAME_INC_DEC:
+            case Icode.ACTIVATION_INC_DEC:
             case Icode.PROP_INC_DEC:
             case Icode.ELEM_INC_DEC:
             case Icode.REF_INC_DEC:
@@ -741,6 +742,11 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         instructionObjs[base + Token.BIGINT] = new DoBigInt();
         instructionObjs[base + Token.NAME] = new DoName();
         instructionObjs[base + Icode.NAME_INC_DEC] = new DoNameIncDec();
+        instructionObjs[base + Icode.ACTIVATION_GET] = new DoActivationGet();
+        instructionObjs[base + Icode.ACTIVATION_BIND] = new DoActivationBind();
+        instructionObjs[base + Icode.ACTIVATION_SET] = new DoActivationSet();
+        instructionObjs[base + Icode.ACTIVATION_INC_DEC] = new DoActivationIncDec();
+        instructionObjs[base + Icode.ACTIVATION_AND_THIS] = new DoActivationAndThis();
         instructionObjs[base + Icode.SETCONSTVAR1] = new DoSetConstVar1();
         instructionObjs[base + Icode.SETCONSTVAR] = new DoSetConstVar();
         instructionObjs[base + Icode.INITCONSTVAR] = new DoInitConstVar();
@@ -3110,6 +3116,71 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         @Override
         NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
             frame.stack[++frame.stackTop] = ScriptRuntime.name(cx, frame.scope, state.stringReg);
+            return null;
+        }
+    }
+
+    private static class DoActivationGet extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            frame.stack[++frame.stackTop] =
+                    ScriptRuntime.activationName(cx, frame.scope, state.indexReg, state.stringReg);
+            return null;
+        }
+    }
+
+    private static class DoActivationBind extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            frame.stack[++frame.stackTop] =
+                    ScriptRuntime.activationBind(cx, frame.scope, state.stringReg);
+            return null;
+        }
+    }
+
+    private static class DoActivationSet extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            final Object[] stack = frame.stack;
+            Object rhs = stack[frame.stackTop];
+            if (rhs == DOUBLE_MARK)
+                rhs = ScriptRuntime.wrapNumber(frame.doubleStack[frame.stackTop]);
+            VarScope lhs = (VarScope) stack[frame.stackTop - 1];
+            stack[frame.stackTop - 1] =
+                    ScriptRuntime.activationSetName(
+                            lhs, rhs, cx, frame.scope, state.indexReg, state.stringReg);
+            --frame.stackTop;
+            return null;
+        }
+    }
+
+    private static class DoActivationIncDec extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            frame.stack[++frame.stackTop] =
+                    ScriptRuntime.activationIncrDecr(
+                            cx,
+                            frame.scope,
+                            state.indexReg,
+                            state.stringReg,
+                            frame.compilerData.itsICode[frame.pc]);
+            ++frame.pc;
+            return null;
+        }
+
+        @Override
+        void dumpICode(int op, String tname, ICodeDumpContext ctx) {
+            ctx.out.println(tname + " " + ctx.compilerData.itsICode[ctx.pc]);
+            ++ctx.pc;
+        }
+    }
+
+    private static class DoActivationAndThis extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            frame.stack[++frame.stackTop] =
+                    ScriptRuntime.activationNameAndThis(
+                            cx, frame.scope, state.indexReg, state.stringReg);
             return null;
         }
     }

@@ -52,6 +52,21 @@ public interface PropHolder<T extends PropHolder<T>> {
      * @see org.mozilla.javascript.ScriptableObject#deleteProperty(Scriptable, String)
      */
     public boolean delete(Symbol name);
+    /**
+     * Get the value of the named property, which the caller knows is held at {@code offset} in this
+     * object's storage. Implementations which do not have a fixed layout simply look up the name.
+     */
+    default Object getAtOffset(int offset, String name, T start) {
+        return get(name, start);
+    }
+
+    /**
+     * Set the value of the named property, which the caller knows is held at {@code offset} in this
+     * object's storage. Implementations which do not have a fixed layout simply look up the name.
+     */
+    default void putAtOffset(int offset, String name, T start, Object value) {
+        put(name, start, value);
+    }
 
     /**
      * Removes a property from this object or scope. This operation corresponds to the ECMA

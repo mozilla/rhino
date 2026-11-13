@@ -75,6 +75,22 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
     }
 
     /**
+     * Retrieve the value of a data property known to be stored at {@code offset}. Maps without a
+     * fixed layout look the property up by name.
+     */
+    default Object getAtOffset(T start, int offset, String name) {
+        return queryValue(start, name, 0);
+    }
+
+    /**
+     * Set the value of a writable data property known to be stored at {@code offset}. Maps without
+     * a fixed layout look the property up by name.
+     */
+    default void putAtOffset(T start, T owner, int offset, String name, Object value) {
+        setValue(start, owner, name, 0, value);
+    }
+
+    /**
      * Sets the value at EITHER key or index if the slot exists, and returns a boolean indicating
      * success.
      *

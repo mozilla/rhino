@@ -99,6 +99,32 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
+    public Object getAtOffset(T start, int offset, String name) {
+        long stamp = lock.tryOptimisticRead();
+        var v = super.getAtOffset(start, offset, name);
+        if (lock.validate(stamp)) {
+            return v;
+        }
+
+        stamp = lock.readLock();
+        try {
+            return super.getAtOffset(start, offset, name);
+        } finally {
+            lock.unlockRead(stamp);
+        }
+    }
+
+    @Override
+    public void putAtOffset(T start, T owner, int offset, String name, Object value) {
+        final long stamp = lock.writeLock();
+        try {
+            super.putAtOffset(start, owner, offset, name, value);
+        } finally {
+            lock.unlockWrite(stamp);
+        }
+    }
+
+    @Override
     public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
         final long stamp = lock.writeLock();
         try {
