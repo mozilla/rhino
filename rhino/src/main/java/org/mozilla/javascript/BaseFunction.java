@@ -685,7 +685,7 @@ public class BaseFunction extends ScriptableObject implements Function {
                         this,
                         PROTOTYPE_PROPERTY_NAME,
                         0,
-                (k, i, s, m, o) -> (s != null) ? s.setAttributes(o, attributes) : s);
+                        (k, i, s, m, o) -> (s != null) ? s.setAttributes(o, attributes) : s);
     }
 
     public boolean hasPrototypeProperty() {

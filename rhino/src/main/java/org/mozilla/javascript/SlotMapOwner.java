@@ -566,24 +566,32 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
             String name, int index, LazilyLoadedCtor<T> init, int attributes) {
         if (name != null && index != 0) throw new IllegalArgumentException(name);
         checkNotSealed(name, index);
-        getMap().compute(this, name, index, (n, i, e, c, o) -> {
-            var lslot = ScriptableObject.ensureLazySlot(n, i, e, c, o);
-            lslot.setAttributes(this, attributes);
-            lslot.value = init;
-            return lslot;
-        });
+        getMap().compute(
+                        this,
+                        name,
+                        index,
+                        (n, i, e, c, o) -> {
+                            var lslot = ScriptableObject.ensureLazySlot(n, i, e, c, o);
+                            lslot = lslot.setAttributes(this, attributes);
+                            lslot.setRawValue(init);
+                            return lslot;
+                        });
     }
 
     void addLazilyInitializedValue(
             Symbol key, int index, LazilyLoadedCtor<T> init, int attributes) {
         if (key != null && index != 0) throw new IllegalArgumentException(key.toString());
         checkNotSealed(key, index);
-        getMap().compute(this, key, index, (n, i, e, c, o) -> {
-            var lslot = ScriptableObject.ensureLazySlot(n, i, e, c, o);
-            lslot.setAttributes(this, attributes);
-            lslot.value = init;
-            return lslot;
-        });
+        getMap().compute(
+                        this,
+                        key,
+                        index,
+                        (n, i, e, c, o) -> {
+                            var lslot = ScriptableObject.ensureLazySlot(n, i, e, c, o);
+                            lslot = lslot.setAttributes(this, attributes);
+                            lslot.setRawValue(init);
+                            return lslot;
+                        });
     }
 
     /**
@@ -702,15 +710,21 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     public void setAttributes(String name, int attributes) {
         checkNotSealed(name, 0);
-        getMap().compute(this, name, 0, (n, i, e, c, o) -> {
-            if (e == null) {
-                var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(n, i, (short) attributes);
-                var newSlot = desc.createSlot(null, null, attributes);
-                return newSlot;
-            } else {
-                return e.setAttributes(this, attributes);
-            }
-        });
+        getMap().compute(
+                        this,
+                        name,
+                        0,
+                        (n, i, e, c, o) -> {
+                            if (e == null) {
+                                var desc =
+                                        new SimpleDescriptor<T, SlotMapOwner<T>>(
+                                                n, i, (short) attributes);
+                                var newSlot = desc.createSlot(null, null, attributes);
+                                return newSlot;
+                            } else {
+                                return e.setAttributes(this, attributes);
+                            }
+                        });
     }
 
     /**
@@ -727,29 +741,41 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     public void setAttributes(int index, int attributes) {
         checkNotSealed(null, index);
-        getMap().compute(this, null, index, (n, i, e, c, o) -> {
-            if (e == null) {
-                var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(n, i, (short) attributes);
-                var newSlot = desc.createSlot(null, null, attributes);
-                return newSlot;
-            } else {
-                return e.setAttributes(this, attributes);
-            }
-        });
+        getMap().compute(
+                        this,
+                        null,
+                        index,
+                        (n, i, e, c, o) -> {
+                            if (e == null) {
+                                var desc =
+                                        new SimpleDescriptor<T, SlotMapOwner<T>>(
+                                                n, i, (short) attributes);
+                                var newSlot = desc.createSlot(null, null, attributes);
+                                return newSlot;
+                            } else {
+                                return e.setAttributes(this, attributes);
+                            }
+                        });
     }
 
     /** Set attributes of a Symbol-keyed property. */
     public void setAttributes(Symbol key, int attributes) {
         checkNotSealed(key, 0);
-        getMap().compute(this, key, 0, (n, i, e, c, o) -> {
-            if (e == null) {
-                var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(n, i, (short) attributes);
-                var newSlot = desc.createSlot(null, null, attributes);
-                return newSlot;
-            } else {
-                return e.setAttributes(this, attributes);
-            }
-        });
+        getMap().compute(
+                        this,
+                        key,
+                        0,
+                        (n, i, e, c, o) -> {
+                            if (e == null) {
+                                var desc =
+                                        new SimpleDescriptor<T, SlotMapOwner<T>>(
+                                                n, i, (short) attributes);
+                                var newSlot = desc.createSlot(null, null, attributes);
+                                return newSlot;
+                            } else {
+                                return e.setAttributes(this, attributes);
+                            }
+                        });
     }
 
     private Slot<T> getAttributeSlot(String name, int index) {

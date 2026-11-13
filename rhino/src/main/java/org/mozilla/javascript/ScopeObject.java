@@ -267,29 +267,41 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      */
     @Override
     public void setAttributes(String name, int attributes) {
-        getMap().compute(this, name, 0, (n, i, e, c, o) -> {
-            if (e == null) {
-                var desc = new SimpleDescriptor<VarScope, ScopeObject>(n, i, (short) attributes);
-                var newSlot = desc.createSlot(null, null, attributes);
-                return newSlot;
-            } else {
-                return e.setAttributes(this, attributes);
-            }
-        });
+        getMap().compute(
+                        this,
+                        name,
+                        0,
+                        (n, i, e, c, o) -> {
+                            if (e == null) {
+                                var desc =
+                                        new SimpleDescriptor<VarScope, ScopeObject>(
+                                                n, i, (short) attributes);
+                                var newSlot = desc.createSlot(null, null, attributes);
+                                return newSlot;
+                            } else {
+                                return e.setAttributes(this, attributes);
+                            }
+                        });
     }
 
     /** Set attributes of a Symbol-keyed property. */
     @Override
     public void setAttributes(Symbol key, int attributes) {
-        getMap().compute(this, key, 0, (n, i, e, c, o) -> {
-            if (e == null) {
-                var desc = new SimpleDescriptor<VarScope, ScopeObject>(n, i, (short) attributes);
-                var newSlot = desc.createSlot(null, null, attributes);
-                return newSlot;
-            } else {
-                return e.setAttributes(this, attributes);
-            }
-        });
+        getMap().compute(
+                        this,
+                        key,
+                        0,
+                        (n, i, e, c, o) -> {
+                            if (e == null) {
+                                var desc =
+                                        new SimpleDescriptor<VarScope, ScopeObject>(
+                                                n, i, (short) attributes);
+                                var newSlot = desc.createSlot(null, null, attributes);
+                                return newSlot;
+                            } else {
+                                return e.setAttributes(this, attributes);
+                            }
+                        });
     }
 
     /**

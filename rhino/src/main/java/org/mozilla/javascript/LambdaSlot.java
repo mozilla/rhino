@@ -50,6 +50,7 @@ class LambdaSlot extends StandardSlot<Scriptable> {
         // TODO Auto-generated method stub
         return (LambdaSlot) super.setAttributes(owner, value);
     }
+
     @Override
     PropertyDescriptor getPropertyDescriptor(Context cx, Scriptable scope) {
         return new PropertyDescriptor(getter == null ? value : getter.get(), getAttributes(), true);

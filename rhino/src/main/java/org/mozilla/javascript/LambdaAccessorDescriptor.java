@@ -122,19 +122,29 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     static boolean isAccessor(Slot<?> slot) {
         return slot instanceof ACompactSlot
-                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof LambdaAccessorDescriptor;
+                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor()
+                        instanceof LambdaAccessorDescriptor;
     }
 
     @SuppressWarnings("unchecked")
-    static <T extends PropHolder<T>> CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> asAccessor(
-            Slot<?> slot) {
-        return (CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
+    static <T extends PropHolder<T>>
+            CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
+                    asAccessor(Slot<?> slot) {
+        return (CompactSlot<
+                        LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
+                slot;
     }
 
     @SuppressWarnings("unchecked")
-    static <T extends PropHolder<T>> CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> toAccessor(
-            Slot<?> slot) {
-        var lSlot = (CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
+    static <T extends PropHolder<T>>
+            CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
+                    toAccessor(Slot<?> slot) {
+        var lSlot =
+                (CompactSlot<
+                                LambdaAccessorDescriptor<ScriptableObject>,
+                                Scriptable,
+                                ScriptableObject>)
+                        slot;
         return lSlot.getDescriptor().toAccessorSlot();
     }
 

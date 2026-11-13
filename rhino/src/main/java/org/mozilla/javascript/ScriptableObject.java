@@ -555,24 +555,32 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     void addLazilyInitializedValue(String name, int index, LazilyLoadedCtor init, int attributes) {
         if (name != null && index != 0) throw new IllegalArgumentException(name);
         checkNotSealed(name, index);
-        getMap().compute(this, name, index, (n, i, e, c, o) -> {
-            var lslot = ensureLazySlot(n, i, e, c, o);
-            lslot = lslot.setAttributes(this, attributes);
-            lslot.setRawValue(init);
-            return lslot;
-        });
+        getMap().compute(
+                        this,
+                        name,
+                        index,
+                        (n, i, e, c, o) -> {
+                            var lslot = ensureLazySlot(n, i, e, c, o);
+                            lslot = lslot.setAttributes(this, attributes);
+                            lslot.setRawValue(init);
+                            return lslot;
+                        });
     }
 
     @Override
     void addLazilyInitializedValue(Symbol key, int index, LazilyLoadedCtor init, int attributes) {
         if (key != null && index != 0) throw new IllegalArgumentException(key.toString());
         checkNotSealed(key, index);
-        getMap().compute(this, key, index, (n, i, e, c, o) -> {
-            var lslot = ensureLazySlot(n, i, e, c, o);
-            lslot = lslot.setAttributes(this, attributes);
-            lslot.setRawValue(init);
-            return lslot;
-        });
+        getMap().compute(
+                        this,
+                        key,
+                        index,
+                        (n, i, e, c, o) -> {
+                            var lslot = ensureLazySlot(n, i, e, c, o);
+                            lslot = lslot.setAttributes(this, attributes);
+                            lslot.setRawValue(init);
+                            return lslot;
+                        });
     }
 
     /**
@@ -1490,8 +1498,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
 
         var aSlot =
-            getMap().compute(this, propertyName, 0, (n, i, e, c, o) ->
-                ensureAccessorSlot(n, i, e, c, o).setAttributes(o, attributes));
+                getMap().compute(
+                                this,
+                                propertyName,
+                                0,
+                                (n, i, e, c, o) ->
+                                        ensureAccessorSlot(n, i, e, c, o)
+                                                .setAttributes(o, attributes));
         var desc = aSlot.getDescriptor();
         if (getterBox != null) {
             desc.setGetter(aSlot, new MemberBoxGetter(getterBox));
@@ -1693,10 +1706,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             if (AccessorDescriptor.isAccessor(slot)) {
                 fslot = AccessorDescriptor.asAccessor(slot);
             } else if ((LambdaAccessorDescriptor.isAccessor(slot))
-                       && NativeObject.PROTO_PROPERTY.equals(key)) {
+                    && NativeObject.PROTO_PROPERTY.equals(key)) {
                 fslot = LambdaAccessorDescriptor.toAccessor(slot);
             } else {
-                fslot = new AccessorDescriptor<ScriptableObject>(slot.getName(), slot.getIndexOrHash(), (short) 0).createSlot(null, owner, 0);
+                fslot =
+                        new AccessorDescriptor<ScriptableObject>(
+                                        slot.getName(), slot.getIndexOrHash(), (short) 0)
+                                .createSlot(null, owner, 0);
             }
             var desc = fslot.getDescriptor();
             if (info.getter != NOT_FOUND) {
@@ -1754,13 +1770,17 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      */
     public void defineProperty(
             String name, Supplier<Object> getter, Consumer<Object> setter, int attributes) {
-        getMap().compute(this, name, 0, (n, i, e, c, o) -> {
-            LambdaSlot slot = ensureLambdaSlot(n, i, e, c, o);
-            slot = slot.setAttributes(o, attributes);
-            slot.getter = getter;
-            slot.setter = setter;
-            return slot;
-        });
+        getMap().compute(
+                        this,
+                        name,
+                        0,
+                        (n, i, e, c, o) -> {
+                            LambdaSlot slot = ensureLambdaSlot(n, i, e, c, o);
+                            slot = slot.setAttributes(o, attributes);
+                            slot.getter = getter;
+                            slot.setter = setter;
+                            return slot;
+                        });
     }
 
     /**
@@ -2912,12 +2932,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return AccessorDescriptor.isAccessor(slot);
     }
 
-    private static <T extends SlotMapOwner<Scriptable>> CompactSlot<AccessorDescriptor<T>, Scriptable, T> ensureAccessorSlot(
-            Object name,
-            int index,
-            Slot<Scriptable> existing,
-            SlotMap<Scriptable> compoundOp,
-            T owner) {
+    private static <T extends SlotMapOwner<Scriptable>>
+            CompactSlot<AccessorDescriptor<T>, Scriptable, T> ensureAccessorSlot(
+                    Object name,
+                    int index,
+                    Slot<Scriptable> existing,
+                    SlotMap<Scriptable> compoundOp,
+                    T owner) {
         if (AccessorDescriptor.isAccessor(existing)) {
             return AccessorDescriptor.asAccessor(existing);
         } else {
@@ -2929,18 +2950,27 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
     }
 
-    static <T extends PropHolder<T>> LazyLoadSlot<T> ensureLazySlot(
-            Object name,
-            int index,
-            Slot<T> existing,
-            SlotMap<T> compoundOp,
-            SlotMapOwner<T> owner) {
+    static <T extends PropHolder<T>>
+            CompactSlot<LazySlotDescriptor<T, SlotMapOwner<T>>, T, SlotMapOwner<T>> ensureLazySlot(
+                    Object name,
+                    int index,
+                    Slot<T> existing,
+                    SlotMap<T> compoundOp,
+                    SlotMapOwner<T> owner) {
         if (existing == null) {
-            return new LazyLoadSlot<T>(name, index);
-        } else if (existing instanceof LazyLoadSlot) {
-            return (LazyLoadSlot<T>) existing;
+            return new LazySlotDescriptor<T, SlotMapOwner<T>>(name, index, (short) 0)
+                    .createSlot(null, owner, 0);
+        } else if (LazySlotDescriptor.isLazy(existing)) {
+            return LazySlotDescriptor.asLazy(existing);
         } else {
-            return new LazyLoadSlot<>(existing);
+            var res =
+                    new LazySlotDescriptor<T, SlotMapOwner<T>>(
+                                    existing.getName(),
+                                    existing.getIndexOrHash(),
+                                    (short) existing.getAttributes())
+                            .createSlot(null, owner, existing.getAttributes());
+            res.setRawValue(existing.getRawValue());
+            return res;
         }
     }
 
