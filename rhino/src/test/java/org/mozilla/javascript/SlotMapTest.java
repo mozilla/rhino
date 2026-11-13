@@ -49,7 +49,7 @@ public class SlotMapTest {
                         (obj) -> (SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP,
                         (obj) ->
                                 new SlotMapOwner.SingleEntrySlotMap<Scriptable>(
-                                        new StandardSlot<Scriptable>(new Object(), 0, 0)),
+                                        CompactSlot.newSlot(new Object(), 0, 0)),
                         (obj) -> new EmbeddedSlotMap<>(),
                         (obj) -> new HashSlotMap<>(),
                         (obj) -> {
@@ -64,7 +64,7 @@ public class SlotMapTest {
                         (obj) -> (SlotMap<Scriptable>) SlotMapOwner.THREAD_SAFE_EMPTY_SLOT_MAP,
                         (obj) ->
                                 new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
-                                        new StandardSlot<Scriptable>(new Object(), 0, 0)),
+                                        CompactSlot.newSlot(new Object(), 0, 0)),
                         (obj) -> new ThreadSafeEmbeddedSlotMap<>(),
                         (obj) -> new ThreadSafeHashSlotMap<>(),
                         (obj) -> {
@@ -147,7 +147,7 @@ public class SlotMapTest {
         slot.setRawValue("Testing");
         assertEquals(1 + startingSize, obj.getMap().size());
         assertFalse(obj.getMap().isEmpty());
-        var newSlot = new StandardSlot<>(slot);
+        var newSlot = new CompactSlot<>(slot);
         obj.getMap().compute(obj, null, 11, (k, i, e, m, o) -> newSlot);
         var foundNewSlot = obj.getMap().query(null, 11);
         assertEquals("Testing", foundNewSlot.getRawValue());
@@ -267,13 +267,13 @@ public class SlotMapTest {
             int ix = rand.nextInt(NUM_INDICES);
             var slot = obj.getMap().query(null, ix);
             assertNotNull(slot);
-            obj.getMap().compute(obj, null, ix, (k, j, e, m, o) -> new StandardSlot<>(slot));
+            obj.getMap().compute(obj, null, ix, (k, j, e, m, o) -> new CompactSlot<>(slot));
         }
         for (int i = 0; i < 20; i++) {
             int ix = rand.nextInt(KEYS.length);
             var slot = obj.getMap().query(KEYS[ix], 0);
             assertNotNull(slot);
-            obj.getMap().compute(obj, KEYS[ix], 0, (k, j, e, m, o) -> new StandardSlot<>(slot));
+            obj.getMap().compute(obj, KEYS[ix], 0, (k, j, e, m, o) -> new CompactSlot<>(slot));
         }
         verifyIndicesAndKeys();
 

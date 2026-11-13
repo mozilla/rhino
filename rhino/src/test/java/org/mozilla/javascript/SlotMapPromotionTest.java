@@ -19,8 +19,8 @@ class SlotMapPromotionTest {
     public void promotionFromSingleToEmbedded() {
         assertPromotes(
                 () ->
-                        new SlotMapOwner.SingleEntrySlotMap<>(
-                                new StandardSlot<Scriptable>(new Object(), 0, 0)),
+                        new SlotMapOwner.SingleEntrySlotMap<Scriptable>(
+                                CompactSlot.newSlot(new Object(), 0, 0)),
                 EmbeddedSlotMap.class);
     }
 
@@ -47,8 +47,8 @@ class SlotMapPromotionTest {
     public void promotionFromThreadSafeSingleToEmbedded() {
         assertPromotes(
                 () ->
-                        new SlotMapOwner.ThreadSafeSingleEntrySlotMap<>(
-                                new StandardSlot<Scriptable>(new Object(), 0, 0)),
+                        new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
+                                CompactSlot.newSlot(new Object(), 0, 0)),
                 ThreadSafeEmbeddedSlotMap.class);
     }
 
@@ -65,7 +65,7 @@ class SlotMapPromotionTest {
 
     private static void fillToCapacity(int size, EmbeddedSlotMap<Scriptable> map) {
         for (int i = 0; i < size; ++i) {
-            map.add(null, new StandardSlot<Scriptable>(Integer.toString(i), i, 0));
+            map.add(null, CompactSlot.newSlot(Integer.toString(i), i, 0));
         }
     }
 
