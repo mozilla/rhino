@@ -1775,10 +1775,14 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         name,
                         0,
                         (n, i, e, c, o) -> {
-                            LambdaSlot slot = ensureLambdaSlot(n, i, e, c, o);
-                            slot = slot.setAttributes(o, attributes);
-                            slot.getter = getter;
-                            slot.setter = setter;
+                            checkValidAttributes(attributes);
+                            var slot =
+                                    new LambdaSlotDescriptor<SlotMapOwner<Scriptable>>(
+                                                    n, i, getter, setter, (short) attributes)
+                                            .createSlot(null, o, attributes);
+                            if (LambdaSlotDescriptor.isLambda(e)) {
+                                slot.setRawValue(e.getRawValue());
+                            }
                             return slot;
                         });
     }
@@ -2971,21 +2975,6 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                             .createSlot(null, owner, existing.getAttributes());
             res.setRawValue(existing.getRawValue());
             return res;
-        }
-    }
-
-    private static LambdaSlot ensureLambdaSlot(
-            Object name,
-            int index,
-            Slot<Scriptable> existing,
-            SlotMap<Scriptable> compoundOp,
-            SlotMapOwner<Scriptable> owner) {
-        if (existing == null) {
-            return new LambdaSlot(name, index);
-        } else if (existing instanceof LambdaSlot) {
-            return (LambdaSlot) existing;
-        } else {
-            return new LambdaSlot(existing);
         }
     }
 
