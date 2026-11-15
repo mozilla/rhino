@@ -14,19 +14,9 @@ class CompactSlot<
     }
 
     @SuppressWarnings("unchecked")
-    CompactSlot(Slot<?, U, ?> oldSlot) {
+    CompactSlot(Slot<T, U, O> oldSlot) {
         super();
-        if (oldSlot instanceof Slot) {
-            var cs = (Slot<T, U, O>) oldSlot;
-            this.descriptor = cs.getDescriptor();
-        } else {
-            this.descriptor =
-                    (T)
-                            new SimpleDescriptor<U, O>(
-                                    oldSlot.getName(),
-                                    oldSlot.getIndexOrHash(),
-                                    (short) oldSlot.getAttributes());
-        }
+        this.descriptor = oldSlot.getDescriptor();
         this.setRawValue(oldSlot.getRawValue());
     }
 
