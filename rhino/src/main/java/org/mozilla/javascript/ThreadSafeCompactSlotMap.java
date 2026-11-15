@@ -58,7 +58,7 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         final long stamp = lock.writeLock();
         try {
             return super.modify(owner, key, index, attributes);
@@ -68,7 +68,7 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public <S extends Slot<T>> S compute(
+    public <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> mutableMap,
             Object key,
@@ -83,7 +83,7 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public Slot<T> query(Object key, int index) {
+    public Slot<?, T, ?> query(Object key, int index) {
         long stamp = lock.tryOptimisticRead();
         var s = super.query(key, index);
         if (lock.validate(stamp)) {
@@ -125,7 +125,7 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         final long stamp = lock.writeLock();
         try {
             super.add(owner, newSlot);
@@ -135,12 +135,12 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public void addWithLock(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void addWithLock(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         super.add(owner, newSlot);
     }
 
     @Override
-    public <S extends Slot<T>> S computeWithLock(
+    public <S extends Slot<?, T, ?>> S computeWithLock(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> mutableMap,
             Object key,
@@ -155,12 +155,12 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    public Slot<T> modifyWithLock(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modifyWithLock(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         return super.modify(owner, key, index, attributes);
     }
 
     @Override
-    public Slot<T> queryWithLock(Object key, int index) {
+    public Slot<?, T, ?> queryWithLock(Object key, int index) {
         return super.query(key, index);
     }
 
@@ -185,7 +185,7 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
-    protected SlotMap<T> promote(Slot<T> newSlot) {
+    protected SlotMap<T> promote(Slot<?, T, ?> newSlot) {
         return new ThreadSafeHashSlotMap<>(lock, this, newSlot);
     }
 

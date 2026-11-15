@@ -5,12 +5,12 @@ import java.util.NoSuchElementException;
 
 public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
-    protected final Slot<T> slot0;
-    protected final Slot<T> slot1;
-    protected final Slot<T> slot2;
-    protected final Slot<T> slot3;
+    protected final Slot<?, T, ?> slot0;
+    protected final Slot<?, T, ?> slot1;
+    protected final Slot<?, T, ?> slot2;
+    protected final Slot<?, T, ?> slot3;
 
-    public ImmutableSmallSlotMap(Slot<T> slot0, Slot<T> slot1, Slot<T> slot2, Slot<T> slot3) {
+    public ImmutableSmallSlotMap(Slot<?, T, ?> slot0, Slot<?, T, ?> slot1, Slot<?, T, ?> slot2, Slot<?, T, ?> slot3) {
         this.slot0 = slot0;
         this.slot1 = slot1;
         this.slot2 = slot2;
@@ -28,7 +28,7 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     }
 
     @Override
-    public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         if (owner == null) {
             throw new IllegalStateException();
         } else {
@@ -37,7 +37,7 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     }
 
     @Override
-    public <S extends Slot<T>> S compute(
+    public <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> mutableMap,
             Object key,
@@ -52,7 +52,7 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     }
 
     @Override
-    public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         var slot = query(key, index);
         if (slot != null) return slot;
         var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
@@ -62,7 +62,7 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     }
 
     @Override
-    public Slot<T> query(Object key, int index) {
+    public Slot<?, T, ?> query(Object key, int index) {
         final int indexOrHash = (key != null ? key.hashCode() : index);
 
         if (slot0 != null && slot0.keyMatches(key, indexOrHash)) {
@@ -88,11 +88,11 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     }
 
     @Override
-    public Iterator<Slot<T>> iterator() {
+    public Iterator<Slot<?, T, ?>> iterator() {
         return new Iter<>(this);
     }
 
-    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<T>> {
+    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<?, T, ?>> {
         int offset = 0;
         final ImmutableSmallSlotMap<T> map;
 
@@ -112,7 +112,7 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
         }
 
         @Override
-        public Slot<T> next() {
+        public Slot<?, T, ?> next() {
             var ret =
                     switch (offset) {
                         case 0 -> map.slot0;

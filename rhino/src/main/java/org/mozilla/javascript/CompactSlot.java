@@ -4,7 +4,7 @@ class CompactSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
-        extends ACompactSlot<T, U, O> {
+        extends Slot<T, U, O> {
 
     private Object value;
     private final T descriptor;
@@ -14,10 +14,10 @@ class CompactSlot<
     }
 
     @SuppressWarnings("unchecked")
-    CompactSlot(Slot<U> oldSlot) {
+    CompactSlot(Slot<?, U, ?> oldSlot) {
         super();
-        if (oldSlot instanceof ACompactSlot) {
-            var cs = (ACompactSlot<T, U, O>) oldSlot;
+        if (oldSlot instanceof Slot) {
+            var cs = (Slot<T, U, O>) oldSlot;
             this.descriptor = cs.getDescriptor();
         } else {
             this.descriptor =
@@ -31,7 +31,7 @@ class CompactSlot<
     }
 
     @Override
-    Slot<U> copySlot() {
+    CompactSlot<T, U, O> copySlot() {
         return new CompactSlot<>(this);
     }
 

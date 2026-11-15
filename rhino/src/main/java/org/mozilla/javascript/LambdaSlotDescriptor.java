@@ -27,9 +27,9 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
         this.setter = setter;
     }
 
-    static boolean isLambda(Slot<?> slot) {
-        return slot instanceof ACompactSlot
-                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof LambdaSlotDescriptor;
+    static boolean isLambda(Slot<?, ?, ?> slot) {
+        return slot instanceof Slot
+                && ((Slot<?, ?, ?>) slot).getDescriptor() instanceof LambdaSlotDescriptor;
     }
 
     @Override
@@ -46,7 +46,7 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
 
     @Override
     public void copyValues(
-            ACompactSlot<?, Scriptable, O> slot,
+            Slot<?, Scriptable, O> slot,
             DescriptorHolder<Scriptable, O> holder,
             CompactSlotMap<Scriptable, O> map) {
         map.setInValues(holder, slot.getRawValue());
@@ -54,7 +54,7 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
 
     @Override
     public Object getValue(
-            ACompactSlot<LambdaSlotDescriptor<O>, Scriptable, O> slot, Scriptable start) {
+            Slot<LambdaSlotDescriptor<O>, Scriptable, O> slot, Scriptable start) {
         if (getter != null) {
             return getter.get();
         }
@@ -74,7 +74,7 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
 
     @Override
     public boolean setValue(
-            ACompactSlot<LambdaSlotDescriptor<O>, Scriptable, O> slot,
+            Slot<LambdaSlotDescriptor<O>, Scriptable, O> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -109,7 +109,7 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
 
     @Override
     public LambdaSlotDescriptor<O> setAttributes(
-            ACompactSlot<LambdaSlotDescriptor<O>, Scriptable, O> slot, int value) {
+            Slot<LambdaSlotDescriptor<O>, Scriptable, O> slot, int value) {
         ScriptableObject.checkValidAttributes(value);
         return new LambdaSlotDescriptor<>(
                 getName(), getIndexOrHash(), getter, setter, (short) value);

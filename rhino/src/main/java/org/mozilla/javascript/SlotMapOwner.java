@@ -52,7 +52,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     private static class EmptySlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
         @Override
-        public Iterator<Slot<T>> iterator() {
+        public Iterator<Slot<?, T, ?>> iterator() {
             return Collections.emptyIterator();
         }
 
@@ -67,7 +67,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
             var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
             var newSlot = desc.createSlot(null, null, attributes);
             var map = new SingleEntrySlotMap<T>(newSlot);
@@ -76,12 +76,12 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public Slot<T> query(Object key, int index) {
+        public Slot<?, T, ?> query(Object key, int index) {
             return null;
         }
 
         @Override
-        public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
             if (newSlot != null) {
                 var map = new SingleEntrySlotMap<T>(newSlot);
                 owner.setMap(map);
@@ -89,7 +89,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public <S extends Slot<T>> S compute(
+        public <S extends Slot<?, T, ?>> S compute(
                 SlotMapOwner<T> owner,
                 CompoundOperationMap<T> compoundOp,
                 Object key,
@@ -119,7 +119,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
             extends EmptySlotMap<T> {
 
         @Override
-        public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
             var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
             var newSlot = desc.createSlot(null, owner, attributes);
             var currentMap = replaceMapAndAddSlot(owner, newSlot);
@@ -130,7 +130,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
             if (newSlot != null) {
                 var currentMap = replaceMapAndAddSlot(owner, newSlot);
                 if (currentMap != this) {
@@ -140,7 +140,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public <S extends Slot<T>> S compute(
+        public <S extends Slot<?, T, ?>> S compute(
                 SlotMapOwner<T> owner,
                 CompoundOperationMap<T> compoundOp,
                 Object key,
@@ -156,7 +156,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
             return newSlot;
         }
 
-        private SlotMap<T> replaceMapAndAddSlot(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        private SlotMap<T> replaceMapAndAddSlot(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
             var map = new ThreadSafeSingleEntrySlotMap<T>(newSlot);
             return ThreadedAccess.checkAndReplaceMap(owner, this, map);
         }
@@ -169,10 +169,10 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
     }
 
-    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<T>> {
-        private Slot<T> next;
+    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<?, T, ?>> {
+        private Slot<?, T, ?> next;
 
-        Iter(Slot<T> slot) {
+        Iter(Slot<?, T, ?> slot) {
             next = slot;
         }
 
@@ -182,8 +182,8 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public Slot<T> next() {
-            Slot<T> ret = next;
+        public Slot<?, T, ?> next() {
+            Slot<?, T, ?> ret = next;
             if (ret == null) {
                 throw new NoSuchElementException();
             }
@@ -194,15 +194,15 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
     static class SingleEntrySlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
-        SingleEntrySlotMap(Slot<T> slot) {
+        SingleEntrySlotMap(Slot<?, T, ?> slot) {
             assert (slot != null);
             this.slot = slot;
         }
 
-        protected final Slot<T> slot;
+        protected final Slot<?, T, ?> slot;
 
         @Override
-        public Iterator<Slot<T>> iterator() {
+        public Iterator<Slot<?, T, ?>> iterator() {
             return new Iter<T>(slot);
         }
 
@@ -217,7 +217,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
             final int indexOrHash = (key != null ? key.hashCode() : index);
 
             if (slot.keyMatches(key, indexOrHash)) {
@@ -230,7 +230,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public Slot<T> query(Object key, int index) {
+        public Slot<?, T, ?> query(Object key, int index) {
             final int indexOrHash = (key != null ? key.hashCode() : index);
 
             if (slot.keyMatches(key, indexOrHash)) {
@@ -240,7 +240,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
             if (owner == null) {
                 throw new IllegalStateException();
             } else {
@@ -252,7 +252,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public <S extends Slot<T>> S compute(
+        public <S extends Slot<?, T, ?>> S compute(
                 SlotMapOwner<T> owner,
                 CompoundOperationMap<T> compoundOp,
                 Object key,
@@ -273,12 +273,12 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     static final class ThreadSafeSingleEntrySlotMap<T extends PropHolder<T>>
             extends SingleEntrySlotMap<T> {
 
-        ThreadSafeSingleEntrySlotMap(Slot<T> slot) {
+        ThreadSafeSingleEntrySlotMap(Slot<?, T, ?> slot) {
             super(slot);
         }
 
         @Override
-        public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
             if (owner == null) {
                 throw new IllegalStateException();
             } else {
@@ -294,7 +294,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
 
         @Override
-        public <S extends Slot<T>> S compute(
+        public <S extends Slot<?, T, ?>> S compute(
                 SlotMapOwner<T> owner,
                 CompoundOperationMap<T> compoundOp,
                 Object key,
@@ -778,7 +778,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
                         });
     }
 
-    private Slot<T> getAttributeSlot(String name, int index) {
+    private Slot<?, T, ?> getAttributeSlot(String name, int index) {
         var slot = getMap().query(name, index);
         if (slot == null) {
             String str = (name != null ? name : Integer.toString(index));
@@ -787,7 +787,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         return slot;
     }
 
-    private Slot<T> getAttributeSlot(Symbol key) {
+    private Slot<?, T, ?> getAttributeSlot(Symbol key) {
         var slot = getMap().query(key, 0);
         if (slot == null) {
             throw Context.reportRuntimeErrorById("msg.prop.not.found", key);
@@ -818,7 +818,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         setMap(createSlotMap(tableSize));
         for (int i = 0; i < tableSize; i++) {
             @SuppressWarnings("unchecked")
-            var slot = (Slot<T>) in.readObject();
+            var slot = (Slot<?, T, ?>) in.readObject();
             getMap().add(this, slot);
         }
     }

@@ -6,7 +6,7 @@ class EphemeralSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
-        extends ACompactSlot<T, U, O> implements Slot3 {
+        extends Slot<T, U, O> implements Slot3 {
     private final DescriptorHolder<U, O> holder;
     private final CompactSlotMap<U, O> map;
 
@@ -67,7 +67,7 @@ class EphemeralSlot<
     }
 
     @Override
-    Slot<U> copySlot() {
+    CompactSlot<T, U, O> copySlot() {
         var desc = getDescriptor();
         var slot = desc.createSlot(null, null, getAttributes());
         if (desc.requiredStorage() > 0) {

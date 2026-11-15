@@ -7,7 +7,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         super(name, indexOrHash, attributes);
     }
 
-    Getter getGetter(ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot) {
+    Getter getGetter(Slot<AccessorDescriptor<T>, Scriptable, T> slot) {
         return (Getter) ((Slot3) slot).getRawValue2();
     }
 
@@ -15,7 +15,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         return (Getter) map.getInValues2(holder);
     }
 
-    Setter getSetter(ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot) {
+    Setter getSetter(Slot<AccessorDescriptor<T>, Scriptable, T> slot) {
         return (Setter) ((Slot3) slot).getRawValue3();
     }
 
@@ -23,7 +23,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         return (Setter) map.getInValues3(holder);
     }
 
-    void setGetter(ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Getter getter) {
+    void setGetter(Slot<AccessorDescriptor<T>, Scriptable, T> slot, Getter getter) {
         ((Slot3) slot).setRawValue2(getter);
     }
 
@@ -34,7 +34,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         map.setInValues2(holder, getter);
     }
 
-    void setSetter(ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Setter setter) {
+    void setSetter(Slot<AccessorDescriptor<T>, Scriptable, T> slot, Setter setter) {
         ((Slot3) slot).setRawValue3(setter);
     }
 
@@ -47,7 +47,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     public Object getValue(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         Getter getter = getGetter(slot);
         if (getter != null) {
             return getter.getValue(start);
@@ -69,7 +69,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     public boolean setValue(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot,
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -108,7 +108,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     public AccessorDescriptor<T> setAttributes(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, int value) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, int value) {
         return new AccessorDescriptor<>(getName(), getIndexOrHash(), (short) value);
     }
 
@@ -120,7 +120,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     public PropertyDescriptor getPropertyDescriptor(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Context cx, Scriptable start) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Context cx, Scriptable start) {
         return buildPropertyDescriptor(getGetter(slot), getSetter(slot), cx, start);
     }
 
@@ -171,7 +171,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     Function getGetterFunction(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot,
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot,
             String name,
             Scriptable start) {
         Getter getter = getGetter(slot);
@@ -180,7 +180,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     Function getSetterFunction(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot,
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot,
             String name,
             Scriptable start) {
         Setter setter = getSetter(slot);
@@ -189,7 +189,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     boolean isSameGetterFunction(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
         if (function == Scriptable.NOT_FOUND) {
             return true;
         }
@@ -202,7 +202,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     boolean isSameSetterFunction(
-            ACompactSlot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
         if (function == Scriptable.NOT_FOUND) {
             return true;
         }
@@ -213,14 +213,13 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         return setter.isSameSetterFunction(function);
     }
 
-    static boolean isAccessor(Slot<?> slot) {
-        return slot instanceof ACompactSlot
-                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof AccessorDescriptor;
+    static boolean isAccessor(Slot<?, ?, ?> slot) {
+        return slot != null && slot.getDescriptor() instanceof AccessorDescriptor;
     }
 
     @SuppressWarnings("unchecked")
     static <T extends SlotMapOwner<Scriptable>>
-            CompactSlot<AccessorDescriptor<T>, Scriptable, T> asAccessor(Slot<?> slot) {
+            CompactSlot<AccessorDescriptor<T>, Scriptable, T> asAccessor(Slot<?, ?, ?> slot) {
         return (CompactSlot<AccessorDescriptor<T>, Scriptable, T>) slot;
     }
 
@@ -254,7 +253,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     public void copyValues(
-            ACompactSlot<?, Scriptable, T> slot,
+            Slot<?, Scriptable, T> slot,
             DescriptorHolder<Scriptable, T> holder,
             CompactSlotMap<Scriptable, T> map) {
         var s = (Slot3) slot;

@@ -11,14 +11,13 @@ class LazySlotDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
         super(name, indexOrHash, attributes);
     }
 
-    static boolean isLazy(Slot<?> slot) {
-        return slot instanceof ACompactSlot
-                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor() instanceof LazySlotDescriptor;
+    static boolean isLazy(Slot<?, ?, ?> slot) {
+        return slot != null && slot.getDescriptor() instanceof LazySlotDescriptor;
     }
 
     @SuppressWarnings("unchecked")
     static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
-            CompactSlot<LazySlotDescriptor<U, O>, U, O> asLazy(Slot<?> slot) {
+            CompactSlot<LazySlotDescriptor<U, O>, U, O> asLazy(Slot<?, ?, ?> slot) {
         return (CompactSlot<LazySlotDescriptor<U, O>, U, O>) slot;
     }
 
@@ -34,12 +33,12 @@ class LazySlotDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
 
     @Override
     public void copyValues(
-            ACompactSlot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
+            Slot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map) {
         map.setInValues(holder, slot.getRawValue());
     }
 
     @Override
-    public Object getValue(ACompactSlot<LazySlotDescriptor<U, O>, U, O> slot, U start) {
+    public Object getValue(Slot<LazySlotDescriptor<U, O>, U, O> slot, U start) {
         Object val = slot.getRawValue();
         if (val instanceof LazilyLoadedCtor) {
             LazilyLoadedCtor<?> initializer = (LazilyLoadedCtor<?>) val;
@@ -70,7 +69,7 @@ class LazySlotDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
 
     @Override
     public LazySlotDescriptor<U, O> setAttributes(
-            ACompactSlot<LazySlotDescriptor<U, O>, U, O> slot, int value) {
+            Slot<LazySlotDescriptor<U, O>, U, O> slot, int value) {
         ScriptableObject.checkValidAttributes(value);
         return new LazySlotDescriptor<>(getName(), getIndexOrHash(), (short) value);
     }

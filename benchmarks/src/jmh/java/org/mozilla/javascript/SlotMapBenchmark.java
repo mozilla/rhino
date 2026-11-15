@@ -43,7 +43,7 @@ public class SlotMapBenchmark {
     public Object embeddedInsert1Key(EmbeddedState state) {
         var obj = new NativeObject();
         obj.setMap(new EmbeddedSlotMap<>());
-        Slot<Scriptable> newSlot = null;
+        Slot<?, Scriptable, ?> newSlot = null;
         for (int i = 0; i < 100; i++) {
             newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
@@ -56,7 +56,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object embeddedQueryKey10Entries(EmbeddedState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size10Map.query(state.size10LastKey, 0);
         }
@@ -69,7 +69,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object embeddedQueryKey100Entries(EmbeddedState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size100Map.query(state.size100LastKey, 0);
         }
@@ -126,7 +126,7 @@ public class SlotMapBenchmark {
     public Object hashInsert1Key(HashState state) {
         var obj = new NativeObject();
         obj.setMap(new HashSlotMap<>());
-        Slot<Scriptable> newSlot = null;
+        Slot<?, Scriptable, ?> newSlot = null;
         for (int i = 0; i < 100; i++) {
             newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
@@ -139,7 +139,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object hashQueryKey10Entries(HashState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size10Map.query(state.size10LastKey, 0);
         }
@@ -152,7 +152,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object hashQueryKey100Entries(HashState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size100Map.query(state.size100LastKey, 0);
         }
@@ -189,7 +189,7 @@ public class SlotMapBenchmark {
     private static <T extends PropHolder<T>> String insertRandomEntry(
             SlotMapOwner<T> owner, SlotMap<T> map) {
         String key = makeRandomString();
-        Slot<T> slot = map.modify(owner, key, 0, 0);
+        Slot<?, T, ?> slot = map.modify(owner, key, 0, 0);
         slot.setValue(key, null, null);
         return key;
     }
@@ -239,7 +239,7 @@ public class SlotMapBenchmark {
     public Object compactInsert1Key(CompactState state) {
         var obj = new NativeObject();
         obj.setMap(new CompactSlotMap<Scriptable, ScriptableObject>(null, EMPTY_DESCS, obj));
-        Slot<Scriptable> newSlot = null;
+        Slot<?, Scriptable, ?> newSlot = null;
         for (int i = 0; i < 100; i++) {
             newSlot = obj.getMap().modify(obj, state.randomKeys[i], 0, 0);
         }
@@ -252,7 +252,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object compctQueryKey10Entries(CompactState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size10Map.query(state.size10LastKey, 0);
         }
@@ -265,7 +265,7 @@ public class SlotMapBenchmark {
     @Benchmark
     @OperationsPerInvocation(100)
     public Object compactQueryKey100Entries(CompactState state) {
-        Slot<Scriptable> slot = null;
+        Slot<?, Scriptable, ?> slot = null;
         for (int i = 0; i < 100; i++) {
             slot = state.size100Map.query(state.size100LastKey, 0);
         }

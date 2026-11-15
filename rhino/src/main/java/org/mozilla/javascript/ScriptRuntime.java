@@ -113,10 +113,10 @@ public class ScriptRuntime {
             preventExtensions();
         }
 
-        private static <T extends PropHolder<T>> Slot<T> removeWithoutChecking(
+        private static <T extends PropHolder<T>> Slot<?, T, ?> removeWithoutChecking(
                 Object key,
                 int index,
-                Slot<T> slot,
+                Slot<?, T, ?> slot,
                 CompoundOperationMap<T> compoundOp,
                 SlotMapOwner<T> owner) {
             return null;

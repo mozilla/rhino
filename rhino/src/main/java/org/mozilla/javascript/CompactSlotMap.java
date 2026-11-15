@@ -39,11 +39,11 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     @Override
-    public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         createNewEntry(owner, newSlot);
     }
 
-    private void createNewEntry(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    private void createNewEntry(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         if (newSlot instanceof CompactSlot && descriptors.size() < MAX_COMPACT_SIZE) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
@@ -57,12 +57,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     /** Create a non-compact map containing copies of all of this map's slots and newSlot. */
-    protected SlotMap<T> promote(Slot<T> newSlot) {
+    protected SlotMap<T> promote(Slot<?, T, ?> newSlot) {
         return new HashSlotMap<>(this, newSlot);
     }
 
     @Override
-    public <S extends Slot<T>> S compute(
+    public <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> mutableMap,
             Object key,
@@ -77,7 +77,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         }
     }
 
-    private <S extends Slot<T>> S computeExisting(
+    private <S extends Slot<?, T, ?>> S computeExisting(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -99,7 +99,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         }
     }
 
-    private <S extends Slot<T>> S computeNew(
+    private <S extends Slot<?, T, ?>> S computeNew(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -121,16 +121,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         owner.setMap(newMap);
     }
 
-    public <S extends Slot<T>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
-        if (newSlot instanceof ACompactSlot) {
+    public <S extends Slot<?, T, ?>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
             @SuppressWarnings("unchecked")
-            var s2 = ((ACompactSlot<?, T, O>) newSlot);
+            var s2 = ((Slot<?, T, O>) newSlot);
             var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
             newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
             owner.setMap(newMap);
-        } else {
-            owner.setMap(promote(newSlot));
-        }
     }
 
     public void replaceDesc(SlotDescriptor<?, T, O> oldDesc, SlotDescriptor<?, T, O> newDesc) {
@@ -144,7 +140,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     @Override
-    public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
@@ -213,11 +209,11 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     @Override
-    public Slot<T> query(Object key, int index) {
+    public Slot<?, T, ?> query(Object key, int index) {
         return dirtyQuery(key, index);
     }
 
-    private Slot<T> dirtyQuery(Object key, int index) {
+    private Slot<?, T, ?> dirtyQuery(Object key, int index) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
@@ -250,7 +246,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     @Override
-    public Iterator<Slot<T>> iterator() {
+    public Iterator<Slot<?, T, ?>> iterator() {
         return new Iter<T, O>(descriptors.holders(), this);
     }
 
@@ -283,7 +279,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>>
-            implements Iterator<Slot<T>> {
+            implements Iterator<Slot<?, T, ?>> {
         Iterator<DescriptorHolder<T, O>> holders;
         CompactSlotMap<T, O> map;
 
@@ -296,7 +292,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             return holders.hasNext();
         }
 
-        public Slot<T> next() {
+        public Slot<?, T, ?> next() {
             return new EphemeralSlot<>(holders.next(), map);
         }
     }

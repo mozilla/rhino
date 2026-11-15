@@ -21,11 +21,11 @@ import java.util.NoSuchElementException;
 public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
     private static class SlotHolder<T extends PropHolder<T>> {
-        private final Slot<T> slot;
+        private final Slot<?, T, ?> slot;
         private SlotHolder<T> next;
         private SlotHolder<T> orderedNext;
 
-        private SlotHolder(Slot<T> slot) {
+        private SlotHolder(Slot<?, T, ?> slot) {
             this.slot = slot;
         }
     }
@@ -42,7 +42,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     // initial slot array size, must be a power of 2
     private static final int INITIAL_SLOT_SIZE = 4;
 
-    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<T>> {
+    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<?, T, ?>> {
         private SlotHolder<T> next;
 
         Iter(SlotHolder<T> holder) {
@@ -55,7 +55,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         }
 
         @Override
-        public Slot<T> next() {
+        public Slot<?, T, ?> next() {
             var ret = next;
             if (ret == null) {
                 throw new NoSuchElementException();
@@ -93,13 +93,13 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     }
 
     @Override
-    public Iterator<Slot<T>> iterator() {
+    public Iterator<Slot<?, T, ?>> iterator() {
         return new Iter<T>(firstAdded);
     }
 
     /** Locate the slot with the given name or index. */
     @Override
-    public Slot<T> query(Object key, int index) {
+    public Slot<?, T, ?> query(Object key, int index) {
         if (slots == null || (key == null && !hasIndex)) {
             return null;
         }
@@ -138,7 +138,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
      * @param index index or 0 if slot holds property name.
      */
     @Override
-    public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         final int indexOrHash = (key != null ? key.hashCode() : index);
         if (slots != null) {
             final int slotIndex = getSlotIndex(slots.length, indexOrHash);
@@ -155,7 +155,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     }
 
     @SuppressWarnings("unchecked")
-    private void createNewSlot(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    private void createNewSlot(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         if (count == 0 && slots == null) {
             // Always throw away old slots if any on empty insert.
             slots = new SlotHolder[INITIAL_SLOT_SIZE];
@@ -176,13 +176,13 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         insertNewSlot(newSlot);
     }
 
-    protected void promoteMap(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    protected void promoteMap(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         var newMap = new HashSlotMap<T>(this, newSlot);
         owner.setMap(newMap);
     }
 
     @Override
-    public <S extends Slot<T>> S compute(
+    public <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -207,7 +207,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         return computeNew(owner, compoundOp, key, index, c);
     }
 
-    private <S extends Slot<T>> S computeNew(
+    private <S extends Slot<?, T, ?>> S computeNew(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -224,7 +224,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         return newSlot;
     }
 
-    private <S extends Slot<T>> S computeExisting(
+    private <S extends Slot<?, T, ?>> S computeExisting(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -274,14 +274,14 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         if (slots == null) {
             slots = new SlotHolder[INITIAL_SLOT_SIZE];
         }
         createNewSlot(owner, newSlot);
     }
 
-    private void insertNewSlot(Slot<T> newSlot) {
+    private void insertNewSlot(Slot<?, T, ?> newSlot) {
         ++count;
         // add new slot to linked list
         var newHolder = new SlotHolder<>(newSlot);

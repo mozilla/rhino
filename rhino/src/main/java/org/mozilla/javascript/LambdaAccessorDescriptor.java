@@ -19,7 +19,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public Object getValue(
-            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         if (getter != null) {
             return getter.apply(start);
         }
@@ -39,7 +39,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public boolean setValue(
-            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -70,7 +70,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public PropertyDescriptor getPropertyDescriptor(
-            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
             Context cx,
             Scriptable start) {
         var cs3 = (Slot3) slot;
@@ -120,16 +120,14 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         return true;
     }
 
-    static boolean isAccessor(Slot<?> slot) {
-        return slot instanceof ACompactSlot
-                && ((ACompactSlot<?, ?, ?>) slot).getDescriptor()
-                        instanceof LambdaAccessorDescriptor;
+    static boolean isAccessor(Slot<?, ?, ?> slot) {
+        return slot != null && slot.getDescriptor() instanceof LambdaAccessorDescriptor;
     }
 
     @SuppressWarnings("unchecked")
     static <T extends PropHolder<T>>
             CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
-                    asAccessor(Slot<?> slot) {
+                    asAccessor(Slot<?, ?, ?> slot) {
         return (CompactSlot<
                         LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
                 slot;
@@ -138,7 +136,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
     @SuppressWarnings("unchecked")
     static <T extends PropHolder<T>>
             CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
-                    toAccessor(Slot<?> slot) {
+                    toAccessor(Slot<?, ?, ?> slot) {
         var lSlot =
                 (CompactSlot<
                                 LambdaAccessorDescriptor<ScriptableObject>,
@@ -204,7 +202,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public void copyValues(
-            ACompactSlot<?, Scriptable, T> slot,
+            Slot<?, Scriptable, T> slot,
             DescriptorHolder<Scriptable, T> holder,
             CompactSlotMap<Scriptable, T> map) {
         var s = (Slot3) slot;
@@ -215,7 +213,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public LambdaAccessorDescriptor<T> setAttributes(
-            ACompactSlot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, int value) {
         return new LambdaAccessorDescriptor<>(
                 getName(), getIndexOrHash(), getter, setter, (short) value);
     }

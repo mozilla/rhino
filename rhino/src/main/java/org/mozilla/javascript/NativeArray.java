@@ -599,13 +599,13 @@ public class NativeArray extends ScriptableObject implements List {
         builtIn.lengthAttr = attrs;
     }
 
-    private static Slot<Scriptable> lengthDescSetValue(
+    private static Slot<?, Scriptable, ?> lengthDescSetValue(
             ScriptableObject owner,
             PropertyDescriptor info,
             Object key,
-            Slot<Scriptable> existing,
+            Slot<?, Scriptable, ?> existing,
             CompoundOperationMap<Scriptable> map,
-            Slot<Scriptable> slot,
+            Slot<?, Scriptable, ?> slot,
             AtomicBoolean booleanResult) {
         booleanResult.set(((NativeArray) owner).setLength(map, (Double) info.value));
         return slot;
@@ -613,7 +613,7 @@ public class NativeArray extends ScriptableObject implements List {
 
     protected static boolean arraySetLength(
             NativeArray builtIn,
-            ACompactSlot<BuiltInDescriptor<NativeArray>, Scriptable, NativeArray> current,
+            Slot<BuiltInDescriptor<NativeArray>, Scriptable, NativeArray> current,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,

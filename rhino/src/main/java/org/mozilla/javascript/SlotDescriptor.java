@@ -19,7 +19,7 @@ abstract class SlotDescriptor<
         this.attributes = attributes;
     }
 
-    public Object getName() {
+    public final Object getName() {
         return name;
     }
 
@@ -33,9 +33,9 @@ abstract class SlotDescriptor<
             VarScope scope, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map);
 
     public abstract void copyValues(
-            ACompactSlot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map);
+            Slot<?, U, O> slot, DescriptorHolder<U, O> holder, CompactSlotMap<U, O> map);
 
-    public Object getValue(ACompactSlot<T, U, O> slot, U start) {
+    public Object getValue(Slot<T, U, O> slot, U start) {
         return slot.getRawValue();
     }
 
@@ -44,7 +44,7 @@ abstract class SlotDescriptor<
     }
 
     public boolean setValue(
-            ACompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
+            Slot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
         if ((attributes & ScriptableObject.READONLY) != 0) {
             if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
@@ -80,7 +80,7 @@ abstract class SlotDescriptor<
         return false;
     }
 
-    public abstract T setAttributes(ACompactSlot<T, U, O> slot, int value);
+    public abstract T setAttributes(Slot<T, U, O> slot, int value);
 
     public abstract T setAttributes(
             CompactSlotMap<U, O> map, DescriptorHolder<U, O> holder, int value);
@@ -89,7 +89,7 @@ abstract class SlotDescriptor<
         return attributes;
     }
 
-    PropertyDescriptor getPropertyDescriptor(ACompactSlot<T, U, O> slot, Context cx, U start) {
+    PropertyDescriptor getPropertyDescriptor(Slot<T, U, O> slot, Context cx, U start) {
         return ScriptableObject.buildDataDescriptor(getValue(slot, start), slot.getAttributes());
     }
 
@@ -115,19 +115,19 @@ abstract class SlotDescriptor<
 
     public abstract short requiredStorage();
 
-    Function getGetterFunction(ACompactSlot<T, U, O> slot, String name, U start) {
+    Function getGetterFunction(Slot<T, U, O> slot, String name, U start) {
         return null;
     }
 
-    Function getSetterFunction(ACompactSlot<T, U, O> slot, String name, U start) {
+    Function getSetterFunction(Slot<T, U, O> slot, String name, U start) {
         return null;
     }
 
-    boolean isSameGetterFunction(ACompactSlot<T, U, O> slot, Object function) {
+    boolean isSameGetterFunction(Slot<T, U, O> slot, Object function) {
         return false;
     }
 
-    boolean isSameSetterFunction(ACompactSlot<T, U, O> slot, Object function) {
+    boolean isSameSetterFunction(Slot<T, U, O> slot, Object function) {
         return false;
     }
 

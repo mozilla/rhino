@@ -22,7 +22,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     public interface PropDescriptionSetter<T extends ScriptableObject> extends Serializable {
         boolean apply(
                 T builtIn,
-                ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
+                Slot<BuiltInDescriptor<T>, Scriptable, T> current,
                 Object id,
                 PropertyDescriptor info,
                 boolean checkValid,
@@ -85,7 +85,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     _without_ the normal checks on readonly and similar. */
     @SuppressWarnings("unchecked")
     static <T extends ScriptableObject> boolean setValueFromDescriptor(
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            Slot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -93,14 +93,13 @@ public class BuiltInDescriptor<T extends ScriptableObject>
         return slot.getDescriptor().setter.apply(((T) slot.getRawValue()), value, owner, start, isThrow);
     }
 
-    static boolean isBuiltIn(Slot<?> slot) {
-        return slot instanceof ACompactSlot<?, ?, ?> cs
-                && cs.getDescriptor() instanceof BuiltInDescriptor;
+    static boolean isBuiltIn(Slot<?, ?, ?> slot) {
+        return slot != null && slot.getDescriptor() instanceof BuiltInDescriptor;
     }
 
     @SuppressWarnings("unchecked")
     static <T extends ScriptableObject> boolean applyNewDescriptor(
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            Slot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,
@@ -122,7 +121,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     private static <T extends ScriptableObject> boolean defaultPropDescSetter(
             T builtIn,
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> current,
+            Slot<BuiltInDescriptor<T>, Scriptable, T> current,
             Object id,
             PropertyDescriptor info,
             boolean checkValid,
@@ -157,7 +156,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public Object getValue(
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+            Slot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         return getter.apply(((T) slot.getOwner()), start);
     }
 
@@ -173,7 +172,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public boolean setValue(
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot,
+            Slot<BuiltInDescriptor<T>, Scriptable, T> slot,
             Object value,
             Scriptable owner,
             Scriptable start,
@@ -214,7 +213,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @Override
     @SuppressWarnings("unchecked")
     public BuiltInDescriptor<T> setAttributes(
-            ACompactSlot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
+            Slot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
         attrUpdater.apply(((T) slot.getRawValue()), value);
         return new BuiltInDescriptor<>(
                 getName(),
@@ -259,7 +258,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     public void copyValues(
-            ACompactSlot<?, Scriptable, T> slot,
+            Slot<?, Scriptable, T> slot,
             DescriptorHolder<Scriptable, T> holder,
             CompactSlotMap<Scriptable, T> map) {
         // We only have the owner, so do nothing.

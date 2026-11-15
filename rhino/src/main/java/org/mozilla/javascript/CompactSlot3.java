@@ -20,7 +20,7 @@ public class CompactSlot3<
     }
 
     @Override
-    Slot<U> copySlot() {
+    CompactSlot3<T, U, O> copySlot() {
         return new CompactSlot3<>(this);
     }
 

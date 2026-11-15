@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
  */
 public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
-    private final LinkedHashMap<Object, Slot<T>> map;
+    private final LinkedHashMap<Object, Slot<?, T, ?>> map;
 
     public HashSlotMap() {
         map = new LinkedHashMap<>();
@@ -34,7 +34,7 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         }
     }
 
-    public HashSlotMap(SlotMap<T> oldMap, Slot<T> newSlot) {
+    public HashSlotMap(SlotMap<T> oldMap, Slot<?, T, ?> newSlot) {
         map = new LinkedHashMap<>(oldMap.dirtySize() + 1);
         for (var n : oldMap) {
             add(null, n.copySlot());
@@ -53,13 +53,13 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     }
 
     @Override
-    public Slot<T> query(Object key, int index) {
+    public Slot<?, T, ?> query(Object key, int index) {
         Object name = makeKey(key, index);
         return map.get(name);
     }
 
     @Override
-    public Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         Object name = makeKey(key, index);
         return map.computeIfAbsent(
                 name,
@@ -70,7 +70,7 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <S extends Slot<T>> S compute(
+    public <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> compoundOp,
             Object key,
@@ -84,13 +84,13 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     }
 
     @Override
-    public void add(SlotMapOwner<T> owner, Slot<T> newSlot) {
+    public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         Object name = makeKey(newSlot);
         map.put(name, newSlot);
     }
 
     @Override
-    public Iterator<Slot<T>> iterator() {
+    public Iterator<Slot<?, T, ?>> iterator() {
         return map.values().iterator();
     }
 
@@ -98,7 +98,7 @@ public class HashSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         return name == null ? index : name;
     }
 
-    private Object makeKey(Slot<T> slot) {
+    private Object makeKey(Slot<?, T, ?> slot) {
         return slot.getKey();
     }
 

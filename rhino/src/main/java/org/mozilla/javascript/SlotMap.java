@@ -17,16 +17,16 @@ import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
  * ScriptableObject are complex. Many attempts to make this interface more elegant have resulted in
  * substantial performance regressions so we are doing the best that we can.
  */
-public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
+public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<?, T, ?>> {
 
     @SuppressWarnings("AndroidJdkLibsChecker")
     // https://developer.android.com/reference/java/lang/FunctionalInterface added in API level 24
     @FunctionalInterface
-    public interface SlotComputer<S extends Slot<T>, T extends PropHolder<T>> {
+    public interface SlotComputer<S extends Slot<?, T, ?>, T extends PropHolder<T>> {
         S compute(
                 Object key,
                 int index,
-                Slot<T> existing,
+                Slot<?, T, ?> existing,
                 CompoundOperationMap<T> mutableMap,
                 SlotMapOwner<T> owner);
     }
@@ -47,7 +47,7 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
      *     slots will not be modified.
      * @return a Slot, which will be created anew if no such slot exists.
      */
-    Slot<T> modify(SlotMapOwner<T> owner, Object key, int index, int attributes);
+    Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes);
 
     /**
      * Retrieve the slot at EITHER key or index, or return null if the slot cannot be found.
@@ -56,7 +56,7 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
      * @param index if key is zero, then this will be used as the key instead.
      * @return either the Slot that matched the key and index, or null
      */
-    Slot<T> query(Object key, int index);
+    Slot<?, T, ?> query(Object key, int index);
 
     /**
      * Retrieve the value at EITHER key or index, or return NOT_FOUND if the slot cannot be found.
@@ -135,14 +135,14 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
      * code and is more efficient than making multiple calls to this interface. In order to allow
      * use of multiple Slot subclasses, this function is templatized.
      */
-    default <S extends Slot<T>> S compute(
+    default <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner, Object key, int index, SlotComputer<S, T> compute) {
         try (var mutableMap = owner.startCompoundOp(true)) {
             return mutableMap.compute(owner, mutableMap, key, index, compute);
         }
     }
 
-    <S extends Slot<T>> S compute(
+    <S extends Slot<?, T, ?>> S compute(
             SlotMapOwner<T> owner,
             CompoundOperationMap<T> mutableMap,
             Object key,
@@ -153,7 +153,7 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<T>> {
      * Insert a new slot to the map. Both "name" and "indexOrHash" must be populated. Note that
      * ScriptableObject generally adds slots via the "modify" method.
      */
-    void add(SlotMapOwner<T> owner, Slot<T> newSlot);
+    void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot);
 
     default int dirtySize() {
         return size();

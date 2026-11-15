@@ -121,7 +121,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      *     and a READONLY slot was found.
      */
     private boolean putImpl(Object key, int index, VarScope start, Object value, boolean isThrow) {
-        Slot<VarScope> slot;
+        Slot<? , VarScope, ?> slot;
         if (this != start) {
             slot = getMap().query(key, index);
             if (slot == null) {
@@ -356,14 +356,15 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      * @param index
      * @param start
      * @param value
-     * @param constFlag EMPTY means normal put. UNINITIALIZED_CONST means defineConstProperty.
-     *     READONLY means const initialization expression.
+     * @param constFlag EMPTY means normal put. UNINITIALIZED_CONST means defineConstProperty. An
+     *     uninitialized const holds {@link UniqueTag#UNINITIALIZED}. READONLY means const
+     *     initialization expression.
      * @return false if this != start and no slot was found. true if this == start or this != start
      *     and a READONLY slot was found.
      */
     private boolean putConstImpl(
             Context cx, String name, int index, VarScope start, Object value, int constFlag) {
-        Slot<VarScope> slot;
+        Slot<?, VarScope, ?> slot;
         if (this != start) {
             slot = getMap().query(name, index);
             if (slot == null) {
@@ -382,8 +383,10 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                     index,
                                     (n, i, e, c, o) -> {
                                         if (e == null) {
-                                            var newSlot = new StandardSlot<VarScope>(n, i, flags);
-                                            newSlot.setRawValue(value);
+                                            var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
+                                                n, i, (short) flags)
+                                                .createSlot(null, o, flags);
+                                            newSlot.setRawValue(VarScope.UNINITIALIZED);
                                             return newSlot;
                                         } else {
                                             int attr = e.getAttributes();
@@ -411,8 +414,10 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                 0,
                                 (n, i, e, c, o) -> {
                                     if (e == null) {
-                                        var newSlot = new StandardSlot<VarScope>(n, i, flags);
-                                        newSlot.value = VarScope.UNINITIALIZED;
+                                        var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
+                                            n, i, (short) flags)
+                                            .createSlot(null, o, flags);
+                                        newSlot.setRawValue(VarScope.UNINITIALIZED);
                                         return newSlot;
                                     }
                                     return e;
@@ -430,8 +435,10 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                 0,
                                 (n, i, e, c, o) -> {
                                     if (e == null) {
-                                        var newSlot = new StandardSlot<VarScope>(n, i, flags);
-                                        newSlot.value = VarScope.UNINITIALIZED;
+                                        var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
+                                            n, i, (short) flags)
+                                            .createSlot(null, o, flags);
+                                        newSlot.setRawValue(VarScope.UNINITIALIZED);
                                         return newSlot;
                                     }
                                     return e;
