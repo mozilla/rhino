@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
+
 class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         extends SlotDescriptor<AccessorDescriptor<T>, Scriptable, T> {
 
@@ -257,5 +259,11 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     public short requiredStorage() {
         return 3;
+    }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new AccessorDescriptor<T>(name, indexOrHash, attributes);
     }
 }

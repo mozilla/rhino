@@ -1,7 +1,10 @@
 package org.mozilla.javascript;
 
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
 import java.io.Serializable;
 
 abstract class SlotDescriptor<
@@ -97,12 +100,30 @@ abstract class SlotDescriptor<
         return ScriptableObject.buildDataDescriptor(getValue(map, holder, start), getAttributes());
     }
 
-    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-        // if (name != null) {
-        //     indexOrHash = name.hashCode();
-        // }
+    @Serial
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        Context.checkSerializationEnabled();
+        out.defaultWriteObject();
     }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Context.checkDeserializationEnabled();
+        in.defaultReadObject();
+    }
+
+    @Serial
+    private void readObjectNoData() throws InvalidObjectException {
+        throw new InvalidObjectException("Missing serialized SlotDescriptor data");
+    }
+
+    /**
+     * Replace a deserialized descriptor with a new instance so that indexOrHash is recalculated
+     * from the name, since the hash codes of some keys (such as symbols) are not stable across
+     * serialization.
+     */
+    @Serial
+    protected abstract Object readResolve();
 
     public boolean isValueDescriptor() {
         return true;

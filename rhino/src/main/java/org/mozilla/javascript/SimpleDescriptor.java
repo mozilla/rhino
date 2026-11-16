@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
+
 class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
         extends SlotDescriptor<SimpleDescriptor<U, O>, U, O> {
 
@@ -67,5 +69,11 @@ class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
 
     public short requiredStorage() {
         return 1;
+    }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new SimpleDescriptor<U, O>(name, indexOrHash, attributes);
     }
 }

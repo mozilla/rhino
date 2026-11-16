@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
+
 class LambdaAccessorDescriptor<T extends ScriptableObject>
         extends SlotDescriptor<LambdaAccessorDescriptor<T>, Scriptable, T> {
 
@@ -248,5 +250,11 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
             if (other.setter != null) return false;
         } else if (!setter.equals(other.setter)) return false;
         return true;
+    }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new LambdaAccessorDescriptor<T>(name, indexOrHash, getter, setter, attributes);
     }
 }

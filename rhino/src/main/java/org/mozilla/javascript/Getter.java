@@ -1,5 +1,12 @@
 package org.mozilla.javascript;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+import java.io.Serializable;
+
 interface Getter {
     Object getValue(Scriptable start);
 
@@ -36,7 +43,9 @@ final class MemberBoxGetter implements Getter {
 }
 
 /** This is a getter that delegates to a JavaScript function. */
-final class FunctionGetter implements Getter {
+final class FunctionGetter implements Getter, Serializable {
+    @Serial private static final long serialVersionUID = -3447270397937163294L;
+
     // The value of the function might actually be Undefined, so we need an Object
     // here.
     final Object target;
@@ -64,5 +73,22 @@ final class FunctionGetter implements Getter {
     public boolean isSameGetterFunction(Object function) {
         return ScriptRuntime.shallowEq(
                 target instanceof Function ? (Function) target : Undefined.instance, function);
+    }
+
+    @Serial
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        Context.checkSerializationEnabled();
+        out.defaultWriteObject();
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Context.checkDeserializationEnabled();
+        in.defaultReadObject();
+    }
+
+    @Serial
+    private void readObjectNoData() throws InvalidObjectException {
+        throw new InvalidObjectException("Missing serialized FunctionGetter data");
     }
 }

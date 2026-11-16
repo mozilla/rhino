@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
+
 /**
  * A descriptor for values that are retrieved via calls to a {@link LazilyLoadedCtor}. It's used to
  * load built-in objects more efficiently.
@@ -84,5 +86,11 @@ class LazySlotDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
     @Override
     public short requiredStorage() {
         return 1;
+    }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new LazySlotDescriptor<U, O>(name, indexOrHash, attributes);
     }
 }

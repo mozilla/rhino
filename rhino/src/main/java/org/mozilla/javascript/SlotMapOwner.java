@@ -798,15 +798,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     protected void writeMaps(ObjectOutputStream out) throws IOException {
         out.writeObject(associatedValues);
         try (var map = startCompoundOp(false)) {
-            int objectsCount = map.dirtySize();
-            if (objectsCount == 0) {
-                out.writeInt(0);
-            } else {
-                out.writeInt(objectsCount);
-                for (var slot : getMap()) {
-                    out.writeObject(slot);
-                }
-            }
+            getMap().writeMap(out);
         }
     }
 
@@ -814,6 +806,11 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         @SuppressWarnings("unchecked")
         var map = (Map<Object, Object>) in.readObject();
         associatedValues = map;
+        boolean compact = in.readBoolean();
+        if (compact) {
+            setMap(CompactSlotMap.readMap(in, this));
+            return;
+        }
         int tableSize = in.readInt();
         setMap(createSlotMap(tableSize));
         for (int i = 0; i < tableSize; i++) {

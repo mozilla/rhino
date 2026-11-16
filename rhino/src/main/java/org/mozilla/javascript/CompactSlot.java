@@ -1,10 +1,19 @@
 package org.mozilla.javascript;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+import java.io.Serializable;
+
 class CompactSlot<
                 T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
                 O extends SlotMapOwner<U>>
-        extends Slot<T, U, O> {
+        extends Slot<T, U, O> implements Serializable {
+
+    private static final long serialVersionUID = -2733320874455179906L;
 
     private Object value;
     private final T descriptor;
@@ -73,5 +82,22 @@ class CompactSlot<
                     Object name, int index, int attributes) {
         var desc = new SimpleDescriptor<T, O>(name, index, (short) attributes);
         return new CompactSlot<>(desc, attributes);
+    }
+
+    @Serial
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        Context.checkSerializationEnabled();
+        out.defaultWriteObject();
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Context.checkDeserializationEnabled();
+        in.defaultReadObject();
+    }
+
+    @Serial
+    private void readObjectNoData() throws InvalidObjectException {
+        throw new InvalidObjectException("Missing serialized CompactSlot data");
     }
 }

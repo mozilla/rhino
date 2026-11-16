@@ -290,4 +290,11 @@ public class BuiltInDescriptor<T extends ScriptableObject>
         if (!propDescSetter.equals(other.propDescSetter)) return false;
         return true;
     }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new BuiltInDescriptor<T>(
+                name, indexOrHash, getter, setter, attrUpdater, propDescSetter, attributes);
+    }
 }

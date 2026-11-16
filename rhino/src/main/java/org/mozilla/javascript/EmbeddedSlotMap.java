@@ -29,29 +29,29 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         }
     }
 
-    private static final class EmbeddedCompactSlot<
-                T extends SlotDescriptor<T, U, O>,
-                U extends PropHolder<U>,
-                O extends SlotMapOwner<U>>
-        extends CompactSlot<T, U, O> {
+    private static class EmbeddedCompactSlot<
+                    T extends SlotDescriptor<T, U, O>,
+                    U extends PropHolder<U>,
+                    O extends SlotMapOwner<U>>
+            extends CompactSlot<T, U, O> {
 
-        private EmbeddedCompactSlot<T> next;
-        private EmbeddedCompactSlot<T> orderedNext;
+        private EmbeddedCompactSlot<?, U, ?> next;
+        private EmbeddedCompactSlot<?, U, ?> orderedNext;
 
         EmbeddedCompactSlot(T descriptor, int attr) {
             super(descriptor, attr);
         }
 
-        CompactSlot(Slot<T, U, O> oldSlot) {
+        EmbeddedCompactSlot(Slot<T, U, O> oldSlot) {
             super(oldSlot);
         }
     }
 
     private static final class EmbeddedCompactSlot3<
-                T extends SlotDescriptor<T, U, O>,
-                U extends PropHolder<U>,
-                O extends SlotMapOwner<U>>
-        extends EmbeddedCompactSlot<T, U, O> implements Slot3 {
+                    T extends SlotDescriptor<T, U, O>,
+                    U extends PropHolder<U>,
+                    O extends SlotMapOwner<U>>
+            extends EmbeddedCompactSlot<T, U, O> implements Slot3 {
 
         private Object value2;
         private Object value3;
@@ -60,7 +60,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
             super(descriptor, attr);
         }
 
-        EmbdeddedCompactSlot3(CompactSlot3<T, U, O> oldSlot) {
+        EmbeddedCompactSlot3(EmbeddedCompactSlot3<T, U, O> oldSlot) {
             super(oldSlot);
             this.value2 = oldSlot.value2;
             this.value3 = oldSlot.value3;
@@ -73,7 +73,9 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
         @Override
         EmbeddedCompactSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
-            var res = new EmbeddedCompactSlot3<>(getDescriptor().setAttributes(this, value), (short) value);
+            var res =
+                    new EmbeddedCompactSlot3<>(
+                            getDescriptor().setAttributes(this, value), (short) value);
             res.setRawValue(this.getRawValue());
             res.setRawValue2(this.getRawValue2());
             res.setRawValue3(this.getRawValue3());

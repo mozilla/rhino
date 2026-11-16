@@ -8,6 +8,9 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
+import java.io.IOException;
+import java.io.ObjectOutputStream;
+
 /**
  * A SlotMap is an interface to the main data structure that contains all the "Slots" that back a
  * ScriptableObject. It is the primary property map in Rhino. It is Iterable but does not implement
@@ -161,6 +164,18 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<?, T, ?>
 
     default CompoundOperationMap<T> startCompoundOp(SlotMapOwner<T> owner, boolean forWriting) {
         return new CompoundOperationMap<T>(owner);
+    }
+
+    /**
+     * Write the contents of this map for serialization. The first value written must be a boolean
+     * indicating whether the map was written in compact form.
+     */
+    default void writeMap(ObjectOutputStream out) throws IOException {
+        out.writeBoolean(false);
+        out.writeInt(dirtySize());
+        for (var slot : this) {
+            out.writeObject(slot);
+        }
     }
 
     default SlotMap<T> copyMap() {

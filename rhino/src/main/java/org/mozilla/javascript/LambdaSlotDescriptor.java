@@ -1,5 +1,6 @@
 package org.mozilla.javascript;
 
+import java.io.Serial;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -148,5 +149,11 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
         if (!super.equals(obj)) return false;
         LambdaSlotDescriptor<?> other = (LambdaSlotDescriptor<?>) obj;
         return Objects.equals(getter, other.getter) && Objects.equals(setter, other.setter);
+    }
+
+    @Serial
+    @Override
+    protected Object readResolve() {
+        return new LambdaSlotDescriptor<O>(name, indexOrHash, getter, setter, attributes);
     }
 }

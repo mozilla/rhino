@@ -2,8 +2,13 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Objects;
+import java.util.concurrent.locks.StampedLock;
 
 public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         implements SlotMap<T> {
@@ -318,6 +323,50 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
                     holder.getOffset(),
                     values[holder.getOffset()]);
         }
+    }
+
+    @Override
+    public void writeMap(ObjectOutputStream out) throws IOException {
+        out.writeBoolean(true);
+        out.writeInt(descriptors.size());
+        var holders = descriptors.holders();
+        while (holders.hasNext()) {
+            var holder = holders.next();
+            out.writeObject(holder.descriptor);
+            for (int i = 0; i < holder.descriptor.requiredStorage(); i++) {
+                out.writeObject(values[holder.getOffset() + i]);
+            }
+        }
+    }
+
+    static <T extends PropHolder<T>, O extends SlotMapOwner<T>> CompactSlotMap<T, O> readMap(
+            ObjectInputStream in, O owner) throws IOException, ClassNotFoundException {
+        int size = in.readInt();
+        var builder = new CompactDescriptorMap.Builder<T, O>();
+        var descValues = new ArrayList<Object>();
+        for (int i = 0; i < size; i++) {
+            @SuppressWarnings("unchecked")
+            var desc = (SlotDescriptor<?, T, O>) in.readObject();
+            builder = builder.withDescriptor(desc);
+            for (int j = 0; j < desc.requiredStorage(); j++) {
+                descValues.add(in.readObject());
+            }
+        }
+        var descriptors = builder.build();
+        var values = new Object[descriptors.getStorageSize()];
+        int pos = 0;
+        var holders = descriptors.holders();
+        while (holders.hasNext()) {
+            var holder = holders.next();
+            for (int j = 0; j < holder.descriptor.requiredStorage(); j++) {
+                values[holder.getOffset() + j] = descValues.get(pos++);
+            }
+        }
+        Context cx = Context.getCurrentContext();
+        if ((cx != null) && cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS)) {
+            return new ThreadSafeCompactSlotMap<>(descriptors, owner, values, new StampedLock());
+        }
+        return new CompactSlotMap<>(descriptors, owner, values);
     }
 
     protected CompactSlotMap<T, O> copyMap(

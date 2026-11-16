@@ -1,5 +1,12 @@
 package org.mozilla.javascript;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+import java.io.Serializable;
+
 interface Setter {
     boolean setValue(Object value, Scriptable owner, Scriptable start);
 
@@ -47,7 +54,9 @@ final class MemberBoxSetter implements Setter {
 }
 
 /** Invoke the setter as a JavaScript function, taking care that it might actually be Undefined. */
-final class FunctionSetter implements Setter {
+final class FunctionSetter implements Setter, Serializable {
+    @Serial private static final long serialVersionUID = 7238264785394013126L;
+
     final Object target;
 
     FunctionSetter(Object target) {
@@ -73,5 +82,22 @@ final class FunctionSetter implements Setter {
     public boolean isSameSetterFunction(Object function) {
         return ScriptRuntime.shallowEq(
                 target instanceof Function ? (Function) target : Undefined.instance, function);
+    }
+
+    @Serial
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        Context.checkSerializationEnabled();
+        out.defaultWriteObject();
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Context.checkDeserializationEnabled();
+        in.defaultReadObject();
+    }
+
+    @Serial
+    private void readObjectNoData() throws InvalidObjectException {
+        throw new InvalidObjectException("Missing serialized FunctionSetter data");
     }
 }

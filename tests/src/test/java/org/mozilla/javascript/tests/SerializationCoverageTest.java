@@ -79,7 +79,7 @@ public class SerializationCoverageTest {
             hook(type, "writeObject", ObjectOutputStream.class);
             hook(type, "readObjectNoData");
         }
-        assertEquals(51, roots);
+        assertEquals(53, roots);
         assertTrue(
                 remainingValues.isEmpty(),
                 () -> {
