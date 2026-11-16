@@ -147,7 +147,8 @@ class ThreadSafeHashSlotMap<T extends PropHolder<T>> extends HashSlotMap<T>
     }
 
     @Override
-    public Slot<?, T, ?> modifyWithLock(SlotMapOwner<T> owner, Object key, int index, int attributes) {
+    public Slot<?, T, ?> modifyWithLock(
+            SlotMapOwner<T> owner, Object key, int index, int attributes) {
         return super.modify(owner, key, index, attributes);
     }
 

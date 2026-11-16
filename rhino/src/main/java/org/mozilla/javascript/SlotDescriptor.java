@@ -43,8 +43,7 @@ abstract class SlotDescriptor<
         return map.getInValues(holder);
     }
 
-    public boolean setValue(
-            Slot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
+    public boolean setValue(Slot<T, U, O> slot, Object value, U owner, U start, boolean isThrow) {
         if ((attributes & ScriptableObject.READONLY) != 0) {
             if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());

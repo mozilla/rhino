@@ -122,11 +122,20 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     public <S extends Slot<?, T, ?>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
-            @SuppressWarnings("unchecked")
-            var s2 = ((Slot<?, T, O>) newSlot);
-            var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
-            newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash()).setRawValue(s2.getRawValue());
-            owner.setMap(newMap);
+        @SuppressWarnings("unchecked")
+        var s2 = ((Slot<?, T, O>) newSlot);
+        var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
+        var target = newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash());
+        target.setRawValue(s2.getRawValue());
+        if (s2.getDescriptor().requiredStorage() == 3
+                && newSlot instanceof Slot3
+                && target instanceof Slot3) {
+            var from = (Slot3) newSlot;
+            var to = (Slot3) target;
+            to.setRawValue2(from.getRawValue2());
+            to.setRawValue3(from.getRawValue3());
+        }
+        owner.setMap(newMap);
     }
 
     public void replaceDesc(SlotDescriptor<?, T, O> oldDesc, SlotDescriptor<?, T, O> newDesc) {

@@ -10,7 +10,8 @@ public class ImmutableSmallSlotMap<T extends PropHolder<T>> implements SlotMap<T
     protected final Slot<?, T, ?> slot2;
     protected final Slot<?, T, ?> slot3;
 
-    public ImmutableSmallSlotMap(Slot<?, T, ?> slot0, Slot<?, T, ?> slot1, Slot<?, T, ?> slot2, Slot<?, T, ?> slot3) {
+    public ImmutableSmallSlotMap(
+            Slot<?, T, ?> slot0, Slot<?, T, ?> slot1, Slot<?, T, ?> slot2, Slot<?, T, ?> slot3) {
         this.slot0 = slot0;
         this.slot1 = slot1;
         this.slot2 = slot2;

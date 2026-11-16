@@ -53,8 +53,7 @@ class LambdaSlotDescriptor<O extends SlotMapOwner<Scriptable>>
     }
 
     @Override
-    public Object getValue(
-            Slot<LambdaSlotDescriptor<O>, Scriptable, O> slot, Scriptable start) {
+    public Object getValue(Slot<LambdaSlotDescriptor<O>, Scriptable, O> slot, Scriptable start) {
         if (getter != null) {
             return getter.get();
         }

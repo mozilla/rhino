@@ -70,9 +70,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @Override
     public PropertyDescriptor getPropertyDescriptor(
-            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot,
-            Context cx,
-            Scriptable start) {
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot, Context cx, Scriptable start) {
         var cs3 = (Slot3) slot;
         int attr = slot.getAttributes();
         PropertyDescriptor desc;
@@ -128,7 +126,8 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
     static <T extends PropHolder<T>>
             Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
                     asAccessor(Slot<?, ?, ?> slot) {
-        return (Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
+        return (Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
+                slot;
     }
 
     @SuppressWarnings("unchecked")

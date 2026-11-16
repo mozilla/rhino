@@ -644,7 +644,6 @@ public class NativeArray extends ScriptableObject implements List {
         long newLength = checkLength(value);
         info.value = (double) newLength;
 
-        Object writable = info.writable;
         // 10.2.4.2 9 is true by definition
 
         try (var map = builtIn.startCompoundOp(true)) {
@@ -658,23 +657,11 @@ public class NativeArray extends ScriptableObject implements List {
             if (!currentWritable) {
                 throw ScriptRuntime.typeErrorById("msg.change.value.with.writable.false", id);
             }
-            boolean newWritable = true;
-            if (writable != NOT_FOUND) {
-                newWritable = isTrue(writable);
-                info.writable = true;
-            }
-
-            // The standard set path that will be done by this call will
-            // clear any elements as required.
-            if (ScriptableObject.defineOrdinaryProperty(
-                    descSetter, builtIn, map, id, info, checkValid, key, index)) {
-                var currentAttrs = current.getAttributes();
-                var newAttrs = newWritable ? (currentAttrs & ~READONLY) : (currentAttrs | READONLY);
-                current.setAttributes(builtIn, newAttrs);
-                return true;
-            }
+            // The standard set path will clear any elements as required, and then
+            // apply the new attributes (including writable) to the length slot.
+            return ScriptableObject.defineOrdinaryProperty(
+                    descSetter, builtIn, map, id, info, checkValid, key, index);
         }
-        return false;
     }
 
     private static Scriptable callConstructorOrCreateArray(

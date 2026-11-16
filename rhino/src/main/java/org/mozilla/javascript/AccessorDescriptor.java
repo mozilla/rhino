@@ -46,8 +46,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
     }
 
     @Override
-    public Object getValue(
-            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+    public Object getValue(Slot<AccessorDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         Getter getter = getGetter(slot);
         if (getter != null) {
             return getter.getValue(start);
@@ -171,25 +170,20 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @Override
     Function getGetterFunction(
-            Slot<AccessorDescriptor<T>, Scriptable, T> slot,
-            String name,
-            Scriptable start) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, String name, Scriptable start) {
         Getter getter = getGetter(slot);
         return getter == null ? null : getter.asGetterFunction(name, start);
     }
 
     @Override
     Function getSetterFunction(
-            Slot<AccessorDescriptor<T>, Scriptable, T> slot,
-            String name,
-            Scriptable start) {
+            Slot<AccessorDescriptor<T>, Scriptable, T> slot, String name, Scriptable start) {
         Setter setter = getSetter(slot);
         return setter == null ? null : setter.asSetterFunction(name, start);
     }
 
     @Override
-    boolean isSameGetterFunction(
-            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+    boolean isSameGetterFunction(Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
         if (function == Scriptable.NOT_FOUND) {
             return true;
         }
@@ -201,8 +195,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
     }
 
     @Override
-    boolean isSameSetterFunction(
-            Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
+    boolean isSameSetterFunction(Slot<AccessorDescriptor<T>, Scriptable, T> slot, Object function) {
         if (function == Scriptable.NOT_FOUND) {
             return true;
         }

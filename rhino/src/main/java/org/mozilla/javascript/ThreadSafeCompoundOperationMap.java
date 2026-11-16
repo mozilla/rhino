@@ -57,7 +57,8 @@ class ThreadSafeCompoundOperationMap<T extends PropHolder<T>> extends CompoundOp
     @Override
     public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
         updateMap(true);
-        Slot<?, T, ?> res = ((LockAwareSlotMap<T>) map).modifyWithLock(owner, key, index, attributes);
+        Slot<?, T, ?> res =
+                ((LockAwareSlotMap<T>) map).modifyWithLock(owner, key, index, attributes);
         touched = true;
         return res;
     }

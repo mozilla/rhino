@@ -3,13 +3,11 @@ package org.mozilla.javascript;
 import java.util.Objects;
 
 abstract class Slot<
-                T extends SlotDescriptor<T, U, O>,
-                U extends PropHolder<U>,
-                O extends SlotMapOwner<U>> {
+        T extends SlotDescriptor<T, U, O>, U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
     Slot() {}
 
-    Slot(Slot<T, U, O> oldSlot) {    }
+    Slot(Slot<T, U, O> oldSlot) {}
 
     public abstract T getDescriptor();
 

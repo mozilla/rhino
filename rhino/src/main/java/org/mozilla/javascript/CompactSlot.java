@@ -70,20 +70,17 @@ class CompactSlot<
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (obj == null)
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
+        if (this == obj) return true;
+        if (obj == null) return false;
+        if (getClass() != obj.getClass()) return false;
         CompactSlot other = (CompactSlot) obj;
-        if (!descriptor.equals(other.descriptor))
-            return false;
+        if (!descriptor.equals(other.descriptor)) return false;
         return true;
     }
 
     public static <T extends PropHolder<T>, O extends SlotMapOwner<T>>
-CompactSlot<SimpleDescriptor<T, O>, T, O> newSlot(Object name, int index, int attributes) {
+            CompactSlot<SimpleDescriptor<T, O>, T, O> newSlot(
+                    Object name, int index, int attributes) {
         var desc = new SimpleDescriptor<T, O>(name, index, (short) attributes);
         return new CompactSlot<>(desc, attributes);
     }

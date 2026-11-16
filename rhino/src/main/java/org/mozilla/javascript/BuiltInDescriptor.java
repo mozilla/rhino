@@ -155,8 +155,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
 
     @Override
     @SuppressWarnings("unchecked")
-    public Object getValue(
-            Slot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
+    public Object getValue(Slot<BuiltInDescriptor<T>, Scriptable, T> slot, Scriptable start) {
         return getter.apply(((T) slot.getOwner()), start);
     }
 

@@ -8,16 +8,15 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
-/*
- * This class implements the SlotMap interface using an embedded hash table. This hash table
- * has the minimum overhead needed to get the job done. In particular, it embeds the Slot
- * directly into the hash table rather than creating an intermediate object, which seems
- * to have a measurable performance benefit.
- */
-
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
+/**
+ * This class implements the SlotMap interface using an embedded hash table. This hash table has the
+ * minimum overhead needed to get the job done. In particular, it embeds the Slot directly into the
+ * hash table rather than creating an intermediate object, which seems to have a measurable
+ * performance benefit.
+ */
 public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
 
     private static class SlotHolder<T extends PropHolder<T>> {
@@ -129,7 +128,6 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
         }
         return NOT_FOUND;
     }
-
 
     /**
      * Locate the slot with given name or index, and create a new one if necessary.

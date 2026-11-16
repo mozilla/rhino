@@ -121,7 +121,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      *     and a READONLY slot was found.
      */
     private boolean putImpl(Object key, int index, VarScope start, Object value, boolean isThrow) {
-        Slot<? , VarScope, ?> slot;
+        Slot<?, VarScope, ?> slot;
         if (this != start) {
             slot = getMap().query(key, index);
             if (slot == null) {
