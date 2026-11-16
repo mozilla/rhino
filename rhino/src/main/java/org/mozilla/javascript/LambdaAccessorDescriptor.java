@@ -126,19 +126,17 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
 
     @SuppressWarnings("unchecked")
     static <T extends PropHolder<T>>
-            CompactSlot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
+            Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
                     asAccessor(Slot<?, ?, ?> slot) {
-        return (CompactSlot<
-                        LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
-                slot;
+        return (Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>) slot;
     }
 
     @SuppressWarnings("unchecked")
     static <T extends PropHolder<T>>
-            CompactSlot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
+            CompactSlot3<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
                     toAccessor(Slot<?, ?, ?> slot) {
         var lSlot =
-                (CompactSlot<
+                (CompactSlot3<
                                 LambdaAccessorDescriptor<ScriptableObject>,
                                 Scriptable,
                                 ScriptableObject>)
@@ -157,9 +155,9 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         return slot;
     }
 
-    public CompactSlot<AccessorDescriptor<T>, Scriptable, T> toAccessorSlot() {
+    public CompactSlot3<AccessorDescriptor<T>, Scriptable, T> toAccessorSlot() {
         var accessorDesc = new AccessorDescriptor<T>(name, indexOrHash, attributes);
-        var newSlot = new CompactSlot<>(accessorDesc, 0);
+        var newSlot = new CompactSlot3<>(accessorDesc, 0);
         if (getter != null) {
             accessorDesc.setGetter(newSlot, new FunctionGetter(getter));
         }

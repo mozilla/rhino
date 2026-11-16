@@ -219,8 +219,8 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
 
     @SuppressWarnings("unchecked")
     static <T extends SlotMapOwner<Scriptable>>
-            CompactSlot<AccessorDescriptor<T>, Scriptable, T> asAccessor(Slot<?, ?, ?> slot) {
-        return (CompactSlot<AccessorDescriptor<T>, Scriptable, T>) slot;
+            Slot<AccessorDescriptor<T>, Scriptable, T> asAccessor(Slot<?, ?, ?> slot) {
+        return (Slot<AccessorDescriptor<T>, Scriptable, T>) slot;
     }
 
     @Override
@@ -234,7 +234,7 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
     }
 
     @Override
-    public CompactSlot<AccessorDescriptor<T>, Scriptable, T> createSlot(
+    public CompactSlot3<AccessorDescriptor<T>, Scriptable, T> createSlot(
             VarScope scope, T owner, int attr) {
         var slot = new CompactSlot3<>(this, attr);
         slot.setRawValue2(null);
