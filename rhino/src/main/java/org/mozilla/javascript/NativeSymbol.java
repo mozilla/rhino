@@ -124,8 +124,13 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
                         ? ScriptRuntime.toString(args[0])
                         : ScriptRuntime.toString(Undefined.instance));
 
-        Map<String, SymbolKey> table = getGlobalMap();
-        return table.computeIfAbsent(name, (k) -> new SymbolKey(k, Symbol.Kind.REGISTERED));
+        return registeredSymbol(name);
+    }
+
+    /** Return the registered symbol for {@code name}, creating it if it does not already exist. */
+    static SymbolKey registeredSymbol(String name) {
+        return getGlobalMap()
+                .computeIfAbsent(name, (k) -> new SymbolKey(k, Symbol.Kind.REGISTERED));
     }
 
     @SuppressWarnings("ReferenceEquality")

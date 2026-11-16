@@ -99,6 +99,11 @@ public class NativeSerializationTest {
                 "TESTOBJ = {[Symbol.iterator]: 7, s: Symbol.iterator};",
                 "assertEquals(7, TESTOBJ[Symbol.iterator]);\nassertTrue(TESTOBJ.s === Symbol.iterator);"
             },
+            {
+                "Registered symbol key",
+                "TESTOBJ = {[Symbol.for('reg')]: 7, s: Symbol.for('reg')};",
+                "assertEquals(7, TESTOBJ[Symbol.for('reg')]);\nassertTrue(TESTOBJ.s === Symbol.for('reg'));\nassertEquals('reg', Symbol.keyFor(TESTOBJ.s));"
+            },
             // Don't expect WeakMap and WeakSet to retain values after serialization.
             // However, do expect them to serialize without error and work after
             // serialization.
