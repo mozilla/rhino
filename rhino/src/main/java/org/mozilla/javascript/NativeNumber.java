@@ -117,12 +117,12 @@ final class NativeNumber extends ScriptableObject {
 
     private static Object js_valueOf(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        return toSelf(thisObj).doubleValue;
+        return toDbl(thisObj);
     }
 
     private static Object js_toFixed(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        double value = toSelf(thisObj).doubleValue;
+        double value = toDbl(thisObj);
 
         int fractionDigits;
         if (args.length > 0 && !Undefined.isUndefined(args[0])) {
@@ -144,7 +144,7 @@ final class NativeNumber extends ScriptableObject {
 
     private static Object js_toExponential(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        double value = toSelf(thisObj).doubleValue;
+        double value = toDbl(thisObj);
 
         double p;
         boolean wasUndefined;
@@ -170,7 +170,7 @@ final class NativeNumber extends ScriptableObject {
 
     private static Object js_toPrecision(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        double value = toSelf(thisObj).doubleValue;
+        double value = toDbl(thisObj);
         // Undefined precision, fall back to ToString()
         if (args.length == 0 || Undefined.isUndefined(args[0])) {
             return ScriptRuntime.toString(value);
@@ -198,6 +198,16 @@ final class NativeNumber extends ScriptableObject {
         return LambdaConstructor.convertThisObject(thisObj, NativeNumber.class);
     }
 
+    private static double toDbl(Object thisObj) {
+        if (thisObj instanceof Double) {
+            return (Double) thisObj;
+        } else if (thisObj instanceof Integer) {
+            return (Integer) thisObj;
+        } else {
+            return (LambdaConstructor.convertThisObject(thisObj, NativeNumber.class)).doubleValue;
+        }
+    }
+
     private static Object js_toString(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         int base =
@@ -213,7 +223,7 @@ final class NativeNumber extends ScriptableObject {
             return js_toString(cx, f, nt, s, thisObj, ScriptRuntime.emptyArgs);
         }
 
-        return getLocaleNumberFormat(cx, args).format(toSelf(thisObj).doubleValue);
+        return getLocaleNumberFormat(cx, args).format(toDbl(thisObj));
     }
 
     /**

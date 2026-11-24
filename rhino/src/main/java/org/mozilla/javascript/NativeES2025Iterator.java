@@ -147,7 +147,7 @@ public final class NativeES2025Iterator extends ScriptableObject {
     }
 
     private static void setterThatIgnoresPrototypeProperties(
-            Scriptable thisObj, Scriptable home, Object key, Object value) {
+            Object thisObj, Scriptable home, Object key, Object value) {
         if (!ScriptRuntime.isObject(thisObj)) {
             throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(thisObj));
         }
@@ -156,8 +156,8 @@ public final class NativeES2025Iterator extends ScriptableObject {
         }
         boolean hasOwn =
                 key instanceof SymbolKey
-                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, thisObj)
-                        : thisObj.has((String) key, thisObj);
+                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, (Scriptable) thisObj)
+                        : ((Scriptable) thisObj).has((String) key, (Scriptable) thisObj);
         if (!hasOwn && thisObj instanceof ScriptableObject) {
             ((ScriptableObject) thisObj)
                     .defineOwnProperty(
@@ -165,9 +165,9 @@ public final class NativeES2025Iterator extends ScriptableObject {
                             key,
                             new DescriptorInfo(true, true, true, value));
         } else if (key instanceof SymbolKey) {
-            ScriptableObject.putProperty(thisObj, (SymbolKey) key, value);
+            ScriptableObject.putProperty((Scriptable) thisObj, (SymbolKey) key, value);
         } else {
-            ScriptableObject.putProperty(thisObj, (String) key, value);
+            ScriptableObject.putProperty((Scriptable) thisObj, (String) key, value);
         }
     }
 
@@ -558,7 +558,7 @@ public final class NativeES2025Iterator extends ScriptableObject {
     private static Object callAndCloseOnError(
             Context cx, VarScope s, IteratorRecord iterated, Callable fn, Object... args) {
         try {
-            return fn.call(cx, s, Undefined.SCRIPTABLE_UNDEFINED, args);
+            return fn.call(cx, s, Undefined.instance, args);
         } catch (RhinoException e) {
             throw closeOnError(cx, s, iterated.iterator, e);
         }
