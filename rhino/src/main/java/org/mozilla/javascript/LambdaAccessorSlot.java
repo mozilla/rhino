@@ -137,7 +137,7 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
                             scope,
                             "get " + super.getName(),
                             0,
-                            (cx1, scope1, thisObj, args) -> getter.apply((Scriptable) thisObj),
+                            (cx1, scope1, thisObj, args) -> getter.apply(thisObj),
                             false);
         }
     }
@@ -152,8 +152,7 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
                             1,
                             (cx1, scope1, thisObj, args) -> {
                                 setter.accept(
-                                        (Scriptable) thisObj,
-                                        args.length > 0 ? args[0] : Undefined.instance);
+                                        thisObj, args.length > 0 ? args[0] : Undefined.instance);
                                 return Undefined.instance;
                             },
                             false);
