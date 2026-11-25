@@ -997,7 +997,14 @@ public class NativeArray extends ScriptableObject implements List {
 
     private static Object setLengthProperty(Context cx, Scriptable target, long length) {
         Object len = ScriptRuntime.wrapNumber((double) length);
-        ScriptableObject.putProperty(target, "length", len);
+        // Set(O, "length", len, true): a failed write throws in non-strict code too
+        boolean previousStrictness = cx.isStrictMode();
+        cx.setIsStrictMode(true);
+        try {
+            ScriptableObject.putProperty(target, "length", len);
+        } finally {
+            cx.setIsStrictMode(previousStrictness);
+        }
         return len;
     }
 
@@ -1509,7 +1516,7 @@ public class NativeArray extends ScriptableObject implements List {
 
         if (o instanceof NativeArray) {
             na = (NativeArray) o;
-            denseFrom = na.denseOnly;
+            denseFrom = na.denseOnly && na.isLengthWritable();
         }
         if (result instanceof NativeArray) {
             nar = (NativeArray) result;
