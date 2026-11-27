@@ -507,4 +507,14 @@ public class TopLevel extends ScopeObject {
             VarScope scope, String[] names, Class<?> clazz, int attributes) {
         getGlobalThis().defineFunctionProperties(scope, names, clazz, attributes);
     }
+
+    @Override
+    public boolean setMutableBinding(String name, Object value, boolean strict) {
+        var current = get(name, this);
+        if ((strict && current == NOT_FOUND) || (current == UNINITIALIZED)) {
+            String msg = ScriptRuntime.getMessageById("msg.is.not.defined", name);
+            throw ScriptRuntime.referenceError(msg);
+        }
+        return put(name, this, value);
+    }
 }

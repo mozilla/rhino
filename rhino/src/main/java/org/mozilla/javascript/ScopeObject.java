@@ -430,6 +430,16 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
         return true;
     }
 
+    @Override
+    public boolean setMutableBinding(String name, Object value, boolean strict) {
+        var current = getMap().query(name, 0);
+        if ((strict && current == null) || current.value == UNINITIALIZED) {
+            String msg = ScriptRuntime.getMessageById("msg.is.not.defined", name);
+            throw ScriptRuntime.referenceError(msg);
+        }
+        return current.setValue(value, getThis(), getThis());
+    }
+
     @Serial
     private void writeObject(ObjectOutputStream out) throws IOException {
         Context.checkSerializationEnabled();
