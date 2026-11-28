@@ -1,5 +1,6 @@
-load("@rules_java//java:defs.bzl", "java_library")
-load("//bazel:errorprone.bzl", "NO_ERRORPRONE_OPTS")
+load("@contrib_rules_jvm//java:defs.bzl", "JUNIT5_DEPS", "java_junit5_test")
+load("@rules_java//java:defs.bzl", "java_binary", "java_library")
+load("//bazel:errorprone.bzl", "NO_ERRORPRONE_OPTS", "TEST_OPTS")
 
 java_library(
     name = "examples",
@@ -13,4 +14,41 @@ java_library(
         "//rhino-tools",
         "//rhino-xml",
     ],
+)
+
+# "Run" targets for the example programs: each target runs the "main" method
+# of the class it is named after, e.g.: bazel run //examples:run_fetch
+[
+    java_binary(
+        name = name,
+        main_class = main_class,
+        runtime_deps = [":examples"],
+    )
+    for name, main_class in [
+        ("run_control", "Control"),
+        ("run_counter_test", "CounterTest"),
+        ("run_dynamic_scopes", "DynamicScopes"),
+        ("run_fetch", "Fetch"),
+        ("run_run_script", "RunScript"),
+        ("run_run_script2", "RunScript2"),
+        ("run_run_script3", "RunScript3"),
+        ("run_run_script4", "RunScript4"),
+        ("run_shell", "Shell"),
+    ]
+]
+
+# The test class is in the default package, like the example class it tests,
+# so it cannot be part of a glob-based java_test_suite.
+java_junit5_test(
+    name = "FetchTest",
+    size = "small",
+    srcs = ["src/test/java/FetchTest.java"],
+    javacopts = TEST_OPTS,
+    test_class = "FetchTest",
+    deps = [
+        ":examples",
+        "//rhino",
+        "//testutils",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ] + JUNIT5_DEPS,
 )
