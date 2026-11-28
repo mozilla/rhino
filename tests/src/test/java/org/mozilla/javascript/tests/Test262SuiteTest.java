@@ -33,6 +33,7 @@ import java.util.Map.Entry;
 import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -45,17 +46,17 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mozilla.javascript.Callable;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Context.EvaluationMethod;
 import org.mozilla.javascript.EvaluatorException;
 import org.mozilla.javascript.Kit;
+import org.mozilla.javascript.LambdaFunction;
 import org.mozilla.javascript.RhinoException;
-import org.mozilla.javascript.ScopeObject;
 import org.mozilla.javascript.Script;
 import org.mozilla.javascript.ScriptRuntime;
-import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.SymbolKey;
+import org.mozilla.javascript.SerializableCallable;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
@@ -67,7 +68,6 @@ import org.mozilla.javascript.testutils.Sharding;
 import org.mozilla.javascript.testutils.TestSource;
 import org.mozilla.javascript.tools.SourceReader;
 import org.mozilla.javascript.tools.shell.ShellContextFactory;
-import org.mozilla.javascript.typedarrays.NativeArrayBuffer;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.error.YAMLException;
 
@@ -89,6 +89,13 @@ public class Test262SuiteTest {
     private static final File testDir;
     private static final String testHarnessDir;
     private static final String testProperties;
+
+    // Harness files that Rhino cannot load as-is, mapped to local copies it can.
+    // Keys are the names used in a test's "includes" metadata.
+    static final Map<String, String> HARNESS_OVERRIDES =
+            Map.of(
+                    "atomicsHelper.js",
+                    TestSource.resolve("testsrc/test262-harness-overrides/atomicsHelper.js"));
 
     private static final boolean normalEnabled;
     private static final boolean debugEnabled;
@@ -118,11 +125,19 @@ public class Test262SuiteTest {
                     Arrays.asList(
                             "Atomics",
                             "IsHTMLDDA",
+                            "Array.fromAsync",
                             "async-functions",
                             "async-iteration",
+                            "await-dictionary",
                             "class",
                             "class-fields-private",
                             "class-fields-public",
+                            "dynamic-import",
+                            "explicit-resource-management",
+                            "import-attributes",
+                            "import-text",
+                            "json-modules",
+                            "source-phase-imports",
                             "tail-call-optimization",
                             "Temporal",
                             "upsert",
@@ -350,112 +365,163 @@ public class Test262SuiteTest {
     }
 
     /**
-     * @see https://github.com/tc39/test262/blob/main/INTERPRETING.md#host-defined-functions
+     * Resolve a harness file name from a test's "includes" metadata to the path of the script to
+     * actually load, substituting a local override when one exists. Visible for testing.
      */
-    public static class $262 extends ScriptableObject {
-
-        $262() {
-            super();
-        }
-
-        $262(VarScope scope, Scriptable prototype) {
-            super(scope, prototype);
-        }
-
-        static $262 init(Context cx, VarScope scope) {
-            $262 proto = new $262();
-            proto.setPrototype(getObjectPrototype(scope));
-            proto.setParentScope(scope);
-
-            proto.defineProperty(scope, "gc", 0, $262::gc);
-            proto.defineProperty(scope, "createRealm", 0, $262::createRealm);
-            proto.defineProperty(scope, "evalScript", 1, $262::evalScript);
-            proto.defineProperty(scope, "detachArrayBuffer", 0, $262::detachArrayBuffer);
-
-            proto.defineProperty(cx, scope, "global", $262::getGlobal, null, DONTENUM | READONLY);
-            proto.defineProperty(cx, scope, "agent", $262::getAgent, null, DONTENUM | READONLY);
-
-            proto.defineProperty(SymbolKey.TO_STRING_TAG, "__262__", DONTENUM | READONLY);
-
-            ScriptableObject.defineProperty(scope, "__262__", proto, DONTENUM);
-            return proto;
-        }
-
-        static $262 install(ScopeObject scope, Scriptable parentScope) {
-            $262 instance = new $262(scope, parentScope);
-
-            scope.put("$262", scope, instance);
-            scope.setAttributes("$262", ScriptableObject.DONTENUM);
-
-            return instance;
-        }
-
-        private static Object gc(Context cx, VarScope scope, Object thisObj, Object[] args) {
-            System.gc();
-            return Undefined.instance;
-        }
-
-        public static Object evalScript(Context cx, VarScope scope, Object thisObj, Object[] args) {
-            if (args.length == 0) {
-                throw ScriptRuntime.throwError(cx, scope, "not enough args");
-            }
-            String source = Context.toString(args[0]);
-            return cx.evaluateString(scope, source, "<evalScript>", 1, null);
-        }
-
-        public static Object getGlobal(Scriptable scriptable) {
-            return ((TopLevel) scriptable.getParentScope()).getGlobalThis();
-        }
-
-        public static $262 createRealm(Context cx, VarScope scope, Object thisObj, Object[] args) {
-            TopLevel realm = cx.initSafeStandardObjects(new TopLevel());
-            return install(realm, ScriptRuntime.toObject(realm, thisObj).getPrototype());
-        }
-
-        public static Object detachArrayBuffer(
-                Context cx, VarScope scope, Object thisObj, Object[] args) {
-            Scriptable buf = ScriptRuntime.toObject(scope, args[0]);
-            if (buf instanceof NativeArrayBuffer) {
-                ((NativeArrayBuffer) buf).detach();
-            }
-            return Undefined.instance;
-        }
-
-        public static Object getAgent(Scriptable scriptable) {
-            throw new UnsupportedOperationException("$262.agent property not yet implemented");
-        }
-
-        @Override
-        public String getClassName() {
-            return "__262__";
-        }
+    static String resolveHarnessPath(String harnessFile) {
+        return HARNESS_OVERRIDES.getOrDefault(harnessFile, testHarnessDir + '/' + harnessFile);
     }
 
-    private TopLevel buildScope(Context cx, Test262Case testCase, TestMode mode) {
+    private TopLevel buildScope(
+            Context cx, Test262Case testCase, TestMode mode, List<String> printed) {
         TopLevel scope = cx.initSafeStandardObjects(new TopLevel());
 
-        for (String harnessFile : testCase.harnessFiles) {
-            String harnessKey = harnessFile + '-' + mode.keyPart();
-            Script harnessScript =
-                    HARNESS_SCRIPT_CACHE.computeIfAbsent(
-                            harnessKey,
-                            k -> {
-                                String harnessPath = testHarnessDir + '/' + harnessFile;
-                                try (Reader reader = new FileReader(harnessPath)) {
-                                    String script = Kit.readReader(reader);
+        // Host-defined function (INTERPRETING.md): print exposes the test's output to the
+        // runner and is the completion channel for async tests.
+        installPrintCapture(scope, printed);
 
-                                    return cx.compileString(script, harnessPath, 1, null);
-                                } catch (IOException ioe) {
-                                    throw new RuntimeException(
-                                            "Error reading test file " + harnessPath, ioe);
-                                }
-                            });
-            harnessScript.exec(cx, scope, scope.getGlobalThis());
+        if (testCase.hasFlag("async")) {
+            // Must precede the harness files, which decide on their setTimeout fallback.
+            installSetTimeout(scope);
         }
 
-        $262 proto = $262.init(cx, scope);
-        $262.install(scope, proto);
+        // Harness scripts may reference $262 while loading, so install it first. Agent
+        // realms get sta.js, since test262 agent scripts may reference its globals.
+        AsyncAgentHost host = AsyncAgentHost.install(cx, scope);
+        host.addRealmInitializer((c, s) -> execHarnessScript(c, s, mode, "sta.js"));
+
+        for (String harnessFile : testCase.harnessFiles) {
+            execHarnessScript(cx, scope, mode, harnessFile);
+        }
+
+        if (testCase.hasFlag("async")) {
+            // INTERPRETING.md: for async tests, doneprintHandle.js (which defines $DONE via
+            // print) is evaluated after the Test262-defined bindings.
+            execHarnessScript(cx, scope, mode, "doneprintHandle.js");
+        }
+
         return scope;
+    }
+
+    private static void execHarnessScript(
+            Context cx, TopLevel scope, TestMode mode, String harnessFile) {
+        String harnessKey = harnessFile + '-' + mode.keyPart();
+        Script harnessScript =
+                HARNESS_SCRIPT_CACHE.computeIfAbsent(
+                        harnessKey,
+                        k -> {
+                            String harnessPath = resolveHarnessPath(harnessFile);
+                            try (Reader reader = new FileReader(harnessPath)) {
+                                String script = Kit.readReader(reader);
+
+                                return cx.compileString(script, harnessPath, 1, null);
+                            } catch (IOException ioe) {
+                                throw new RuntimeException(
+                                        "Error reading test file " + harnessPath, ioe);
+                            }
+                        });
+        harnessScript.exec(cx, scope, scope.getGlobalThis());
+    }
+
+    /**
+     * Installs setTimeout on the test realm, scheduling callbacks as timed tasks (macrotasks) on
+     * the context's task queue. Async tests must get this before the harness files load: without
+     * it, the harness's fallback emulates setTimeout with a microtask chain, which starves
+     * scheduled timers like the ones behind Atomics.waitAsync timeouts.
+     */
+    static void installSetTimeout(TopLevel scope) {
+        final int[] nextId = {1};
+        LambdaFunction fn =
+                new LambdaFunction(
+                        scope,
+                        "setTimeout",
+                        2,
+                        (SerializableCallable)
+                                (c, s, thisObj, args) -> {
+                                    Object callback =
+                                            args.length > 0 ? args[0] : Undefined.instance;
+                                    double delay =
+                                            args.length > 1 ? ScriptRuntime.toNumber(args[1]) : 0;
+                                    c.getTaskQueue()
+                                            .schedule(
+                                                    lcx -> {
+                                                        if (callback instanceof Callable cb) {
+                                                            cb.call(
+                                                                    lcx,
+                                                                    scope,
+                                                                    scope.getGlobalThis(),
+                                                                    Arrays.copyOfRange(
+                                                                            args, 2, args.length));
+                                                        }
+                                                    },
+                                                    Math.max(0, (long) delay),
+                                                    TimeUnit.MILLISECONDS);
+                                    return nextId[0]++;
+                                });
+        scope.defineProperty("setTimeout", fn, ScriptableObject.DONTENUM);
+    }
+
+    /** Installs the host-defined print function (INTERPRETING.md), capturing its output. */
+    static void installPrintCapture(TopLevel scope, List<String> printed) {
+        LambdaFunction print =
+                new LambdaFunction(
+                        scope,
+                        "print",
+                        1,
+                        (SerializableCallable)
+                                (cx, s, thisObj, args) -> {
+                                    printed.add(args.length > 0 ? Context.toString(args[0]) : "");
+                                    return Undefined.instance;
+                                });
+        scope.defineProperty("print", print, ScriptableObject.DONTENUM);
+    }
+
+    /** Maximum time to wait for an async test to call $DONE before failing it. */
+    private static final long ASYNC_TEST_TIMEOUT_MS = 30_000;
+
+    /**
+     * Waits for an async-flagged test to signal completion through the captured print output:
+     * 'Test262:AsyncTestComplete' means success, and a string prefixed with
+     * 'Test262:AsyncTestFailure:' means failure (INTERPRETING.md). The context's task queue is
+     * pumped in between, so that Promises and timers can make progress.
+     *
+     * @return the failure message, or null if the test completed successfully
+     */
+    static String waitForAsyncCompletion(Context cx, List<String> printed) {
+        long deadline = System.currentTimeMillis() + ASYNC_TEST_TIMEOUT_MS;
+        while (true) {
+            String failure = null;
+            boolean complete = false;
+            for (String line : printed) {
+                if (line.equals("Test262:AsyncTestComplete")) {
+                    complete = true;
+                } else if (line.startsWith("Test262:AsyncTestFailure:")) {
+                    failure = line.substring("Test262:AsyncTestFailure:".length()).trim();
+                }
+            }
+            if (failure != null) {
+                return failure;
+            }
+            if (complete) {
+                return null;
+            }
+            long now = System.currentTimeMillis();
+            if (now >= deadline) {
+                return "async test timed out after "
+                        + ASYNC_TEST_TIMEOUT_MS
+                        + " ms without calling $DONE()";
+            }
+            // Run due timers and microtasks, then wait briefly (capped, so that work posted
+            // from other threads, e.g. an agent's notify, is picked up promptly).
+            long delay = cx.getTaskQueue().runTasks();
+            long waitMs = Math.min(delay < 0 ? 10 : delay, 10);
+            try {
+                Thread.sleep(Math.min(waitMs, deadline - now));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "interrupted while waiting for the async test to complete";
+            }
+        }
     }
 
     private static String extractJSErrorName(RhinoException ex) {
@@ -488,8 +554,10 @@ public class Test262SuiteTest {
             testMode.setup(cx);
 
             boolean failedEarly = false;
+            TopLevel scope = null;
+            List<String> printed = new ArrayList<>();
             try {
-                TopLevel scope = buildScope(cx, testCase, testMode);
+                scope = buildScope(cx, testCase, testMode, printed);
                 String str = testCase.source;
                 int line = 1;
                 if (useStrict) {
@@ -502,6 +570,13 @@ public class Test262SuiteTest {
 
                 failedEarly = false; // not after this line
                 caseScript.exec(cx, scope, scope.getGlobalThis());
+
+                if (testCase.hasFlag("async")) {
+                    String asyncFailure = waitForAsyncCompletion(cx, printed);
+                    if (asyncFailure != null) {
+                        fail(asyncFailure);
+                    }
+                }
 
                 if (testCase.isNegative()) {
                     fail(
@@ -560,8 +635,40 @@ public class Test262SuiteTest {
                 if (markedAsFailing) return;
 
                 throw ex;
+            } finally {
+                shutdownAgents(scope);
             }
         }
+    }
+
+    /** Terminates any agent threads left running by a test case. */
+    private static void shutdownAgents(TopLevel scope) {
+        if (scope != null && scope.has("$262", scope)) {
+            Object d262 = scope.get("$262", scope);
+            if (d262 instanceof Test262Support d && d.agent instanceof AsyncAgentHost host) {
+                host.shutdown();
+            }
+        }
+    }
+
+    /**
+     * Deterministic order for test files: alphabetically, with files in subdirectories coming
+     * before files in their parent. Keeps the (re)generated test262.properties output stable and
+     * the shard-to-file assignment reproducible. Visible for testing.
+     */
+    static int compareTestFiles(File f1, File f2) {
+        // return -1: before, 0: equal, 1: after
+        String p1 = f1.getParent();
+        String p2 = f2.getParent();
+
+        // making sure files come after subdirectories
+        if (!p1.equals(p2) && (p1.startsWith(p2) || p2.startsWith(p1))) {
+            return p1.startsWith(p2) ? -1 : 1;
+        }
+
+        return f1.toString()
+                .replaceFirst("\\.js$", "")
+                .compareToIgnoreCase(f2.toString().replaceFirst("\\.js$", ""));
     }
 
     private static void addTestFiles(List<File> testFiles, Map<File, String> filesExpectedToFail)
@@ -632,28 +739,10 @@ public class Test262SuiteTest {
                                 file);
                     }
 
-                    if (updateTest262Properties) {
-                        // Make sure files are always sorted the same way, alphabetically, with
-                        // subdirectories first
-                        // as to make sure that the output is stable when (re)generating the
-                        // test262.properties file
-                        topLevelFolderContents.sort(
-                                (f1, f2) -> { // return -1: before, 0: equal, 1: after
-                                    String p1 = f1.getParent();
-                                    String p2 = f2.getParent();
-
-                                    // making sure files come after subdirectories
-                                    if (!p1.equals(p2)
-                                            && (p1.startsWith(p2) || p2.startsWith(p1))) {
-                                        return p1.startsWith(p2) ? -1 : 1;
-                                    }
-
-                                    return f1.toString()
-                                            .replaceFirst("\\.js$", "")
-                                            .compareToIgnoreCase(
-                                                    f2.toString().replaceFirst("\\.js$", ""));
-                                });
-                    }
+                    // Always sort, not just when regenerating the properties file: the file
+                    // order determines which shard runs which tests, so it must be stable
+                    // across runs and machines.
+                    topLevelFolderContents.sort(Test262SuiteTest::compareTestFiles);
 
                     if (excludeTopLevelFolder) {
                         // Adding just the folder itself, needed when regenerating the .properties
@@ -785,8 +874,10 @@ public class Test262SuiteTest {
                     continue fileLoop;
                 }
             }
-            // 2. it runs in an unsupported environment
-            if (testCase.hasFlag("module") || testCase.hasFlag("async")) {
+            // 2. it runs in an unsupported environment. (The async flag is supported: the
+            // runner implements the $DONE protocol; async *syntax* is still gated by the
+            // unsupported features above.)
+            if (testCase.hasFlag("module")) {
                 if (includeUnsupported) {
                     TestResultTracker tracker =
                             RESULT_TRACKERS.computeIfAbsent(
@@ -876,6 +967,32 @@ public class Test262SuiteTest {
 
         boolean isNegative() {
             return expectedError != null;
+        }
+
+        // Accessors for use by RunTest262
+
+        String source() {
+            return source;
+        }
+
+        Set<String> flags() {
+            return flags;
+        }
+
+        Set<String> features() {
+            return features;
+        }
+
+        List<String> harnessFiles() {
+            return harnessFiles;
+        }
+
+        String expectedError() {
+            return expectedError;
+        }
+
+        boolean hasEarlyError() {
+            return hasEarlyError;
         }
 
         @SuppressWarnings("unchecked")
