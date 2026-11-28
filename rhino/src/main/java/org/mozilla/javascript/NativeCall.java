@@ -84,6 +84,12 @@ public final class NativeCall extends DeclarationScope {
             values[descriptors.query(function.getParamOrVarName(paramCount), 0).getOffset()] =
                     cx.newArray(scope, vals);
         }
+        for (int i = paramCount; i < function.getParamAndVarCount(); ++i) {
+            if (function.getParamOrVarConst(i) || function.getParamOrVarLet(i)) {
+                values[descriptors.query(function.getParamOrVarName(i), 0).getOffset()] =
+                        VarScope.UNINITIALIZED;
+            }
+        }
 
         if (cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS)) {
             setMap(new ThreadSafeCompactSlotMap<>(descriptors, this, values, new StampedLock()));

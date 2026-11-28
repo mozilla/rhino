@@ -53,6 +53,45 @@ class ActivationOffsetAccessTest {
     }
 
     @Test
+    void letReadBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:",
+                "function f() { try { throw 0; x = 1; } catch (e) {} return x; let x = 2; }\n"
+                        + "f()");
+    }
+
+    @Test
+    void letTypeofBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:", "function f() { eval(''); typeof x; let x = 2; }\n" + "f()");
+    }
+
+    @Test
+    void letWriteBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:", "function f() { eval(''); x = 1; let x = 2; }\n" + "f()");
+    }
+
+    @Test
+    void letIncDecBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:", "function f() { eval(''); x++; let x = 2; }\n" + "f()");
+    }
+
+    @Test
+    void letCallBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:",
+                "function f() { eval(''); x(); let x = function() {}; }\n" + "f()");
+    }
+
+    @Test
+    void constReadBeforeInitialization() {
+        Utils.assertEcmaErrorES6(
+                "ReferenceError:", "function f() { eval(''); x; const x = 2; }\n" + "f()");
+    }
+
+    @Test
     void evalAddsVariables() {
         Utils.assertWithAllModes_ES6(
                 "3", "function f(a) { eval('var z = 1'); a++; return a + z; }\n" + "String(f(1))");

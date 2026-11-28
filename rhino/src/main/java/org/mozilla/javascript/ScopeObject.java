@@ -1,8 +1,6 @@
 package org.mozilla.javascript;
 
 import static org.mozilla.javascript.ScriptableObject.EMPTY;
-import static org.mozilla.javascript.ScriptableObject.CONST;
-import static org.mozilla.javascript.ScriptableObject.LEGACY_CONST;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 import static org.mozilla.javascript.ScriptableObject.READONLY;
 import static org.mozilla.javascript.ScriptableObject.STRICTLY_READONLY;
@@ -383,9 +381,12 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                     index,
                                     (n, i, e, c, o) -> {
                                         if (e == null) {
-                                            var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
-                                                n, i, (short) flags)
-                                                .createSlot(null, o, flags);
+                                            var newSlot =
+                                                    new SimpleDescriptor<
+                                                                    VarScope,
+                                                                    SlotMapOwner<VarScope>>(
+                                                                    n, i, (short) flags)
+                                                            .createSlot(null, o, flags);
                                             newSlot.setRawValue(VarScope.UNINITIALIZED);
                                             return newSlot;
                                         } else {
@@ -414,9 +415,11 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                 0,
                                 (n, i, e, c, o) -> {
                                     if (e == null) {
-                                        var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
-                                            n, i, (short) flags)
-                                            .createSlot(null, o, flags);
+                                        var newSlot =
+                                                new SimpleDescriptor<
+                                                                VarScope, SlotMapOwner<VarScope>>(
+                                                                n, i, (short) flags)
+                                                        .createSlot(null, o, flags);
                                         newSlot.setRawValue(VarScope.UNINITIALIZED);
                                         return newSlot;
                                     }
@@ -435,9 +438,11 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
                                 0,
                                 (n, i, e, c, o) -> {
                                     if (e == null) {
-                                        var newSlot = new SimpleDescriptor<VarScope, SlotMapOwner<VarScope>>(
-                                            n, i, (short) flags)
-                                            .createSlot(null, o, flags);
+                                        var newSlot =
+                                                new SimpleDescriptor<
+                                                                VarScope, SlotMapOwner<VarScope>>(
+                                                                n, i, (short) flags)
+                                                        .createSlot(null, o, flags);
                                         newSlot.setRawValue(VarScope.UNINITIALIZED);
                                         return newSlot;
                                     }
@@ -453,7 +458,8 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
             // Not created by createMutableBinding, as for a let in pre-ES6 eval code.
             return put(name, this, value);
         }
-        if ((slot.getAttributes() & READONLY) != 0 && slot.getRawValue() != VarScope.UNINITIALIZED) {
+        if ((slot.getAttributes() & READONLY) != 0
+                && slot.getRawValue() != VarScope.UNINITIALIZED) {
             return false;
         } else {
             slot.setRawValue(value);

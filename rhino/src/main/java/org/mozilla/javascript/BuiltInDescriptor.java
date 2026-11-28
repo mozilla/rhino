@@ -90,7 +90,9 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             Scriptable owner,
             Scriptable start,
             boolean isThrow) {
-        return slot.getDescriptor().setter.apply(((T) slot.getRawValue()), value, owner, start, isThrow);
+        return slot.getDescriptor()
+                .setter
+                .apply(((T) slot.getRawValue()), value, owner, start, isThrow);
     }
 
     static boolean isBuiltIn(Slot<?, ?, ?> slot) {

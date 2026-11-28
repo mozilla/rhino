@@ -52,6 +52,7 @@ public interface PropHolder<T extends PropHolder<T>> {
      * @see org.mozilla.javascript.ScriptableObject#deleteProperty(Scriptable, String)
      */
     public boolean delete(Symbol name);
+
     /**
      * Get the value of the named property, which the caller knows is held at {@code offset} in this
      * object's storage. Implementations which do not have a fixed layout simply look up the name.

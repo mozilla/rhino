@@ -1700,7 +1700,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Slot<?, Scriptable, ?> existing,
             CompoundOperationMap<Scriptable> map,
             Slot<?, Scriptable, ?> slot,
-                AtomicBoolean booleanResult) {
+            AtomicBoolean booleanResult) {
         if (info.accessorDescriptor) {
             Slot<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject> fslot;
             if (AccessorDescriptor.isAccessor(slot)) {
@@ -1733,7 +1733,9 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                                         Scriptable,
                                         ScriptableObject>)
                                 slot;
-                booleanResult.set(BuiltInDescriptor.setValueFromDescriptor(bis, info.value, owner, owner, true));
+                booleanResult.set(
+                        BuiltInDescriptor.setValueFromDescriptor(
+                                bis, info.value, owner, owner, true));
             } else {
                 booleanResult.set(true);
             }
@@ -2858,9 +2860,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                                     (n, i, e, c, o) -> {
                                         if (e == null) {
                                             var newSlot =
-                                                new SimpleDescriptor<Scriptable, SlotMapOwner<Scriptable>>(
-                                                    n, i, (short) LEGACY_CONST)
-                                                    .createSlot(null, o, LEGACY_CONST);
+                                                    new SimpleDescriptor<
+                                                                    Scriptable,
+                                                                    SlotMapOwner<Scriptable>>(
+                                                                    n, i, (short) LEGACY_CONST)
+                                                            .createSlot(null, o, LEGACY_CONST);
                                             newSlot.setRawValue(value);
                                             return newSlot;
                                         } else {
