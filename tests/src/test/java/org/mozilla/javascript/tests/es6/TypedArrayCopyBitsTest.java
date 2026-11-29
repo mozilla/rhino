@@ -79,6 +79,25 @@ public class TypedArrayCopyBitsTest {
     }
 
     @Test
+    public void overlappingSetOnSameBufferBackward() {
+        Utils.assertWithAllModes_ES6(
+                "2,3,4,4",
+                "var u = new Uint8Array([1, 2, 3, 4]);\n"
+                        + "new Uint8Array(u.buffer, 0, 3).set(new Uint8Array(u.buffer, 1));\n"
+                        + "u.join()");
+    }
+
+    @Test
+    public void setBetweenOffsetViewsOfDifferentBuffers() {
+        Utils.assertWithAllModes_ES6(
+                "0,0,8,7,0",
+                "var src = new Int16Array(new Int16Array([9, 8, 7, 6]).buffer, 2, 2);\n"
+                        + "var dst = new Int16Array(new ArrayBuffer(10), 2);\n"
+                        + "dst.set(src, 1);\n"
+                        + "new Int16Array(dst.buffer).join()");
+    }
+
+    @Test
     public void sliceOfOffsetView() {
         Utils.assertWithAllModes_ES6(
                 "7,6", "new Int32Array(new Int32Array([9, 8, 7, 6]).buffer, 4).slice(1, 3).join()");

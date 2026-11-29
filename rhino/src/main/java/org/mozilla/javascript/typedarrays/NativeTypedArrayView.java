@@ -364,8 +364,9 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
 
     /**
      * Copies {@code count} elements as raw bytes, which keeps the bit pattern of every value (NaN
-     * payloads included). Both views must have the same element type. Overlapping ranges are
-     * handled.
+     * payloads included). Both views must have the same element type. Overlapping ranges in the
+     * same buffer are copied byte by byte in the direction the spec's CopyWithin uses, so no
+     * temporary copy of the data is made.
      */
     private static void copyElementBytes(
             NativeTypedArrayView<?> src,
@@ -374,13 +375,29 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
             int dstIndex,
             int count) {
         int bytesPerElement = src.getBytesPerElement();
-        byte[] tmp = new byte[count * bytesPerElement];
-        var from = src.arrayBuffer.buffer.duplicate();
-        from.position(src.offset + srcIndex * bytesPerElement);
-        from.get(tmp);
-        var to = dst.arrayBuffer.buffer.duplicate();
-        to.position(dst.offset + dstIndex * bytesPerElement);
-        to.put(tmp);
+        int countBytes = count * bytesPerElement;
+        int fromByte = src.offset + srcIndex * bytesPerElement;
+        int toByte = dst.offset + dstIndex * bytesPerElement;
+        ByteBuffer from = src.arrayBuffer.buffer;
+        ByteBuffer to = dst.arrayBuffer.buffer;
+        if (from != to) {
+            ByteBuffer fromSlice = from.duplicate();
+            fromSlice.clear();
+            fromSlice.position(fromByte);
+            fromSlice.limit(fromByte + countBytes);
+            ByteBuffer toSlice = to.duplicate();
+            toSlice.clear();
+            toSlice.position(toByte);
+            toSlice.put(fromSlice);
+        } else if (fromByte < toByte && toByte < fromByte + countBytes) {
+            for (int i = countBytes - 1; i >= 0; i--) {
+                to.put(toByte + i, from.get(fromByte + i));
+            }
+        } else {
+            for (int i = 0; i < countBytes; i++) {
+                to.put(toByte + i, from.get(fromByte + i));
+            }
+        }
     }
 
     /** Returns {@code true}, if the index is wrong. */
