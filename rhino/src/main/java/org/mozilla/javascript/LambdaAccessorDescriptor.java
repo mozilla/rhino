@@ -198,7 +198,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
             VarScope scope,
             DescriptorHolder<Scriptable, T> holder,
             CompactSlotMap<Scriptable, T> map) {
-        map.setInValues2(holder, makeSetter(scope));
+        map.setInValues2(holder, makeGetter(scope));
         map.setInValues3(holder, makeSetter(scope));
     }
 
@@ -209,8 +209,8 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
             CompactSlotMap<Scriptable, T> map) {
         var s = (Slot3) slot;
         map.setInValues(holder, slot.getRawValue());
-        map.setInValues(holder, s.getRawValue2());
-        map.setInValues(holder, s.getRawValue3());
+        map.setInValues2(holder, s.getRawValue2());
+        map.setInValues3(holder, s.getRawValue3());
     }
 
     @Override

@@ -2267,7 +2267,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
             try (var map = startCompoundOp(false)) {
                 for (var slot : map) {
-                    Object value = slot.getRawValue();
+                    Object value = slotValue(slot, this);
                     if (value instanceof LazilyLoadedCtor) {
                         toInitialize.add(slot);
                     }
@@ -2872,7 +2872,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                                             if ((attr & READONLY) == 0)
                                                 throw Context.reportRuntimeErrorById(
                                                         "msg.var.redecl", name);
-                                            if (e.getRawValue() == VarScope.UNINITIALIZED) {
+                                            if (slotValue(e, o) == VarScope.UNINITIALIZED) {
                                                 e.setRawValue(value);
                                             }
                                             return e;
@@ -2934,6 +2934,15 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return result;
     }
 
+    /**
+     * Built-in slots in a compact map have no raw value storage, so their value must be read
+     * through their descriptor.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T extends PropHolder<T>> Object slotValue(Slot<?, T, ?> slot, Object start) {
+        return BuiltInDescriptor.isBuiltIn(slot) ? slot.getValue((T) start) : slot.getRawValue();
+    }
+
     /*
      * These are handy for changing slot types in one "compute" operation.
      */
@@ -2953,7 +2962,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         } else {
             var res = new AccessorDescriptor<T>(name, index, (short) 0).createSlot(null, owner, 0);
             if (existing != null) {
-                res.setRawValue(existing.getRawValue());
+                res.setRawValue(slotValue(existing, owner));
             }
             return res;
         }
@@ -2978,7 +2987,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                                     existing.getIndexOrHash(),
                                     (short) existing.getAttributes())
                             .createSlot(null, owner, existing.getAttributes());
-            res.setRawValue(existing.getRawValue());
+            res.setRawValue(slotValue(existing, owner));
             return res;
         }
     }
