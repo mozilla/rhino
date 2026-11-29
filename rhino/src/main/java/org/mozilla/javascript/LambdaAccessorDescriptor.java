@@ -168,26 +168,29 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         return newSlot;
     }
 
-    private LambdaFunction makeGetter(VarScope scope) {
-        return new LambdaFunction(
-                scope,
-                "get " + super.getName(),
-                0,
-                (cx1, scope1, thisObj, args) -> getter.apply((Scriptable) thisObj),
-                false);
+    private Object makeGetter(VarScope scope) {
+        return getter == null
+                ? Undefined.instance
+                : new LambdaFunction(
+                        scope,
+                        "get " + super.getName(),
+                        0,
+                        (cx1, scope1, thisObj, args) -> getter.apply(thisObj),
+                        false);
     }
 
-    private LambdaFunction makeSetter(VarScope scope) {
-        return new LambdaFunction(
-                scope,
-                "set " + super.getName(),
-                1,
-                (cx1, scope1, thisObj, args) -> {
-                    setter.accept(
-                            (Scriptable) thisObj, args.length > 0 ? args[0] : Undefined.instance);
-                    return Undefined.instance;
-                },
-                false);
+    private Object makeSetter(VarScope scope) {
+        return setter == null
+                ? Undefined.instance
+                : new LambdaFunction(
+                        scope,
+                        "set " + super.getName(),
+                        1,
+                        (cx1, scope1, thisObj, args) -> {
+                            setter.accept(thisObj, args.length > 0 ? args[0] : Undefined.instance);
+                            return Undefined.instance;
+                        },
+                        false);
     }
 
     @Override
