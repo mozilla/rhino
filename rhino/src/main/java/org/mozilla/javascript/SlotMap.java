@@ -178,7 +178,7 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<?, T, ?>
         }
     }
 
-    default SlotMap<T> copyMap() {
+    default SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
         throw new UnsupportedOperationException();
     }
 }

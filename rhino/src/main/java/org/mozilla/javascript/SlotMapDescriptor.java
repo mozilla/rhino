@@ -7,18 +7,20 @@ public class SlotMapDescriptor<T extends PropHolder<T>, O extends SlotMapOwner<T
 
     private final List<SlotDescriptor<?, T, O>> slots;
     private final int[] attributes;
+    private final CompactDescriptorMap<T, O> descriptors;
 
     private SlotMapDescriptor(List<SlotDescriptor<?, T, O>> slots, int[] attributes) {
         this.slots = slots;
         this.attributes = attributes;
+        var builder = new CompactDescriptorMap.Builder<T, O>();
+        for (var slot : slots) {
+            builder = builder.withDescriptor(slot);
+        }
+        this.descriptors = builder.build();
     }
 
     SlotMap<T> buildMap(VarScope scope, O owner) {
-        return SlotMapOwner.createSlotMap(
-                slots.size() > 0 ? slots.get(0).createSlot(scope, owner, attributes[0]) : null,
-                slots.size() > 1 ? slots.get(1).createSlot(scope, owner, attributes[1]) : null,
-                slots.size() > 2 ? slots.get(2).createSlot(scope, owner, attributes[2]) : null,
-                slots.size() > 3 ? slots.get(3).createSlot(scope, owner, attributes[3]) : null);
+        return SlotMapOwner.createSlotMap(scope, descriptors, owner);
     }
 
     public void installMap(VarScope scope, O owner) {

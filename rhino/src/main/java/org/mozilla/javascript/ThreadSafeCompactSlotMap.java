@@ -7,6 +7,11 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
 
     private final StampedLock lock;
 
+    public ThreadSafeCompactSlotMap(O owner) {
+        super(owner);
+        this.lock = new StampedLock();
+    }
+
     public ThreadSafeCompactSlotMap(
             VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
         super(scope, descriptors, owner);
@@ -188,6 +193,18 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     @Override
     protected SlotMap<T> promote(Slot<?, T, ?> newSlot) {
         return new ThreadSafeHashSlotMap<>(lock, this, newSlot);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
+        long stamp = lock.readLock();
+        try {
+            return new ThreadSafeCompactSlotMap<>(
+                    getDescriptors(), (O) newOwner, getValues().clone(), new StampedLock());
+        } finally {
+            lock.unlockRead(stamp);
+        }
     }
 
     @Override

@@ -167,7 +167,7 @@ class ThreadSafeEmbeddedSlotMap<T extends PropHolder<T>> extends EmbeddedSlotMap
     }
 
     @Override
-    public SlotMap<T> copyMap() {
+    public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
         long stamp = lock.readLock();
         try {
             return new ThreadSafeEmbeddedSlotMap<>(this);

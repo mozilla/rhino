@@ -427,7 +427,7 @@ public class EmbeddedSlotMap<T extends PropHolder<T>> implements SlotMap<T> {
     }
 
     @Override
-    public SlotMap<T> copyMap() {
+    public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
         return new EmbeddedSlotMap<>(this);
     }
 }

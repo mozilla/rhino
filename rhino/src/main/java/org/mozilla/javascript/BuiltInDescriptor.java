@@ -92,7 +92,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             boolean isThrow) {
         return slot.getDescriptor()
                 .setter
-                .apply(((T) slot.getRawValue()), value, owner, start, isThrow);
+                .apply(((T) slot.getOwner()), value, owner, start, isThrow);
     }
 
     static boolean isBuiltIn(Slot<?, ?, ?> slot) {
@@ -109,7 +109,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             int index) {
         return slot.getDescriptor()
                 .propDescSetter
-                .apply(((T) slot.getRawValue()), slot, id, info, checkValid, key, index);
+                .apply(((T) slot.getOwner()), slot, id, info, checkValid, key, index);
     }
 
     private static <T extends ScriptableObject> boolean defaultSetter(
@@ -167,7 +167,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             CompactSlotMap<Scriptable, T> map,
             DescriptorHolder<Scriptable, T> holder,
             Scriptable start) {
-        return getter.apply(((T) map.getInValues(holder)), start);
+        return getter.apply(((T) map.getOwner()), start);
     }
 
     @Override
@@ -185,7 +185,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
             return true;
         }
         if (owner == start) {
-            return setter.apply(((T) slot.getRawValue()), value, owner, start, isThrow);
+            return setter.apply(((T) slot.getOwner()), value, owner, start, isThrow);
         }
         return false;
     }
@@ -215,7 +215,7 @@ public class BuiltInDescriptor<T extends ScriptableObject>
     @SuppressWarnings("unchecked")
     public BuiltInDescriptor<T> setAttributes(
             Slot<BuiltInDescriptor<T>, Scriptable, T> slot, int value) {
-        attrUpdater.apply(((T) slot.getRawValue()), value);
+        attrUpdater.apply(((T) slot.getOwner()), value);
         return new BuiltInDescriptor<>(
                 getName(),
                 getIndexOrHash(),

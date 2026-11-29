@@ -178,7 +178,7 @@ class ThreadSafeHashSlotMap<T extends PropHolder<T>> extends HashSlotMap<T>
     }
 
     @Override
-    public SlotMap<T> copyMap() {
+    public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
         return new ThreadSafeHashSlotMap<>(new StampedLock(), this);
     }
 }

@@ -16,12 +16,12 @@ class SlotMapPromotionTest {
     }
 
     @Test
-    public void promotionFromSingleToEmbedded() {
+    public void promotionFromSingleToCompact() {
         assertPromotes(
                 () ->
                         new SlotMapOwner.SingleEntrySlotMap<Scriptable>(
                                 CompactSlot.newSlot(new Object(), 0, 0)),
-                EmbeddedSlotMap.class);
+                CompactSlotMap.class);
     }
 
     @Test
@@ -44,12 +44,12 @@ class SlotMapPromotionTest {
     }
 
     @Test
-    public void promotionFromThreadSafeSingleToEmbedded() {
+    public void promotionFromThreadSafeSingleToCompact() {
         assertPromotes(
                 () ->
                         new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
                                 CompactSlot.newSlot(new Object(), 0, 0)),
-                ThreadSafeEmbeddedSlotMap.class);
+                ThreadSafeCompactSlotMap.class);
     }
 
     @Test

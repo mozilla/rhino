@@ -49,16 +49,20 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     }
 
     private void createNewEntry(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
+        owner.setMap(adding(newSlot));
+    }
+
+    /** Create a new map containing this map's slots and newSlot, without installing it. */
+    SlotMap<T> adding(Slot<?, T, ?> newSlot) {
         if (newSlot instanceof CompactSlot && descriptors.size() < MAX_COMPACT_SIZE) {
             @SuppressWarnings("unchecked")
             var cs = (CompactSlot<?, T, O>) newSlot;
             var newMap = replaceAddingDesc(cs.getDescriptor());
             var holder = newMap.descriptors.query(cs.getName(), cs.getIndexOrHash());
             holder.descriptor.copyValues(cs, holder, newMap);
-            owner.setMap(newMap);
-        } else {
-            owner.setMap(promote(newSlot));
+            return newMap;
         }
+        return promote(newSlot);
     }
 
     /** Create a non-compact map containing copies of all of this map's slots and newSlot. */
@@ -292,6 +296,14 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         return owner;
     }
 
+    CompactDescriptorMap<T, O> getDescriptors() {
+        return descriptors;
+    }
+
+    Object[] getValues() {
+        return values;
+    }
+
     private static class Iter<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             implements Iterator<Slot<?, T, ?>> {
         Iterator<DescriptorHolder<T, O>> holders;
@@ -369,6 +381,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             return new ThreadSafeCompactSlotMap<>(descriptors, owner, values, new StampedLock());
         }
         return new CompactSlotMap<>(descriptors, owner, values);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
+        return new CompactSlotMap<>(descriptors, (O) newOwner, values.clone());
     }
 
     protected CompactSlotMap<T, O> copyMap(

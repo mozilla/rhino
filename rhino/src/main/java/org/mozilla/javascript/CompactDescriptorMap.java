@@ -149,7 +149,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     // }
 
     public short getStorageSize() {
-        return flatDescs == null ? 0 : flatDescs[hwm].nextOffset();
+        return hwm < 0 ? 0 : flatDescs[hwm].nextOffset();
     }
 
     public DescriptorHolder<U, O> getFirst() {

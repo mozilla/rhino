@@ -31,6 +31,7 @@ public class CompoundOperationMap<T extends PropHolder<T>> implements SlotMap<T>
 
     @Override
     public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
+        updateMap(true);
         map.add(owner, newSlot);
         touched = true;
     }

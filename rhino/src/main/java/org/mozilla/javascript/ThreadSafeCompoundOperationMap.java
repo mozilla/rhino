@@ -21,6 +21,7 @@ class ThreadSafeCompoundOperationMap<T extends PropHolder<T>> extends CompoundOp
 
     @Override
     public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
+        updateMap(true);
         ((LockAwareSlotMap<T>) map).addWithLock(owner, newSlot);
         touched = true;
     }
