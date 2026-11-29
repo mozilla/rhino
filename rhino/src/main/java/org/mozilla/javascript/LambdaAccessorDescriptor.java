@@ -137,10 +137,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
             CompactSlot3<AccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>
                     toAccessor(Slot<?, ?, ?> slot) {
         var lSlot =
-                (CompactSlot3<
-                                LambdaAccessorDescriptor<ScriptableObject>,
-                                Scriptable,
-                                ScriptableObject>)
+                (Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
                         slot;
         return lSlot.getDescriptor().toAccessorSlot();
     }

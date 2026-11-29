@@ -19,8 +19,8 @@ class LazySlotDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
 
     @SuppressWarnings("unchecked")
     static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
-            CompactSlot<LazySlotDescriptor<U, O>, U, O> asLazy(Slot<?, ?, ?> slot) {
-        return (CompactSlot<LazySlotDescriptor<U, O>, U, O>) slot;
+            Slot<LazySlotDescriptor<U, O>, U, O> asLazy(Slot<?, ?, ?> slot) {
+        return (Slot<LazySlotDescriptor<U, O>, U, O>) slot;
     }
 
     @Override
