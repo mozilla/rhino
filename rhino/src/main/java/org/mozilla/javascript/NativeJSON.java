@@ -254,9 +254,9 @@ public final class NativeJSON extends ScriptableObject {
     private static Object callToJSON(
             StringifyState state, Scriptable obj, Object value, String keyString, int keyInt) {
         // Host objects such as Java wrappers and XML do not report a missing property
-        // through a plain Get, so they keep the existence check.
-        if ((obj instanceof XMLObject || !(obj instanceof ScriptableObject))
-                && !hasProperty(obj, "toJSON")) {
+        // through a plain Get, so when one is the value or in its prototype chain, keep
+        // the existence check.
+        if (hasHostObjectInChain(obj) && !hasProperty(obj, "toJSON")) {
             return value;
         }
         Object toJSON = getProperty(obj, "toJSON");
@@ -265,6 +265,15 @@ public final class NativeJSON extends ScriptableObject {
         }
         Object[] args = {keyString == null ? Integer.toString(keyInt) : keyString};
         return ((Callable) toJSON).call(state.cx, state.scope, obj, args);
+    }
+
+    private static boolean hasHostObjectInChain(Scriptable obj) {
+        for (Scriptable o = obj; o != null; o = o.getPrototype()) {
+            if (o instanceof XMLObject || !(o instanceof ScriptableObject)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Object str(Object key, Scriptable holder, StringifyState state) {
