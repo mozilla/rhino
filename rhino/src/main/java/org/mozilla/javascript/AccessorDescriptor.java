@@ -261,6 +261,11 @@ class AccessorDescriptor<T extends SlotMapOwner<Scriptable>>
         return 3;
     }
 
+    @Override
+    public boolean isValueSerializable(int index) {
+        return index == 0;
+    }
+
     @Serial
     @Override
     protected Object readResolve() {

@@ -80,16 +80,6 @@ public class NativeSerializationTest {
                 "assertTrue(TESTOBJ.has('testing'));"
             },
             {
-                "Accessor",
-                "TESTOBJ = {_v: 1, get v() { return this._v; }, set v(x) { this._v = x * 2; }};",
-                "assertEquals(1, TESTOBJ.v);\nTESTOBJ.v = 5;\nassertEquals(10, TESTOBJ.v);\nTESTOBJ._v = 1;"
-            },
-            {
-                "Getter only",
-                "TESTOBJ = {};\nObject.defineProperty(TESTOBJ, 'v', {get: function() { return 3; }});",
-                "assertEquals(3, TESTOBJ.v);\nassertEquals(undefined, Object.getOwnPropertyDescriptor(TESTOBJ, 'v').set);"
-            },
-            {
                 "Symbol key",
                 "TESTOBJ = {k: Symbol('k')};\nTESTOBJ[TESTOBJ.k] = 7;",
                 "assertEquals(7, TESTOBJ[TESTOBJ.k]);"

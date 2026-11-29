@@ -334,7 +334,9 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             var holder = holders.next();
             out.writeObject(holder.descriptor);
             for (int i = 0; i < holder.descriptor.requiredStorage(); i++) {
-                out.writeObject(values[holder.getOffset() + i]);
+                if (holder.descriptor.isValueSerializable(i)) {
+                    out.writeObject(values[holder.getOffset() + i]);
+                }
             }
         }
     }
@@ -349,7 +351,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             var desc = (SlotDescriptor<?, T, O>) in.readObject();
             builder = builder.withDescriptor(desc);
             for (int j = 0; j < desc.requiredStorage(); j++) {
-                descValues.add(in.readObject());
+                descValues.add(desc.isValueSerializable(j) ? in.readObject() : null);
             }
         }
         var descriptors = builder.build();

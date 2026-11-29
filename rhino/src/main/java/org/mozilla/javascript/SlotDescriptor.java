@@ -135,6 +135,11 @@ abstract class SlotDescriptor<
 
     public abstract short requiredStorage();
 
+    /** Returns whether the value at {@code index} of this descriptor's storage is serialized. */
+    public boolean isValueSerializable(int index) {
+        return true;
+    }
+
     Function getGetterFunction(Slot<T, U, O> slot, String name, U start) {
         return null;
     }

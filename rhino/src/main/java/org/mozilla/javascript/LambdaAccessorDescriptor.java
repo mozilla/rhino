@@ -232,6 +232,11 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
     }
 
     @Override
+    public boolean isValueSerializable(int index) {
+        return index == 0;
+    }
+
+    @Override
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
