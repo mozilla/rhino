@@ -24,6 +24,10 @@ class EphemeralSlot<
         return desc;
     }
 
+    boolean isBoundTo(SlotMap<?> slotMap) {
+        return map == slotMap;
+    }
+
     @Override
     public Object getOwner() {
         return map.getOwner();
@@ -60,10 +64,20 @@ class EphemeralSlot<
     }
 
     @Override
-    EphemeralSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
+    @SuppressWarnings("unchecked")
+    Slot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
+        var current = map.currentMap();
+        if (current != map) {
+            // The map this slot came from has been replaced, so apply the change to the current
+            // map rather than reinstalling a modified copy of the stale one.
+            var slot =
+                    (Slot<T, U, O>)
+                            CompactSlotMap.queryWithoutLock(current, getName(), getIndexOrHash());
+            return slot == null ? this : slot.setAttributes(owner, value);
+        }
         var newDesc = holder.descriptor.setAttributes(map, holder, value);
-        map.replaceDesc(holder.descriptor, newDesc);
-        return this;
+        var newMap = map.replaceDesc(holder.descriptor, newDesc);
+        return (Slot<T, U, O>) newMap.dirtyQuery(getName(), getIndexOrHash());
     }
 
     @Override

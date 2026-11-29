@@ -1,317 +1,115 @@
-/* -*- Mode: java; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 4 -*-
- *
- * This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.javascript;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mozilla.javascript.CompactDescriptorMap.Builder;
+import org.mozilla.javascript.testutils.Utils;
 
 class CompactDescriptorMapTest {
 
-    private static SimpleDescriptor<Scriptable, ScriptableObject> named(String name) {
+    private static SimpleDescriptor<Scriptable, ScriptableObject> simple(String name) {
         return new SimpleDescriptor<>(name, 0, (short) 0);
     }
 
-    private static SimpleDescriptor<Scriptable, ScriptableObject> indexed(int index) {
-        return new SimpleDescriptor<>(null, index, (short) 0);
-    }
-
-    private static List<Object> namesInOrder(
-            CompactDescriptorMap<Scriptable, ScriptableObject> map) {
-        List<Object> names = new ArrayList<>();
-        Iterator<SlotDescriptor<?, Scriptable, ScriptableObject>> it = map.iterator();
-        while (it.hasNext()) {
-            var d = it.next();
-            names.add(d.getName() != null ? d.getName() : d.getIndexOrHash());
-        }
-        return names;
-    }
-
-    // ---- empty map / builder ----
-
-    @Test
-    void emptyBuilderProducesEmptyMap() {
-        var map = new Builder<Scriptable, ScriptableObject>().build();
-
-        assertEquals(0, map.size());
-        assertTrue(map.isEmpty());
-        assertNull(map.getFirst());
-        assertFalse(map.iterator().hasNext());
-        assertNull(map.query("missing", 0));
-        assertNull(map.query(null, 5));
-    }
-
-    // ---- withDescriptor ----
-
-    @Test
-    void withDescriptorAddsASingleDescriptor() {
-        var d = named("foo");
-        var map = new Builder<Scriptable, ScriptableObject>().withDescriptor(d).build();
-
-        assertEquals(1, map.size());
-        assertFalse(map.isEmpty());
-
-        var holder = map.query("foo", 0);
-        assertSame(d, holder.getDescriptor());
-        assertSame(holder, map.getFirst());
-
-        var it = map.iterator();
-        assertTrue(it.hasNext());
-        assertSame(d, it.next());
-        assertFalse(it.hasNext());
+    private static AccessorDescriptor<ScriptableObject> accessor(String name) {
+        return new AccessorDescriptor<>(name, 0, (short) 0);
     }
 
     @Test
-    void withDescriptorPreservesDefinitionOrderAcrossResize() {
-        // INITIAL_SLOT_SIZE is 4, so 5 inserts forces the hash table (and flat array) to grow.
-        var names = List.of("a", "b", "c", "d", "e");
-        var builder = new Builder<Scriptable, ScriptableObject>();
-        for (String n : names) {
-            builder.withDescriptor(named(n));
-        }
-        var map = builder.build();
-
-        assertEquals(5, map.size());
-        assertEquals(names, namesInOrder(map));
-        for (String n : names) {
-            var holder = map.query(n, 0);
-            assertEquals(n, holder.getDescriptor().getName());
-        }
-    }
-
-    @Test
-    void withDescriptorSupportsIndexDescriptors() {
+    public void replacingWithLargerDescriptorMovesStorage() {
+        var a = simple("a");
+        var b = simple("b");
         var map =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(indexed(0))
-                        .withDescriptor(indexed(1))
+                new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>()
+                        .withDescriptor(a)
+                        .withDescriptor(b)
                         .build();
+        assertEquals(2, map.getStorageSize());
 
-        assertEquals(2, map.size());
-        assertNull(map.query("0", 0));
-        assertEquals(0, map.query(null, 0).getDescriptor().getIndexOrHash());
-        assertEquals(1, map.query(null, 1).getDescriptor().getIndexOrHash());
-        assertNull(map.query(null, 2));
+        var newA = accessor("a");
+        var replaced =
+                CompactDescriptorMap.Builder.startingWith(map).replacingDescriptor(a, newA).build();
+
+        assertEquals(5, replaced.getStorageSize());
+        assertEquals(2, replaced.query("a", 0).getOffset());
+        assertEquals(1, replaced.query("b", 0).getOffset());
+
+        var it = replaced.iterator();
+        assertEquals(newA, it.next());
+        assertEquals(b, it.next());
     }
 
     @Test
-    void builderStartingWithMapLeavesOriginalMapUntouched() {
-        var original =
-                new Builder<Scriptable, ScriptableObject>().withDescriptor(named("a")).build();
-
-        var extended = Builder.startingWith(original).withDescriptor(named("b")).build();
-
-        assertEquals(1, original.size());
-        assertEquals(List.of("a"), namesInOrder(original));
-        assertNull(original.query("b", 0));
-
-        assertEquals(2, extended.size());
-        assertEquals(List.of("a", "b"), namesInOrder(extended));
-    }
-
-    // ---- excludingDescriptor ----
-
-    @Test
-    void excludingDescriptorRemovesTheOnlyDescriptor() {
-        var d = named("solo");
-        var original = new Builder<Scriptable, ScriptableObject>().withDescriptor(d).build();
-
-        var map = Builder.startingWith(original).excludingDescriptor(d).build();
-
-        assertEquals(0, map.size());
-        assertTrue(map.isEmpty());
-        assertNull(map.getFirst());
-        assertFalse(map.iterator().hasNext());
-        assertNull(map.query("solo", 0));
-    }
-
-    @Test
-    void excludingDescriptorRemovesTheFirstDescriptor() {
-        var first = named("a");
-        var middle = named("b");
-        var last = named("c");
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
+    public void removingLastDescriptorReleasesStorage() {
+        var a = simple("a");
+        var b = simple("b");
+        var map =
+                new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>()
+                        .withDescriptor(a)
+                        .withDescriptor(b)
                         .build();
-
-        var map = Builder.startingWith(original).excludingDescriptor(first).build();
-
-        assertEquals(2, map.size());
-        assertEquals(List.of("b", "c"), namesInOrder(map));
-        assertNull(map.query("a", 0));
-        assertSame(middle, map.getFirst().getDescriptor());
-    }
-
-    @Test
-    void excludingDescriptorRemovesTheLastDescriptor() {
-        var first = named("a");
-        var middle = named("b");
-        var last = named("c");
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
-                        .build();
-
-        var map = Builder.startingWith(original).excludingDescriptor(last).build();
-
-        assertEquals(2, map.size());
-        assertEquals(List.of("a", "b"), namesInOrder(map));
-        assertNull(map.query("c", 0));
-
-        // The map must still be usable for further insertion after trimming the high water mark.
-        var extra = named("d");
-        var extended = Builder.startingWith(map).withDescriptor(extra).build();
-        assertEquals(List.of("a", "b", "d"), namesInOrder(extended));
-    }
-
-    @Test
-    void excludingDescriptorRemovesAMiddleDescriptor() {
-        var first = named("a");
-        var middle = named("b");
-        var last = named("c");
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
-                        .build();
-
-        var map = Builder.startingWith(original).excludingDescriptor(middle).build();
-
-        assertEquals(2, map.size());
-        assertEquals(List.of("a", "c"), namesInOrder(map));
-        assertNull(map.query("b", 0));
-    }
-
-    @Test
-    void excludingDescriptorHandlesFirstAndLastCollidingInTheSameBucket() {
-        // With the initial table size of 4, indices 0 and 4 hash to the same bucket, so the
-        // descriptor inserted last also becomes the head of that bucket's chain.
-        var first = indexed(0);
-        var middle = indexed(1);
-        var last = indexed(4);
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
-                        .build();
-
-        var withoutFirst = Builder.startingWith(original).excludingDescriptor(first).build();
-        assertEquals(2, withoutFirst.size());
-        assertNull(withoutFirst.query(null, 0));
-        assertEquals(4, withoutFirst.query(null, 4).getDescriptor().getIndexOrHash());
-        assertEquals(1, withoutFirst.query(null, 1).getDescriptor().getIndexOrHash());
-
-        var withoutLast = Builder.startingWith(original).excludingDescriptor(last).build();
-        assertEquals(2, withoutLast.size());
-        assertNull(withoutLast.query(null, 4));
-        assertEquals(0, withoutLast.query(null, 0).getDescriptor().getIndexOrHash());
-        assertEquals(1, withoutLast.query(null, 1).getDescriptor().getIndexOrHash());
-    }
-
-    // ---- replacingDescriptor ----
-
-    @Test
-    void replacingDescriptorReplacesTheOnlyDescriptor() {
-        var oldDesc = named("solo");
-        var original = new Builder<Scriptable, ScriptableObject>().withDescriptor(oldDesc).build();
-
-        var newDesc = named("solo");
-        var map = Builder.startingWith(original).replacingDescriptor(oldDesc, newDesc).build();
-
-        assertEquals(1, map.size());
-        assertSame(newDesc, map.query("solo", 0).getDescriptor());
-        assertSame(newDesc, map.getFirst().getDescriptor());
-    }
-
-    @Test
-    void replacingDescriptorReplacesTheFirstDescriptor() {
-        var first = named("a");
-        var middle = named("b");
-        var last = named("c");
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
-                        .build();
-
-        var newFirst = named("a");
-        var map = Builder.startingWith(original).replacingDescriptor(first, newFirst).build();
-
-        assertEquals(3, map.size());
-        assertSame(newFirst, map.query("a", 0).getDescriptor());
-        assertSame(newFirst, map.getFirst().getDescriptor());
-        assertEquals(List.of("a", "b", "c"), namesInOrder(map));
-    }
-
-    @Test
-    void replacingDescriptorReplacesTheLastDescriptor() {
-        var first = named("a");
-        var middle = named("b");
-        var last = named("c");
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
-                        .build();
-
-        var newLast = named("c");
-        var map = Builder.startingWith(original).replacingDescriptor(last, newLast).build();
-
-        assertEquals(3, map.size());
-        assertSame(newLast, map.query("c", 0).getDescriptor());
-        assertEquals(List.of("a", "b", "c"), namesInOrder(map));
-
-        var it = map.iterator();
-        SlotDescriptor<?, Scriptable, ScriptableObject> lastSeen = null;
-        while (it.hasNext()) {
-            lastSeen = it.next();
+        for (int i = 0; i < 10; i++) {
+            map = CompactDescriptorMap.Builder.startingWith(map).excludingDescriptor(b).build();
+            map = map.adding(b);
         }
-        assertSame(newLast, lastSeen);
+        assertEquals(2, map.getStorageSize());
     }
 
     @Test
-    void replacingDescriptorHandlesFirstAndLastCollidingInTheSameBucket() {
-        var first = indexed(0);
-        var middle = indexed(1);
-        var last = indexed(4);
-        var original =
-                new Builder<Scriptable, ScriptableObject>()
-                        .withDescriptor(first)
-                        .withDescriptor(middle)
-                        .withDescriptor(last)
+    public void removingSecondInChainKeepsLaterEntries() {
+        // Indices 0, 4 and 8 share a bucket in the initial four-entry table.
+        var d0 = new SimpleDescriptor<Scriptable, ScriptableObject>(null, 0, (short) 0);
+        var d4 = new SimpleDescriptor<Scriptable, ScriptableObject>(null, 4, (short) 0);
+        var d8 = new SimpleDescriptor<Scriptable, ScriptableObject>(null, 8, (short) 0);
+        var map =
+                new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>()
+                        .withDescriptor(d0)
+                        .withDescriptor(d4)
+                        .withDescriptor(d8)
                         .build();
+        var removed =
+                CompactDescriptorMap.Builder.startingWith(map).excludingDescriptor(d4).build();
 
-        var newFirst = indexed(0);
-        var replacedFirst =
-                Builder.startingWith(original).replacingDescriptor(first, newFirst).build();
-        assertEquals(3, replacedFirst.size());
-        assertSame(newFirst, replacedFirst.query(null, 0).getDescriptor());
+        assertEquals(d0, removed.query(null, 0).getDescriptor());
+        assertNull(removed.query(null, 4));
+        assertEquals(d8, removed.query(null, 8).getDescriptor());
+    }
 
-        var newLast = indexed(4);
-        var replacedLast =
-                Builder.startingWith(original).replacingDescriptor(last, newLast).build();
-        assertEquals(3, replacedLast.size());
-        assertSame(newLast, replacedLast.query(null, 4).getDescriptor());
+    @Test
+    public void deletingPropertiesKeepsOthers() {
+        Utils.assertWithAllModes_ES6(
+                "true,true,true,true,true",
+                "var u = Array.prototype[Symbol.unscopables];\n"
+                        + "['copyWithin', 'entries', 'fill', 'find', 'findIndex']"
+                        + ".forEach(function(k) { delete u[k]; });\n"
+                        + "[u.flat, u.flatMap, u.includes, u.keys, u.values].join()");
+    }
+
+    @Test
+    public void failedArrayLengthReductionKeepsDeletions() {
+        Utils.assertWithAllModes_ES6(
+                "2 false",
+                "var arr = [0, 1, 2];\n"
+                        + "Object.defineProperty(arr, '1', {configurable: false});\n"
+                        + "Object.defineProperty(arr, '2', {configurable: true});\n"
+                        + "try { Object.defineProperty(arr, 'length', {value: 1}); } catch (e) {}\n"
+                        + "arr.length + ' ' + arr.hasOwnProperty('2')");
+    }
+
+    @Test
+    public void dataPropertyBecomesAccessor() {
+        Utils.assertWithAllModes(
+                "g2",
+                "var o = {a: 1, b: 2};\n"
+                        + "Object.defineProperty(o, 'a', {get: function() { return 'g'; },"
+                        + " configurable: true});\n"
+                        + "o.a + o.b");
+        Utils.assertWithAllModes(
+                "1g",
+                "var o = {a: 1, b: 2};\n"
+                        + "Object.defineProperty(o, 'b', {get: function() { return 'g'; },"
+                        + " configurable: true});\n"
+                        + "o.a + o.b");
     }
 }

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Objects;
 import java.util.concurrent.locks.StampedLock;
@@ -98,9 +99,13 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             if (newSlot == null) {
                 // Need to delete this slot actually
                 removeSlot(slot);
+            } else if (newSlot instanceof EphemeralSlot
+                    && ((EphemeralSlot<?, T, ?>) newSlot).isBoundTo(owner.getMap())) {
+                // The computation has already installed its change in the current map.
+                return newSlot;
             } else if (!Objects.equals(slot, newSlot)) {
                 // Replace slot in hash table
-                replaceSlot(slot, newSlot);
+                return replaceSlot(slot, newSlot);
             }
             return newSlot;
         } else {
@@ -117,7 +122,18 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         S newSlot = c.compute(key, index, null, compoundOp, owner);
         if (newSlot != null) {
             if (!compoundOp.touched) {
-                createNewEntry(owner, newSlot);
+                var newMap = adding(newSlot);
+                owner.setMap(newMap);
+                if (newMap instanceof CompactSlotMap) {
+                    // The new map holds copies of the slot's values, so return a slot backed by it.
+                    @SuppressWarnings("unchecked")
+                    var res =
+                            (S)
+                                    ((CompactSlotMap<T, O>) newMap)
+                                            .dirtyQuery(
+                                                    newSlot.getName(), newSlot.getIndexOrHash());
+                    return res;
+                }
             } else {
                 owner.getMap().add(owner, newSlot);
             }
@@ -130,12 +146,14 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         owner.setMap(newMap);
     }
 
-    public <S extends Slot<?, T, ?>> void replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
+    public <S extends Slot<?, T, ?>> S replaceSlot(EphemeralSlot<?, T, O> s, S newSlot) {
         @SuppressWarnings("unchecked")
         var s2 = ((Slot<?, T, O>) newSlot);
         var newMap = replaceReplacingDesc(s.getDescriptor(), s2.getDescriptor());
         var target = newMap.dirtyQuery(s2.getName(), s2.getIndexOrHash());
-        target.setRawValue(s2.getRawValue());
+        if (s2.getDescriptor().requiredStorage() > 0) {
+            target.setRawValue(s2.getRawValue());
+        }
         if (s2.getDescriptor().requiredStorage() == 3
                 && newSlot instanceof Slot3
                 && target instanceof Slot3) {
@@ -145,11 +163,38 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             to.setRawValue3(from.getRawValue3());
         }
         owner.setMap(newMap);
+        @SuppressWarnings("unchecked")
+        var res = (S) target;
+        return res;
     }
 
-    public void replaceDesc(SlotDescriptor<?, T, O> oldDesc, SlotDescriptor<?, T, O> newDesc) {
+    public CompactSlotMap<T, O> replaceDesc(
+            SlotDescriptor<?, T, O> oldDesc, SlotDescriptor<?, T, O> newDesc) {
         var newMap = replaceReplacingDesc(oldDesc, newDesc);
         owner.setMap(newMap);
+        return newMap;
+    }
+
+    /**
+     * The map currently installed on this map's owner. Operations which replace the map make this
+     * one stale, but slots bound to it may still be in use.
+     */
+    SlotMap<T> currentMap() {
+        return owner == null ? this : owner.getMap();
+    }
+
+    /**
+     * Query a map without taking its lock. Callers inside a compound operation already hold the
+     * lock, and the locks are not reentrant.
+     */
+    static <T extends PropHolder<T>> Slot<?, T, ?> queryWithoutLock(
+            SlotMap<T> map, Object key, int index) {
+        if (map instanceof CompactSlotMap) {
+            return ((CompactSlotMap<T, ?>) map).dirtyQuery(key, index);
+        } else if (map instanceof LockAwareSlotMap) {
+            return ((LockAwareSlotMap<T>) map).queryWithLock(key, index);
+        }
+        return map.query(key, index);
     }
 
     @Override
@@ -223,6 +268,15 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         } else {
             newValues = values;
         }
+        var newHolder = newDescs.query(newDesc.getName(), newDesc.getIndexOrHash());
+        if (newHolder.getOffset() != holder.getOffset()) {
+            // The descriptor needed more storage, so it was moved; clear its old storage.
+            Arrays.fill(
+                    newValues,
+                    holder.getOffset(),
+                    holder.getOffset() + desc.requiredStorage(),
+                    null);
+        }
         return copyMap(newDescs, this.owner, newValues);
     }
 
@@ -231,7 +285,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         return dirtyQuery(key, index);
     }
 
-    private Slot<?, T, ?> dirtyQuery(Object key, int index) {
+    Slot<?, T, ?> dirtyQuery(Object key, int index) {
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);

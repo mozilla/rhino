@@ -167,7 +167,7 @@ public class SlotMapTest {
         initSlotMapTest(mapSupplier);
         var slot = obj.getMap().modify(obj, "one", 0, 0);
         slot.setRawValue("foo");
-        var newSlot =
+        Slot<?, Scriptable, ?> newSlot =
                 obj.getMap()
                         .compute(
                                 obj,
@@ -194,7 +194,7 @@ public class SlotMapTest {
     @ParameterizedTest
     public void computeCreateNewSlot(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
-        var newSlot =
+        Slot<?, Scriptable, ?> newSlot =
                 obj.getMap()
                         .compute(
                                 obj,
@@ -217,6 +217,10 @@ public class SlotMapTest {
         assertNotNull(slot);
         assertEquals(slot.getRawValue(), "bar");
         assertEquals(1 + startingSize, obj.getMap().size());
+
+        // Writes through the returned slot must be visible in the map.
+        newSlot.setRawValue("baz");
+        assertEquals("baz", obj.getMap().query("one", 0).getRawValue());
     }
 
     @MethodSource("mapTypes")

@@ -26,6 +26,9 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
     int count;
     int hwm;
+    // Storage is not necessarily laid out in definition order, because a replaced descriptor may
+    // need more storage than it had.
+    short storageSize;
     boolean hasIndex = false;
 
     // Maps may be shared between threads, so the cached successor is published as a single object.
@@ -101,11 +104,13 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             DescriptorHolder<U, O>[] flatDescs,
             int count,
             int hwm,
+            short storageSize,
             boolean hasIndex) {
         this.descriptors = descriptors;
         this.flatDescs = flatDescs;
         this.count = count;
         this.hwm = hwm;
+        this.storageSize = storageSize;
         this.hasIndex = hasIndex;
     }
 
@@ -149,7 +154,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     // }
 
     public short getStorageSize() {
-        return hwm < 0 ? 0 : flatDescs[hwm].nextOffset();
+        return storageSize;
     }
 
     public DescriptorHolder<U, O> getFirst() {
@@ -191,6 +196,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         private int count;
         private int hwm;
+        private short storageSize;
         private boolean hasIndex = false;
 
         public Builder() {
@@ -208,6 +214,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             flatDescs = oldMap.flatDescs == null ? null : oldMap.flatDescs.clone();
             count = oldMap.count;
             hwm = oldMap.hwm;
+            storageSize = oldMap.storageSize;
             hasIndex = oldMap.hasIndex;
         }
 
@@ -260,7 +267,11 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             if (head == holder) {
                 descriptors[index] = holder.getNext(flatDescs);
             } else {
-                flatDescs[prev.flatOffset] = prev.withNext(holder.next);
+                var newPrev = prev.withNext(holder.next);
+                flatDescs[prev.flatOffset] = newPrev;
+                if (prev == head) {
+                    descriptors[index] = newPrev;
+                }
             }
             flatDescs[holder.flatOffset] = null;
             if (holder.flatOffset == hwm) {
@@ -269,6 +280,14 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 }
             }
             count--;
+            if (holder.nextOffset() == storageSize) {
+                storageSize = 0;
+                for (int i = 0; i <= hwm; i++) {
+                    if (flatDescs[i] != null && flatDescs[i].nextOffset() > storageSize) {
+                        storageSize = flatDescs[i].nextOffset();
+                    }
+                }
+            }
 
             return this;
         }
@@ -284,8 +303,12 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 prev = holder;
                 holder = holder.getNext(flatDescs);
             }
-            var newHolder =
-                    new DescriptorHolder<>(newDesc, holder.offset, holder.flatOffset, holder.next);
+            short offset = holder.offset;
+            if (newDesc.requiredStorage() > holder.descriptor.requiredStorage()) {
+                offset = storageSize;
+                storageSize += newDesc.requiredStorage();
+            }
+            var newHolder = new DescriptorHolder<>(newDesc, offset, holder.flatOffset, holder.next);
             if (head == holder) {
                 descriptors[index] = newHolder;
             }
@@ -295,13 +318,15 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         }
 
         public CompactDescriptorMap<U, O> build() {
-            return new CompactDescriptorMap<>(descriptors, flatDescs, count, hwm, hasIndex);
+            return new CompactDescriptorMap<>(
+                    descriptors, flatDescs, count, hwm, storageSize, hasIndex);
         }
 
         private void insertNewDescriptor(SlotDescriptor<?, U, O> descriptor) {
             // add new descriptor to the ordered linked list
             count++;
-            short offset = (hwm == -1) ? 0 : flatDescs[hwm].nextOffset();
+            short offset = storageSize;
+            storageSize += descriptor.requiredStorage();
             if (descriptor.getName() == null) hasIndex = true;
             addKnownAbsentDescriptor(descriptors, flatDescs, descriptor, offset, (short) ++hwm);
         }
