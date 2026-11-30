@@ -15,9 +15,9 @@ import org.mozilla.javascript.ScopeObject;
 import org.mozilla.javascript.VarScope;
 
 /**
- * This linker optimizes name lookups in scopes whose slot maps have a shared shape. When the name
- * is found in the scope, the call site reads its value directly from the scope's slot map for as
- * long as the scope has the same shape, avoiding a hash lookup.
+ * This linker optimizes name lookups through scopes and global objects whose slot maps have shared
+ * shapes. The call site reads the value directly from the slot map holding the name for as long as
+ * every object on the lookup path has the same shape, avoiding hash lookups.
  */
 @SuppressWarnings("AndroidJdkLibsChecker")
 class NameLinker implements TypeBasedGuardingDynamicLinker {
@@ -68,7 +68,12 @@ class NameLinker implements TypeBasedGuardingDynamicLinker {
         MethodHandle guard = Guards.asType(MethodHandles.insertArguments(TEST, 0, cache), mType);
         MethodHandle mh = MethodHandles.insertArguments(GET, 0, cache).asType(mType);
         if (DefaultLinker.DEBUG) {
-            System.out.println(op + ": cached name");
+            System.out.println(
+                    op
+                            + ": cached name at scope depth "
+                            + cache.getScopeDepth()
+                            + ", object depth "
+                            + cache.getObjectDepth());
         }
         return new GuardedInvocation(mh, guard);
     }
