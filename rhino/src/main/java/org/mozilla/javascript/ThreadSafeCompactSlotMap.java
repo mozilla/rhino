@@ -7,6 +7,10 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
 
     private final StampedLock lock;
 
+    public ThreadSafeCompactSlotMap(O owner, Slot<?, T, O> slot) {
+        super(owner, slot);
+    }
+
     public ThreadSafeCompactSlotMap(O owner) {
         super(owner);
         this.lock = new StampedLock();

@@ -282,7 +282,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
         @Override
         protected SlotMap<T> promote(SlotMapOwner<T> owner) {
-            var newMap = new ThreadSafeCompactSlotMap<T, SlotMapOwner<T>>(owner).adding(slot);
+            var newMap = new ThreadSafeCompactSlotMap(owner, slot);
             var currentMap = ThreadedAccess.checkAndReplaceMap(owner, this, newMap);
             return currentMap == this ? newMap : currentMap;
         }
