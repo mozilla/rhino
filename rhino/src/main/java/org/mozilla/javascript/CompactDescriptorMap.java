@@ -15,10 +15,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 
 /*
- * This class implements an ordered map of SlotDescriptor instances using an embedded
- * hash table, following the same design as EmbeddedSlotMap. The descriptor is embedded directly
- * into the hash table rather than creating an intermediate object, and the definition order of
- * the descriptors is preserved via a linked list. Only add and query are supported.
+ * This class implements an ordered map of SlotDescriptor instances using an embedded,
+ * chained hash table. The descriptor holders are embedded directly into the hash table, and the
+ * definition order of the descriptors is preserved by their position in a flat array. Maps are
+ * normally immutable and shared between slot maps, but a private map belongs to a single slot map
+ * and is modified in place, so that large objects do not copy their descriptors on every change.
  */
 public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
@@ -29,8 +30,13 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     int hwm;
     // Storage is not necessarily laid out in definition order, because a replaced descriptor may
     // need more storage than it had.
-    short storageSize;
+    int storageSize;
+    // The storage used by descriptors currently in the map, as removed or moved descriptors leave
+    // gaps.
+    int liveStorage;
     boolean hasIndex = false;
+    // A private map belongs to a single slot map and is modified in place rather than copied.
+    final boolean isPrivate;
 
     // Maps may be shared between threads, so the cached successor is published as a single object.
     private volatile Successor<U, O> successor;
@@ -120,14 +126,63 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             DescriptorHolder<U, O>[] flatDescs,
             int count,
             int hwm,
-            short storageSize,
-            boolean hasIndex) {
+            int storageSize,
+            int liveStorage,
+            boolean hasIndex,
+            boolean isPrivate) {
         this.descriptors = descriptors;
         this.flatDescs = flatDescs;
         this.count = count;
         this.hwm = hwm;
         this.storageSize = storageSize;
+        this.liveStorage = liveStorage;
         this.hasIndex = hasIndex;
+        this.isPrivate = isPrivate;
+    }
+
+    public boolean isPrivate() {
+        return isPrivate;
+    }
+
+    /** Create a private copy of this map which may be modified in place. */
+    public CompactDescriptorMap<U, O> privateCopy() {
+        return Builder.startingWith(this).buildPrivate();
+    }
+
+    /**
+     * Whether removed or moved descriptors have left enough unused space that the map should be
+     * rebuilt.
+     */
+    public boolean isFragmented() {
+        return hwm + 1 > 2 * count + 8 || storageSize > 2 * liveStorage + 8;
+    }
+
+    /** Add a descriptor to this private map in place. */
+    public void addInPlace(SlotDescriptor<?, U, O> newDesc) {
+        assert isPrivate;
+        absorb(Builder.inPlace(this).withDescriptor(newDesc));
+    }
+
+    /** Remove a descriptor from this private map in place. */
+    public void removeInPlace(SlotDescriptor<?, U, O> desc) {
+        assert isPrivate;
+        absorb(Builder.inPlace(this).excludingDescriptor(desc));
+    }
+
+    /** Replace a descriptor in this private map in place. */
+    public void replaceInPlace(SlotDescriptor<?, U, O> oldDesc, SlotDescriptor<?, U, O> newDesc) {
+        assert isPrivate;
+        absorb(Builder.inPlace(this).replacingDescriptor(oldDesc, newDesc));
+    }
+
+    private void absorb(Builder<U, O> builder) {
+        descriptors = builder.descriptors;
+        flatDescs = builder.flatDescs;
+        count = builder.count;
+        hwm = builder.hwm;
+        storageSize = builder.storageSize;
+        liveStorage = builder.liveStorage;
+        hasIndex = builder.hasIndex;
     }
 
     public int size() {
@@ -169,7 +224,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
     // }
 
-    public short getStorageSize() {
+    public int getStorageSize() {
         return storageSize;
     }
 
@@ -196,6 +251,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     }
 
     public CompactDescriptorMap<U, O> adding(SlotDescriptor<?, U, O> newDesc) {
+        assert !isPrivate;
         var s = successor;
         if (s == null || !newDesc.equals(s.descriptor)) {
             s =
@@ -212,7 +268,8 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         private int count;
         private int hwm;
-        private short storageSize;
+        private int storageSize;
+        private int liveStorage;
         private boolean hasIndex = false;
 
         public Builder() {
@@ -225,18 +282,30 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             withDescriptor(descriptor);
         }
 
-        private Builder(CompactDescriptorMap<U, O> oldMap) {
-            descriptors = oldMap.descriptors == null ? null : oldMap.descriptors.clone();
-            flatDescs = oldMap.flatDescs == null ? null : oldMap.flatDescs.clone();
+        private Builder(CompactDescriptorMap<U, O> oldMap, boolean copy) {
+            if (copy) {
+                descriptors = oldMap.descriptors == null ? null : oldMap.descriptors.clone();
+                flatDescs = oldMap.flatDescs == null ? null : oldMap.flatDescs.clone();
+            } else {
+                descriptors = oldMap.descriptors;
+                flatDescs = oldMap.flatDescs;
+            }
             count = oldMap.count;
             hwm = oldMap.hwm;
             storageSize = oldMap.storageSize;
+            liveStorage = oldMap.liveStorage;
             hasIndex = oldMap.hasIndex;
+        }
+
+        /** A builder which modifies the map's own tables. */
+        private static <U extends PropHolder<U>, O extends SlotMapOwner<U>> Builder<U, O> inPlace(
+                CompactDescriptorMap<U, O> map) {
+            return new Builder<>(map, false);
         }
 
         public static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
                 Builder<U, O> startingWith(CompactDescriptorMap<U, O> oldMap) {
-            return new Builder<>(oldMap);
+            return new Builder<>(oldMap, true);
         }
 
         public static <U extends PropHolder<U>, O extends SlotMapOwner<U>>
@@ -296,6 +365,7 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 }
             }
             count--;
+            liveStorage -= desc.requiredStorage();
             if (holder.nextOffset() == storageSize) {
                 storageSize = 0;
                 for (int i = 0; i <= hwm; i++) {
@@ -319,7 +389,8 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 prev = holder;
                 holder = holder.getNext(flatDescs);
             }
-            short offset = holder.offset;
+            int offset = holder.offset;
+            liveStorage += newDesc.requiredStorage() - holder.descriptor.requiredStorage();
             if (newDesc.requiredStorage() > holder.descriptor.requiredStorage()) {
                 offset = storageSize;
                 storageSize += newDesc.requiredStorage();
@@ -335,16 +406,23 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
         public CompactDescriptorMap<U, O> build() {
             return new CompactDescriptorMap<>(
-                    descriptors, flatDescs, count, hwm, storageSize, hasIndex);
+                    descriptors, flatDescs, count, hwm, storageSize, liveStorage, hasIndex, false);
+        }
+
+        /** Build a map which may be modified in place by its single owner. */
+        public CompactDescriptorMap<U, O> buildPrivate() {
+            return new CompactDescriptorMap<>(
+                    descriptors, flatDescs, count, hwm, storageSize, liveStorage, hasIndex, true);
         }
 
         private void insertNewDescriptor(SlotDescriptor<?, U, O> descriptor) {
             // add new descriptor to the ordered linked list
             count++;
-            short offset = storageSize;
+            int offset = storageSize;
             storageSize += descriptor.requiredStorage();
+            liveStorage += descriptor.requiredStorage();
             if (descriptor.getName() == null) hasIndex = true;
-            addKnownAbsentDescriptor(descriptors, flatDescs, descriptor, offset, (short) ++hwm);
+            addKnownAbsentDescriptor(descriptors, flatDescs, descriptor, offset, ++hwm);
         }
 
         private void copyTable(
@@ -373,8 +451,8 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
                 DescriptorHolder<U, O>[] addDescriptors,
                 DescriptorHolder<U, O>[] flatDescriptors,
                 SlotDescriptor<?, U, O> desc,
-                short offset,
-                short flatOffset) {
+                int offset,
+                int flatOffset) {
             final int insertPos = getSlotIndex(addDescriptors.length, desc.getIndexOrHash());
             var nextHolder = addDescriptors[insertPos];
             var nextOffset = nextHolder != null ? nextHolder.flatOffset : -1;

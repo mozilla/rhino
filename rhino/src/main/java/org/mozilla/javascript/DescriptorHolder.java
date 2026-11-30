@@ -2,20 +2,19 @@ package org.mozilla.javascript;
 
 class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
     final SlotDescriptor<?, U, O> descriptor;
-    final short offset;
-    final short flatOffset;
-    final short next;
+    final int offset;
+    final int flatOffset;
+    final int next;
 
-    DescriptorHolder(
-            SlotDescriptor<?, U, O> descriptor, short offset, short flatOffset, short next) {
+    DescriptorHolder(SlotDescriptor<?, U, O> descriptor, int offset, int flatOffset, int next) {
         this.descriptor = descriptor;
         this.offset = offset;
         this.flatOffset = flatOffset;
         this.next = next;
     }
 
-    short nextOffset() {
-        return (short) (offset + descriptor.requiredStorage());
+    int nextOffset() {
+        return offset + descriptor.requiredStorage();
     }
 
     SlotDescriptor<?, U, O> getDescriptor() {
@@ -46,7 +45,7 @@ class DescriptorHolder<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
     // We need methods to:
     // 1. Replace the descriptor?
-    DescriptorHolder<U, O> withNext(short next) {
+    DescriptorHolder<U, O> withNext(int next) {
         return new DescriptorHolder<>(descriptor, offset, flatOffset, next);
     }
 

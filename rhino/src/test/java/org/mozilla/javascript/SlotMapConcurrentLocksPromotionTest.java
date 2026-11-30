@@ -52,11 +52,11 @@ class SlotMapConcurrentLocksPromotionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     public void singleThreadPromotionInCompute_oneToTwo() {
         ScriptableObject obj = new TestScriptableObject();
-        obj.setMap(
-                new SlotMapOwner.SingleEntrySlotMap<>(
-                        CompactSlot.<Scriptable, ScriptableObject>newSlot("a", 1, 0)));
+        obj.setMap((SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP);
+        obj.getMap().add(obj, CompactSlot.newSlot("a", 1, 0));
 
         obj.getMap()
                 .compute(

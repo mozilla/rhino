@@ -8,24 +8,14 @@ import java.io.ObjectOutputStream;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.NoSuchElementException;
 
 public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolder<T> {
 
-    /**
-     * Maximum size of an {@link EmbeddedSlotMap} before it is promoted to a {@link HashSlotMap}.
-     * The value must be 3/4 of a power of two, because the embedded slot map's slot size must be a
-     * power of two, and it is resized when it is 3/4 full.
-     */
-    static final int LARGE_HASH_SIZE = (1 << 10) + (1 << 9);
+    static final SlotMap<?> EMPTY_SLOT_MAP = new CompactSlotMap.Empty<>();
 
-    static final SlotMap<?> EMPTY_SLOT_MAP = new EmptySlotMap<>();
-
-    static final SlotMap<?> THREAD_SAFE_EMPTY_SLOT_MAP = new ThreadSafeEmptySlotMap<>();
+    static final SlotMap<?> THREAD_SAFE_EMPTY_SLOT_MAP = new ThreadSafeCompactSlotMap.Empty<>();
 
     @SuppressWarnings("AndroidJdkLibsChecker")
     // https://developer.android.com/reference/java/lang/invoke/VarHandle added in API level 33
@@ -49,288 +39,40 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
         }
     }
 
-    private static class EmptySlotMap<T extends PropHolder<T>> implements SlotMap<T> {
-
-        @Override
-        public Iterator<Slot<?, T, ?>> iterator() {
-            return Collections.emptyIterator();
-        }
-
-        @Override
-        public int size() {
-            return 0;
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return true;
-        }
-
-        @Override
-        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
-            var newSlot = desc.createSlot(null, null, attributes);
-            var map = new SingleEntrySlotMap<T>(newSlot);
-            owner.setMap(map);
-            return newSlot;
-        }
-
-        @Override
-        public Slot<?, T, ?> query(Object key, int index) {
-            return null;
-        }
-
-        @Override
-        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-            if (newSlot != null) {
-                var map = new SingleEntrySlotMap<T>(newSlot);
-                owner.setMap(map);
-            }
-        }
-
-        @Override
-        public <S extends Slot<?, T, ?>> S compute(
-                SlotMapOwner<T> owner,
-                CompoundOperationMap<T> compoundOp,
-                Object key,
-                int index,
-                SlotComputer<S, T> c) {
-            var newSlot = c.compute(key, index, null, compoundOp, owner);
-            if (newSlot != null) {
-                if (!compoundOp.isTouched()) {
-                    var map = new SingleEntrySlotMap<T>(newSlot);
-                    owner.setMap(map);
-                } else {
-                    // The map has been touched so delegate the add (can't do
-                    // a compute because that might be recursive).
-                    compoundOp.add(owner, newSlot);
-                }
-            }
-            return newSlot;
-        }
-
-        @Override
-        public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
-            return this;
-        }
-    }
-
-    private static final class ThreadSafeEmptySlotMap<T extends PropHolder<T>>
-            extends EmptySlotMap<T> {
-
-        @Override
-        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-            var desc = new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes);
-            var newSlot = desc.createSlot(null, owner, attributes);
-            var currentMap = replaceMapAndAddSlot(owner, newSlot);
-            if (currentMap != this) {
-                return currentMap.modify(owner, key, index, attributes);
-            }
-            return newSlot;
-        }
-
-        @Override
-        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-            if (newSlot != null) {
-                var currentMap = replaceMapAndAddSlot(owner, newSlot);
-                if (currentMap != this) {
-                    currentMap.add(owner, newSlot);
-                }
-            }
-        }
-
-        @Override
-        public <S extends Slot<?, T, ?>> S compute(
-                SlotMapOwner<T> owner,
-                CompoundOperationMap<T> compoundOp,
-                Object key,
-                int index,
-                SlotComputer<S, T> c) {
-            var newSlot = c.compute(key, index, null, compoundOp, owner);
-            if (newSlot != null) {
-                var currentMap = replaceMapAndAddSlot(owner, newSlot);
-                if (currentMap != this) {
-                    return currentMap.compute(owner, key, index, c);
-                }
-            }
-            return newSlot;
-        }
-
-        private SlotMap<T> replaceMapAndAddSlot(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-            var map = new ThreadSafeSingleEntrySlotMap<T>(newSlot);
-            return ThreadedAccess.checkAndReplaceMap(owner, this, map);
-        }
-
-        @Override
-        public CompoundOperationMap<T> startCompoundOp(SlotMapOwner<T> owner, boolean forWriting) {
-            var map = new ThreadSafeCompactSlotMap<T, SlotMapOwner<T>>(owner);
-            return ThreadedAccess.checkAndReplaceMap(owner, this, map)
-                    .startCompoundOp(owner, forWriting);
-        }
-    }
-
-    private static final class Iter<T extends PropHolder<T>> implements Iterator<Slot<?, T, ?>> {
-        private Slot<?, T, ?> next;
-
-        Iter(Slot<?, T, ?> slot) {
-            next = slot;
-        }
-
-        @Override
-        public boolean hasNext() {
-            return next != null;
-        }
-
-        @Override
-        public Slot<?, T, ?> next() {
-            Slot<?, T, ?> ret = next;
-            if (ret == null) {
-                throw new NoSuchElementException();
-            }
-            next = null;
-            return ret;
-        }
-    }
-
-    static class SingleEntrySlotMap<T extends PropHolder<T>> implements SlotMap<T> {
-
-        SingleEntrySlotMap(Slot<?, T, ?> slot) {
-            assert (slot != null);
-            this.slot = slot;
-        }
-
-        protected final Slot<?, T, ?> slot;
-
-        @Override
-        public Iterator<Slot<?, T, ?>> iterator() {
-            return new Iter<T>(slot);
-        }
-
-        @Override
-        public int size() {
-            return 1;
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return false;
-        }
-
-        @Override
-        public Slot<?, T, ?> modify(SlotMapOwner<T> owner, Object key, int index, int attributes) {
-            final int indexOrHash = (key != null ? key.hashCode() : index);
-
-            if (slot.keyMatches(key, indexOrHash)) {
-                return slot;
-            }
-            return promote(owner).modify(owner, key, index, attributes);
-        }
-
-        @Override
-        public Slot<?, T, ?> query(Object key, int index) {
-            final int indexOrHash = (key != null ? key.hashCode() : index);
-
-            if (slot.keyMatches(key, indexOrHash)) {
-                return slot;
-            }
-            return null;
-        }
-
-        @Override
-        public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-            if (owner == null) {
-                throw new IllegalStateException();
-            } else {
-                promote(owner).add(owner, newSlot);
-            }
-        }
-
-        @Override
-        public <S extends Slot<?, T, ?>> S compute(
-                SlotMapOwner<T> owner,
-                CompoundOperationMap<T> compoundOp,
-                Object key,
-                int index,
-                SlotComputer<S, T> c) {
-            return promote(owner).compute(owner, compoundOp, key, index, c);
-        }
-
-        /** Replace this map with a compact map containing its slot, and return the current map. */
-        protected SlotMap<T> promote(SlotMapOwner<T> owner) {
-            var newMap = new CompactSlotMap(owner, slot);
-            owner.setMap(newMap);
-            return newMap;
-        }
-
-        @Override
-        public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
-            return new SingleEntrySlotMap<>(slot.copySlot());
-        }
-    }
-
-    static final class ThreadSafeSingleEntrySlotMap<T extends PropHolder<T>>
-            extends SingleEntrySlotMap<T> {
-
-        ThreadSafeSingleEntrySlotMap(Slot<?, T, ?> slot) {
-            super(slot);
-        }
-
-        @Override
-        public CompoundOperationMap<T> startCompoundOp(SlotMapOwner<T> owner, boolean forWriting) {
-            return promote(owner).startCompoundOp(owner, forWriting);
-        }
-
-        @Override
-        protected SlotMap<T> promote(SlotMapOwner<T> owner) {
-            var newMap = new ThreadSafeCompactSlotMap(owner, slot);
-            var currentMap = ThreadedAccess.checkAndReplaceMap(owner, this, newMap);
-            return currentMap == this ? newMap : currentMap;
-        }
-
-        @Override
-        public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
-            return new ThreadSafeSingleEntrySlotMap<>(slot.copySlot());
-        }
-    }
-
     /**
-     * This holds all the slots. It may or may not be thread-safe, and may expand itself to a
-     * different data structure depending on the size of the object.
+     * This holds all the slots. It may or may not be thread-safe, and is replaced whenever a slot
+     * is added, removed, or changed.
      */
     private SlotMap<T> slotMap;
 
     protected SlotMapOwner() {
-        slotMap = createSlotMap(0);
+        slotMap = createSlotMap(this, 0);
     }
 
     protected SlotMapOwner(int capacity) {
-        slotMap = createSlotMap(capacity);
+        slotMap = createSlotMap(this, capacity);
     }
 
     protected SlotMapOwner(SlotMap<T> map) {
         slotMap = map;
     }
 
-    protected static <T extends PropHolder<T>> SlotMap<T> createSlotMap(int initialSize) {
+    /**
+     * Create an empty slot map for owner. The capacity is the number of values the map can hold
+     * before its storage has to grow.
+     */
+    protected static <T extends PropHolder<T>, O extends SlotMapOwner<T>> SlotMap<T> createSlotMap(
+            O owner, int capacity) {
         Context cx = Context.getCurrentContext();
-        if ((cx != null) && cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS)) {
-            if (initialSize == 0) {
-                @SuppressWarnings("unchecked")
-                var res = (SlotMap<T>) THREAD_SAFE_EMPTY_SLOT_MAP;
-                return res;
-            } else if (initialSize > LARGE_HASH_SIZE) {
-                return new ThreadSafeHashSlotMap<>(initialSize);
-            } else {
-                return new ThreadSafeEmbeddedSlotMap<>();
-            }
-        } else if (initialSize == 0) {
+        boolean threadSafe = (cx != null) && cx.hasFeature(Context.FEATURE_THREAD_SAFE_OBJECTS);
+        if (capacity == 0) {
             @SuppressWarnings("unchecked")
-            var res = (SlotMap<T>) EMPTY_SLOT_MAP;
+            var res = (SlotMap<T>) (threadSafe ? THREAD_SAFE_EMPTY_SLOT_MAP : EMPTY_SLOT_MAP);
             return res;
-        } else if (initialSize > LARGE_HASH_SIZE) {
-            return new HashSlotMap<>();
+        } else if (threadSafe) {
+            return new ThreadSafeCompactSlotMap<T, O>(owner, capacity);
         } else {
-            return new EmbeddedSlotMap<>();
+            return new CompactSlotMap<T, O>(owner, capacity);
         }
     }
 
@@ -396,7 +138,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     public boolean has(String name, T start) {
         var map = getMap();
         if (map instanceof CompactSlotMap csm) {
-            return null != csm.getDescriptors().query(name, 0);
+            return csm.has(name, 0);
         }
         return null != map.query(name, 0);
     }
@@ -412,7 +154,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     public boolean has(int index, T start) {
         var map = getMap();
         if (map instanceof CompactSlotMap csm) {
-            return null != csm.getDescriptors().query(null, index);
+            return csm.has(null, index);
         }
         return null != map.query(null, index);
     }
@@ -422,7 +164,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
     public boolean has(Symbol key, T start) {
         var map = getMap();
         if (map instanceof CompactSlotMap csm) {
-            return null != csm.getDescriptors().query(key, 0);
+            return csm.has(key, 0);
         }
         return null != map.query(key, 0);
     }
@@ -792,7 +534,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
             return;
         }
         int tableSize = in.readInt();
-        setMap(createSlotMap(tableSize));
+        setMap(createSlotMap(this, tableSize));
         for (int i = 0; i < tableSize; i++) {
             @SuppressWarnings("unchecked")
             var slot = (Slot<?, T, ?>) in.readObject();

@@ -14,25 +14,26 @@ import java.util.concurrent.locks.StampedLock;
 public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         implements SlotMap<T> {
 
-    // Adding a descriptor copies the descriptor map, so large maps are promoted to a hash map.
-    private static final int MAX_COMPACT_SIZE = SlotMapOwner.LARGE_HASH_SIZE;
+    /**
+     * Adding a descriptor to a shared descriptor map copies it, so maps of this size or larger
+     * switch to a private descriptor map which is modified in place.
+     */
+    static final int PRIVATE_DESCRIPTORS_SIZE = (1 << 10) + (1 << 9);
+
+    private static final int INITIAL_VALUES_SIZE = 4;
 
     private final CompactDescriptorMap<T, O> descriptors;
     private final Object[] values;
     private final O owner;
 
     public CompactSlotMap(O owner) {
-        this.descriptors = new CompactDescriptorMap.Builder<T, O>().build();
-        this.values = new Object[0];
-        this.owner = owner;
+        this(owner, 0);
     }
 
-    public CompactSlotMap(O owner, Slot<?, T, O> slot) {
-        this.descriptors = CompactDescriptorMap.getMap(slot.getDescriptor());
-        this.values = new Object[4];
+    public CompactSlotMap(O owner, int capacity) {
+        this.descriptors = new CompactDescriptorMap.Builder<T, O>().build();
+        this.values = new Object[capacity];
         this.owner = owner;
-        var holder = descriptors.getFirst();
-        holder.descriptor.copyValues(slot, holder, this);
     }
 
     public CompactSlotMap(VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
@@ -54,29 +55,17 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
 
     @Override
     public void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-        createNewEntry(owner, newSlot);
-    }
-
-    private void createNewEntry(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
-        owner.setMap(adding(newSlot));
+        owner.setMap(adding(owner, newSlot));
     }
 
     /** Create a new map containing this map's slots and newSlot, without installing it. */
-    SlotMap<T> adding(Slot<?, T, ?> newSlot) {
-        if (newSlot instanceof CompactSlot && descriptors.size() < MAX_COMPACT_SIZE) {
-            @SuppressWarnings("unchecked")
-            var cs = (CompactSlot<?, T, O>) newSlot;
-            var newMap = replaceAddingDesc(cs.getDescriptor());
-            var holder = newMap.descriptors.query(cs.getName(), cs.getIndexOrHash());
-            holder.descriptor.copyValues(cs, holder, newMap);
-            return newMap;
-        }
-        return promote(newSlot);
-    }
-
-    /** Create a non-compact map containing copies of all of this map's slots and newSlot. */
-    protected SlotMap<T> promote(Slot<?, T, ?> newSlot) {
-        return new HashSlotMap<>(this, newSlot);
+    CompactSlotMap<T, O> adding(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
+        @SuppressWarnings("unchecked")
+        var slot = (Slot<?, T, O>) newSlot;
+        var newMap = replaceAddingDesc(owner, slot.getDescriptor());
+        var holder = newMap.descriptors.query(slot.getName(), slot.getIndexOrHash());
+        holder.descriptor.copyValues(slot, holder, newMap);
+        return newMap;
     }
 
     @Override
@@ -130,18 +119,12 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         S newSlot = c.compute(key, index, null, compoundOp, owner);
         if (newSlot != null) {
             if (!compoundOp.touched) {
-                var newMap = adding(newSlot);
+                var newMap = adding(owner, newSlot);
                 owner.setMap(newMap);
-                if (newMap instanceof CompactSlotMap) {
-                    // The new map holds copies of the slot's values, so return a slot backed by it.
-                    @SuppressWarnings("unchecked")
-                    var res =
-                            (S)
-                                    ((CompactSlotMap<T, O>) newMap)
-                                            .dirtyQuery(
-                                                    newSlot.getName(), newSlot.getIndexOrHash());
-                    return res;
-                }
+                // The new map holds copies of the slot's values, so return a slot backed by it.
+                @SuppressWarnings("unchecked")
+                var res = (S) newMap.dirtyQuery(newSlot.getName(), newSlot.getIndexOrHash());
+                return res;
             } else {
                 owner.getMap().add(owner, newSlot);
             }
@@ -215,15 +198,9 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         var holder = descriptors.query(key, index);
         if (holder != null) {
             return new EphemeralSlot<>(holder, this);
-        } else if (descriptors.size() >= MAX_COMPACT_SIZE) {
-            var newSlot =
-                    new SimpleDescriptor<T, O>(key, index, (short) attributes)
-                            .createSlot(null, null, attributes);
-            owner.setMap(promote(newSlot));
-            return newSlot;
         } else {
             var newDesc = new SimpleDescriptor<T, O>(key, index, (short) attributes);
-            var newMap = replaceAddingDesc(newDesc);
+            var newMap = replaceAddingDesc(owner, newDesc);
             owner.setMap(newMap);
             return new EphemeralSlot<>(newMap.descriptors.query(key, index), newMap);
         }
@@ -232,23 +209,31 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     @Override
     public void insert(SlotMapOwner<T> owner, Object key, int index, int attributes, Object value) {
         var newDesc = new SimpleDescriptor<T, O>(key, index, (short) attributes);
-        if (descriptors.size() >= MAX_COMPACT_SIZE) {
-            var newSlot = newDesc.createSlot(null, null, attributes);
-            newSlot.setRawValue(value);
-            owner.setMap(promote(newSlot));
-        } else {
-            var newMap = replaceAddingDesc(newDesc);
-            newMap.setInValues(newMap.descriptors.query(key, index), value);
-            owner.setMap(newMap);
-        }
+        var newMap = replaceAddingDesc(owner, newDesc);
+        newMap.setInValues(newMap.descriptors.query(key, index), value);
+        owner.setMap(newMap);
     }
 
     DescriptorHolder<T, O> queryHolder(Object key, int index) {
         return descriptors.query(key, index);
     }
 
-    private CompactSlotMap<T, O> replaceAddingDesc(SlotDescriptor<?, T, O> newDesc) {
-        var newDescs = descriptors.adding(newDesc);
+    protected CompactSlotMap<T, O> replaceAddingDesc(
+            SlotMapOwner<T> owner, SlotDescriptor<?, T, O> newDesc) {
+        if (descriptors.isEmpty()) {
+            return singleEntryMap(owner, newDesc);
+        }
+        CompactDescriptorMap<T, O> newDescs;
+        if (descriptors.isPrivate()) {
+            assert currentMap() == this;
+            descriptors.addInPlace(newDesc);
+            newDescs = descriptors;
+        } else if (descriptors.size() >= PRIVATE_DESCRIPTORS_SIZE) {
+            newDescs = descriptors.privateCopy();
+            newDescs.addInPlace(newDesc);
+        } else {
+            newDescs = descriptors.adding(newDesc);
+        }
         Object[] newValues;
         if (values.length < newDescs.getStorageSize()) {
             newValues = new Object[Math.max(newDescs.getStorageSize(), values.length * 2)];
@@ -261,9 +246,17 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
 
     private CompactSlotMap<T, O> replaceRemovingDesc(SlotDescriptor<?, T, O> desc) {
         var holder = descriptors.query(desc.getName(), desc.getIndexOrHash());
-        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
-        builder = builder.excludingDescriptor(desc);
-        var newDescs = builder.build();
+        CompactDescriptorMap<T, O> newDescs;
+        if (descriptors.isPrivate()) {
+            assert currentMap() == this;
+            descriptors.removeInPlace(desc);
+            newDescs = descriptors;
+        } else {
+            newDescs =
+                    CompactDescriptorMap.Builder.startingWith(descriptors)
+                            .excludingDescriptor(desc)
+                            .build();
+        }
         Object[] newValues;
         if (desc.requiredStorage() > 0) {
             if (desc.requiredStorage() == 3) {
@@ -278,15 +271,23 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         } else {
             newValues = values;
         }
-        return copyMap(newDescs, this.owner, newValues);
+        return compactIfFragmented(newDescs, newValues);
     }
 
     private CompactSlotMap<T, O> replaceReplacingDesc(
             SlotDescriptor<?, T, O> desc, SlotDescriptor<?, T, O> newDesc) {
         var holder = descriptors.query(desc.getName(), desc.getIndexOrHash());
-        var builder = CompactDescriptorMap.Builder.startingWith(descriptors);
-        builder = builder.replacingDescriptor(desc, newDesc);
-        var newDescs = builder.build();
+        CompactDescriptorMap<T, O> newDescs;
+        if (descriptors.isPrivate()) {
+            assert currentMap() == this;
+            descriptors.replaceInPlace(desc, newDesc);
+            newDescs = descriptors;
+        } else {
+            newDescs =
+                    CompactDescriptorMap.Builder.startingWith(descriptors)
+                            .replacingDescriptor(desc, newDesc)
+                            .build();
+        }
         Object[] newValues;
         if (values.length < newDescs.getStorageSize()) {
             newValues = new Object[newDescs.getStorageSize()];
@@ -303,7 +304,55 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
                     holder.getOffset() + desc.requiredStorage(),
                     null);
         }
-        return copyMap(newDescs, this.owner, newValues);
+        return compactIfFragmented(newDescs, newValues);
+    }
+
+    /**
+     * Create a map with newDescs and newValues, rebuilding a private descriptor map and its values
+     * without gaps if removed or moved descriptors have left too much unused space.
+     */
+    private CompactSlotMap<T, O> compactIfFragmented(
+            CompactDescriptorMap<T, O> newDescs, Object[] newValues) {
+        if (!newDescs.isPrivate() || !newDescs.isFragmented()) {
+            return copyMap(newDescs, this.owner, newValues);
+        }
+        var builder = new CompactDescriptorMap.Builder<T, O>();
+        var holders = newDescs.holders();
+        while (holders.hasNext()) {
+            builder = builder.withDescriptor(holders.next().descriptor);
+        }
+        var compacted = builder.buildPrivate();
+        var compactedValues = new Object[compacted.getStorageSize()];
+        holders = newDescs.holders();
+        var compactedHolders = compacted.holders();
+        while (holders.hasNext()) {
+            var from = holders.next();
+            var to = compactedHolders.next();
+            System.arraycopy(
+                    newValues,
+                    from.getOffset(),
+                    compactedValues,
+                    to.getOffset(),
+                    from.descriptor.requiredStorage());
+        }
+        return copyMap(compacted, this.owner, compactedValues);
+    }
+
+    /** Create a map for owner holding only newDesc, using the cached single entry descriptors. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    protected CompactSlotMap<T, O> singleEntryMap(
+            SlotMapOwner<T> owner, SlotDescriptor<?, T, O> newDesc) {
+        CompactDescriptorMap<T, O> newDescs = CompactDescriptorMap.getMap((SlotDescriptor) newDesc);
+        var newValues =
+                values.length >= newDescs.getStorageSize()
+                        ? values
+                        : new Object[Math.max(newDescs.getStorageSize(), INITIAL_VALUES_SIZE)];
+        return copyMap(newDescs, (O) owner, newValues);
+    }
+
+    /** Whether the map holds a slot for key or index, without creating a slot. */
+    boolean has(Object key, int index) {
+        return descriptors.query(key, index) != null;
     }
 
     @Override
@@ -446,7 +495,8 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
                 descValues.add(desc.isValueSerializable(j) ? in.readObject() : null);
             }
         }
-        var descriptors = builder.build();
+        var descriptors =
+                size >= PRIVATE_DESCRIPTORS_SIZE ? builder.buildPrivate() : builder.build();
         var values = new Object[descriptors.getStorageSize()];
         int pos = 0;
         var holders = descriptors.holders();
@@ -466,11 +516,39 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
     @Override
     @SuppressWarnings("unchecked")
     public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
-        return new CompactSlotMap<>(descriptors, (O) newOwner, values.clone());
+        return new CompactSlotMap<>(copyDescriptors(), (O) newOwner, values.clone());
+    }
+
+    /** The descriptors for a copy of this map, which may not share a private descriptor map. */
+    CompactDescriptorMap<T, O> copyDescriptors() {
+        return descriptors.isPrivate() ? descriptors.privateCopy() : descriptors;
     }
 
     protected CompactSlotMap<T, O> copyMap(
             CompactDescriptorMap<T, O> descriptors, O owner, Object[] values) {
         return new CompactSlotMap<>(descriptors, owner, values);
+    }
+
+    /**
+     * A map with no slots which may be shared between owners. Adding a slot installs a new map,
+     * using a cached single entry descriptor map, on the owner passed to the operation.
+     */
+    static class Empty<T extends PropHolder<T>, O extends SlotMapOwner<T>>
+            extends CompactSlotMap<T, O> {
+
+        Empty() {
+            super(new CompactDescriptorMap.Builder<T, O>().build(), null, new Object[0]);
+        }
+
+        @Override
+        protected CompactSlotMap<T, O> replaceAddingDesc(
+                SlotMapOwner<T> owner, SlotDescriptor<?, T, O> newDesc) {
+            return singleEntryMap(owner, newDesc);
+        }
+
+        @Override
+        public SlotMap<T> copyMap(SlotMapOwner<T> newOwner) {
+            return this;
+        }
     }
 }

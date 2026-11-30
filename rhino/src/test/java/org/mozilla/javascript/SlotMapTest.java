@@ -47,11 +47,7 @@ public class SlotMapTest {
         List<MapSupplier> suppliers =
                 List.of(
                         (obj) -> (SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP,
-                        (obj) ->
-                                new SlotMapOwner.SingleEntrySlotMap<Scriptable>(
-                                        CompactSlot.newSlot(new Object(), 0, 0)),
-                        (obj) -> new EmbeddedSlotMap<>(),
-                        (obj) -> new HashSlotMap<>(),
+                        (obj) -> new CompactSlotMap<>(obj, 16),
                         (obj) -> {
                             var descs =
                                     CompactDescriptorMap.Builder.startingWith(
@@ -62,11 +58,7 @@ public class SlotMapTest {
                             return new CompactSlotMap<>(null, descs, obj);
                         },
                         (obj) -> (SlotMap<Scriptable>) SlotMapOwner.THREAD_SAFE_EMPTY_SLOT_MAP,
-                        (obj) ->
-                                new SlotMapOwner.ThreadSafeSingleEntrySlotMap<Scriptable>(
-                                        CompactSlot.newSlot(new Object(), 0, 0)),
-                        (obj) -> new ThreadSafeEmbeddedSlotMap<>(),
-                        (obj) -> new ThreadSafeHashSlotMap<>(),
+                        (obj) -> new ThreadSafeCompactSlotMap<>(obj, 16),
                         (obj) -> {
                             var descs =
                                     CompactDescriptorMap.Builder.startingWith(
@@ -141,7 +133,7 @@ public class SlotMapTest {
     @ParameterizedTest
     public void insertManyWithValue(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
-        final int count = SlotMapOwner.LARGE_HASH_SIZE * 2;
+        final int count = CompactSlotMap.PRIVATE_DESCRIPTORS_SIZE * 2;
         for (int i = 0; i < count; i++) {
             obj.getMap().insert(obj, "k" + i, 0, 0, i);
         }
