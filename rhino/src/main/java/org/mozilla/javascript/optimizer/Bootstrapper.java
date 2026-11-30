@@ -60,6 +60,7 @@ public class Bootstrapper {
         CompositeTypeBasedGuardingDynamicLinker typeLinker =
                 new CompositeTypeBasedGuardingDynamicLinker(
                         Arrays.asList(
+//TEMP new NameLinker(),
                                 new ConstAwareLinker(),
                                 new BooleanLinker(),
                                 new IntegerLinker(),

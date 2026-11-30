@@ -129,6 +129,14 @@ abstract class SlotDescriptor<
         return true;
     }
 
+    /**
+     * Whether the value is held in the first storage location and is returned unchanged by {@link
+     * #getValue}, so that it may be read directly from the slot map's values.
+     */
+    public boolean isPlainValue() {
+        return false;
+    }
+
     public boolean isSetterDescriptor() {
         return false;
     }

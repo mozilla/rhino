@@ -63,6 +63,11 @@ class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
     }
 
     @Override
+    public boolean isPlainValue() {
+        return true;
+    }
+
+    @Override
     public boolean isSetterDescriptor() {
         return false;
     }
