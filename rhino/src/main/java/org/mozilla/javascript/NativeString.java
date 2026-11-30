@@ -50,10 +50,12 @@ final class NativeString extends ScriptableObject {
 
     private static final SlotMapDescriptor<Scriptable, NativeString> BASIC_MAP =
             startingWith(
-                builtInDesc("length", NativeString::getStringLength, PERMANENT | DONTENUM | READONLY),
+                            builtInDesc(
+                                    "length",
+                                    NativeString::getStringLength,
+                                    PERMANENT | DONTENUM | READONLY),
                             PERMANENT | DONTENUM | READONLY)
                     .build();
-
 
     static {
         DESCRIPTOR =

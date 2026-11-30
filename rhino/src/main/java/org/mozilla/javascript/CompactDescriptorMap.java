@@ -43,10 +43,16 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
 
     private static final class Successor<U extends PropHolder<U>, O extends SlotMapOwner<U>> {
         final SlotDescriptor<?, U, O> descriptor;
+        // Whether descriptor replaced one with the same key, rather than being added.
+        final boolean replacement;
         final CompactDescriptorMap<U, O> map;
 
-        Successor(SlotDescriptor<?, U, O> descriptor, CompactDescriptorMap<U, O> map) {
+        Successor(
+                SlotDescriptor<?, U, O> descriptor,
+                boolean replacement,
+                CompactDescriptorMap<U, O> map) {
             this.descriptor = descriptor;
+            this.replacement = replacement;
             this.map = map;
         }
     }
@@ -253,10 +259,33 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
     public CompactDescriptorMap<U, O> adding(SlotDescriptor<?, U, O> newDesc) {
         assert !isPrivate;
         var s = successor;
-        if (s == null || !newDesc.equals(s.descriptor)) {
+        if (s == null || s.replacement || !newDesc.equals(s.descriptor)) {
             s =
                     new Successor<>(
-                            newDesc, Builder.startingWith(this).withDescriptor(newDesc).build());
+                            newDesc,
+                            false,
+                            Builder.startingWith(this).withDescriptor(newDesc).build());
+            successor = s;
+        }
+        return s.map;
+    }
+
+    /**
+     * The shared map with oldDesc replaced by newDesc, which has the same key. The descriptor
+     * replaced is determined by newDesc's key, so the successor is identified by newDesc alone.
+     */
+    public CompactDescriptorMap<U, O> replacing(
+            SlotDescriptor<?, U, O> oldDesc, SlotDescriptor<?, U, O> newDesc) {
+        assert !isPrivate;
+        var s = successor;
+        if (s == null || !s.replacement || !newDesc.equals(s.descriptor)) {
+            s =
+                    new Successor<>(
+                            newDesc,
+                            true,
+                            Builder.startingWith(this)
+                                    .replacingDescriptor(oldDesc, newDesc)
+                                    .build());
             successor = s;
         }
         return s.map;

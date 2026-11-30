@@ -75,8 +75,9 @@ public class Bootstrapper {
                                 new ConsStringLinker(),
                                 new NativeArrayLinker(),
                                 new BaseFunctionLinker()));
+        // Name assignments may have a null receiver, which the type based linkers never see.
         // Add the default linker, which can link anything no matter what.
-        factory.setPrioritizedLinkers(typeLinker, new DefaultLinker());
+        factory.setPrioritizedLinkers(new NameSetLinker(), typeLinker, new DefaultLinker());
         factory.setUnstableRelinkThreshold(MAX_CHAIN_LENGTH);
         linker = factory.createLinker();
     }

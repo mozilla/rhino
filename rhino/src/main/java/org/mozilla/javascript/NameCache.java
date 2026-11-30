@@ -23,9 +23,9 @@ import java.util.List;
  * <p>This class is an internal API used by compiled code and may change without notice.
  */
 public final class NameCache {
-    private static final int NOT_CACHEABLE = 0;
-    private static final int OWN_FIRST = 1;
-    private static final int OWN_ONLY = 2;
+    static final int NOT_CACHEABLE = 0;
+    static final int OWN_FIRST = 1;
+    static final int OWN_ONLY = 2;
 
     private final Class<?>[] scopeClasses;
     private final CompactDescriptorMap<?, ?>[] scopeShapes;
@@ -65,7 +65,7 @@ public final class NameCache {
             if (!SCOPE_CACHEABLE.get(s.getClass())) {
                 return null;
             }
-            var shape = shapeOf((ScopeObject) s);
+            var shape = shapeOf(s);
             if (shape == null) {
                 return null;
             }
@@ -105,7 +105,7 @@ public final class NameCache {
             if (kind == NOT_CACHEABLE) {
                 return null;
             }
-            var shape = shapeOf((ScriptableObject) obj);
+            var shape = shapeOf(obj);
             if (shape == null) {
                 return null;
             }
@@ -139,7 +139,7 @@ public final class NameCache {
         for (int i = 0; ; i++) {
             if (s == null
                     || s.getClass() != cache.scopeClasses[i]
-                    || shapeOf((ScopeObject) s) != cache.scopeShapes[i]) {
+                    || shapeOf(s) != cache.scopeShapes[i]) {
                 return false;
             }
             if (i == last) {
@@ -158,7 +158,7 @@ public final class NameCache {
             var proto = obj.getPrototype();
             if (proto == null
                     || proto != cache.protos[i].get()
-                    || shapeOf((ScriptableObject) proto) != cache.objShapes[i]) {
+                    || shapeOf(proto) != cache.objShapes[i]) {
                 return false;
             }
             obj = (ScriptableObject) proto;
@@ -243,8 +243,9 @@ public final class NameCache {
         return desc.isPlainValue() || desc instanceof LazySlotDescriptor;
     }
 
-    private static CompactDescriptorMap<?, ?> shapeOf(SlotMapOwner<?> owner) {
-        if (owner.getMap() instanceof CompactSlotMap<?, ?> map
+    static CompactDescriptorMap<?, ?> shapeOf(Object obj) {
+        if (obj instanceof SlotMapOwner<?> owner
+                && owner.getMap() instanceof CompactSlotMap<?, ?> map
                 && !map.getDescriptors().isPrivate()) {
             return map.getDescriptors();
         }
@@ -255,7 +256,7 @@ public final class NameCache {
      * Scope classes which look up their own bindings directly in their slot map, because they do
      * not override that lookup. {@link TopLevel} checks its own map before its global object.
      */
-    private static final ClassValue<Boolean> SCOPE_CACHEABLE =
+    static final ClassValue<Boolean> SCOPE_CACHEABLE =
             new ClassValue<>() {
                 @Override
                 protected Boolean computeValue(Class<?> c) {
@@ -278,7 +279,7 @@ public final class NameCache {
      * Whether objects of a class look up properties only in their own slot map, or in their own
      * slot map before looking anywhere else.
      */
-    private static final ClassValue<Integer> OBJECT_KIND =
+    static final ClassValue<Integer> OBJECT_KIND =
             new ClassValue<>() {
                 @Override
                 protected Integer computeValue(Class<?> c) {

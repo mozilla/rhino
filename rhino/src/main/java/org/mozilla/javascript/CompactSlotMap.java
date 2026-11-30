@@ -234,14 +234,26 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         } else {
             newDescs = descriptors.adding(newDesc);
         }
-        Object[] newValues;
-        if (values.length < newDescs.getStorageSize()) {
-            newValues = new Object[Math.max(newDescs.getStorageSize(), values.length * 2)];
-            System.arraycopy(values, 0, newValues, 0, values.length);
-        } else {
-            newValues = values;
-        }
+        return copyMap(newDescs, this.owner, valuesForAdding(newDescs));
+    }
+
+    /**
+     * Create a map with newDescs, which must be this map's shared descriptors with one plain value
+     * descriptor added at offset, holding value. The new map is not installed.
+     */
+    CompactSlotMap<T, O> addingAt(CompactDescriptorMap<T, O> newDescs, int offset, Object value) {
+        var newValues = valuesForAdding(newDescs);
+        newValues[offset] = value;
         return copyMap(newDescs, this.owner, newValues);
+    }
+
+    private Object[] valuesForAdding(CompactDescriptorMap<T, O> newDescs) {
+        if (values.length >= newDescs.getStorageSize()) {
+            return values;
+        }
+        var newValues = new Object[Math.max(newDescs.getStorageSize(), values.length * 2)];
+        System.arraycopy(values, 0, newValues, 0, values.length);
+        return newValues;
     }
 
     private CompactSlotMap<T, O> replaceRemovingDesc(SlotDescriptor<?, T, O> desc) {
@@ -283,10 +295,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             descriptors.replaceInPlace(desc, newDesc);
             newDescs = descriptors;
         } else {
-            newDescs =
-                    CompactDescriptorMap.Builder.startingWith(descriptors)
-                            .replacingDescriptor(desc, newDesc)
-                            .build();
+            newDescs = descriptors.replacing(desc, newDesc);
         }
         Object[] newValues;
         if (values.length < newDescs.getStorageSize()) {

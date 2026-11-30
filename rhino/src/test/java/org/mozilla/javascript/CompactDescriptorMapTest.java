@@ -1,7 +1,9 @@
 package org.mozilla.javascript;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.testutils.Utils;
@@ -111,5 +113,61 @@ class CompactDescriptorMapTest {
                         + "Object.defineProperty(o, 'b', {get: function() { return 'g'; },"
                         + " configurable: true});\n"
                         + "o.a + o.b");
+    }
+
+    @Test
+    public void replacementIsSharedSuccessor() {
+        var a = simple("a");
+        var map =
+                new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>()
+                        .withDescriptor(a)
+                        .withDescriptor(simple("b"))
+                        .build();
+        var replaced = map.replacing(a, new SimpleDescriptor<>("a", 0, (short) 2));
+        assertSame(replaced, map.replacing(a, new SimpleDescriptor<>("a", 0, (short) 2)));
+        assertEquals(2, replaced.query("a", 0).getDescriptor().getAttributes());
+        assertNotSame(replaced, map.replacing(a, new SimpleDescriptor<>("a", 0, (short) 4)));
+    }
+
+    @Test
+    public void additionAndReplacementSuccessorsAreDistinct() {
+        var a = simple("a");
+        var map =
+                new CompactDescriptorMap.Builder<Scriptable, ScriptableObject>()
+                        .withDescriptor(a)
+                        .build();
+        var c = simple("c");
+        var added = map.adding(c);
+        var replaced = map.replacing(a, new SimpleDescriptor<>("a", 0, (short) 2));
+        assertEquals(2, added.size());
+        assertEquals(1, replaced.size());
+        var addedAgain = map.adding(c);
+        assertEquals(2, addedAgain.size());
+    }
+
+    @Test
+    public void setAttributesSharesShape() {
+        var first = new NativeObject();
+        var second = new NativeObject();
+        for (var obj : new NativeObject[] {first, second}) {
+            obj.put("p", obj, 1);
+            obj.put("q", obj, 2);
+            obj.setAttributes("q", ScriptableObject.DONTENUM);
+        }
+        assertSame(shapeOf(first), shapeOf(second));
+    }
+
+    @Test
+    public void isolateGlobalsShareShape() {
+        try (var cx = Context.enter()) {
+            var parent = (TopLevel) cx.initStandardObjects();
+            var first = TopLevel.createIsolate(parent).getGlobalThis();
+            var second = TopLevel.createIsolate(parent).getGlobalThis();
+            assertSame(shapeOf(first), shapeOf(second));
+        }
+    }
+
+    private static CompactDescriptorMap<?, ?> shapeOf(ScriptableObject obj) {
+        return ((CompactSlotMap<?, ?>) obj.getMap()).getDescriptors();
     }
 }
