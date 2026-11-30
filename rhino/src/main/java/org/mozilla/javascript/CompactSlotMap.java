@@ -247,6 +247,22 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         return copyMap(newDescs, this.owner, newValues);
     }
 
+    /**
+     * Create a map for owner with newDescs, which must be a cached single entry descriptor map
+     * holding a plain value descriptor at offset, holding value. This map must be empty. The new
+     * map is not installed.
+     */
+    @SuppressWarnings("unchecked")
+    CompactSlotMap<T, O> addingFirst(
+            SlotMapOwner<T> owner, CompactDescriptorMap<T, O> newDescs, int offset, Object value) {
+        var newValues =
+                values.length >= newDescs.getStorageSize()
+                        ? values
+                        : new Object[Math.max(newDescs.getStorageSize(), INITIAL_VALUES_SIZE)];
+        newValues[offset] = value;
+        return copyMap(newDescs, (O) owner, newValues);
+    }
+
     private Object[] valuesForAdding(CompactDescriptorMap<T, O> newDescs) {
         if (values.length >= newDescs.getStorageSize()) {
             return values;
