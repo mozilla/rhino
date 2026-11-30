@@ -168,6 +168,46 @@ public final class NameCache {
 
     /** Read the cached name from a scope which has passed {@link #test}. */
     public static Object get(NameCache cache, VarScope scope, Context cx) {
+        var value = cachedValue(cache, scope, cx);
+        if (value == Scriptable.NOT_FOUND) {
+            return ScriptRuntime.name(cx, scope, cache.name);
+        }
+        return value;
+    }
+
+    /**
+     * Read the cached name, and the "this" for calling it, from a scope which has passed {@link
+     * #test}. The lookup never passes through a {@link WithScope}, so "this" is always undefined.
+     */
+    public static ScriptRuntime.LookupResult getWithThis(
+            NameCache cache, VarScope scope, Context cx) {
+        var value = cachedValue(cache, scope, cx);
+        if (value == Scriptable.NOT_FOUND) {
+            return ScriptRuntime.getNameAndThis(cache.name, cx, scope);
+        }
+        return new ScriptRuntime.LookupResult(value, Undefined.instance, cache.name);
+    }
+
+    /**
+     * Like {@link #getWithThis}, but for an optional call, which returns null for nullish values.
+     */
+    public static ScriptRuntime.LookupResult getWithThisOptional(
+            NameCache cache, VarScope scope, Context cx) {
+        var value = cachedValue(cache, scope, cx);
+        if (value == Scriptable.NOT_FOUND) {
+            return ScriptRuntime.getNameAndThisOptional(cache.name, cx, scope);
+        }
+        if (!(value instanceof Callable) && (value == null || Undefined.isUndefined(value))) {
+            return null;
+        }
+        return new ScriptRuntime.LookupResult(value, Undefined.instance, cache.name);
+    }
+
+    /**
+     * The cached value, or {@link Scriptable#NOT_FOUND} if the full lookup must be done because the
+     * value is uninitialized or lazily loaded, or because the scope is dynamic.
+     */
+    private static Object cachedValue(NameCache cache, VarScope scope, Context cx) {
         SlotMapOwner<?> owner = (ScopeObject) scope;
         for (int i = cache.scopeClasses.length - 1; i > 0; i--) {
             owner = (ScopeObject) ((ScopeObject) owner).getParentScope();
@@ -183,7 +223,7 @@ public final class NameCache {
         if (value == VarScope.UNINITIALIZED
                 || (cache.lazy && value instanceof LazilyLoadedCtor)
                 || cx.useDynamicScope) {
-            return ScriptRuntime.name(cx, scope, cache.name);
+            return Scriptable.NOT_FOUND;
         }
         return value;
     }

@@ -12,6 +12,7 @@ import jdk.dynalink.linker.support.Guards;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NameCache;
 import org.mozilla.javascript.ScopeObject;
+import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.VarScope;
 
 /**
@@ -23,6 +24,8 @@ import org.mozilla.javascript.VarScope;
 class NameLinker implements TypeBasedGuardingDynamicLinker {
     private static final MethodHandle TEST;
     private static final MethodHandle GET;
+    private static final MethodHandle GET_WITH_THIS;
+    private static final MethodHandle GET_WITH_THIS_OPTIONAL;
 
     static {
         var lookup = MethodHandles.lookup();
@@ -38,6 +41,15 @@ class NameLinker implements TypeBasedGuardingDynamicLinker {
                             "get",
                             MethodType.methodType(
                                     Object.class, NameCache.class, VarScope.class, Context.class));
+            MethodType withThis =
+                    MethodType.methodType(
+                            ScriptRuntime.LookupResult.class,
+                            NameCache.class,
+                            VarScope.class,
+                            Context.class);
+            GET_WITH_THIS = lookup.findStatic(NameCache.class, "getWithThis", withThis);
+            GET_WITH_THIS_OPTIONAL =
+                    lookup.findStatic(NameCache.class, "getWithThisOptional", withThis);
         } catch (NoSuchMethodException | IllegalAccessException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -55,7 +67,17 @@ class NameLinker implements TypeBasedGuardingDynamicLinker {
         }
 
         ParsedOperation op = new ParsedOperation(req.getCallSiteDescriptor().getOperation());
-        if (!op.isNamespace(RhinoNamespace.NAME) || !op.isOperation(StandardOperation.GET)) {
+        if (!op.isNamespace(RhinoNamespace.NAME)) {
+            return null;
+        }
+        MethodHandle read;
+        if (op.isOperation(StandardOperation.GET)) {
+            read = GET;
+        } else if (op.isOperation(RhinoOperation.GETWITHTHIS)) {
+            read = GET_WITH_THIS;
+        } else if (op.isOperation(RhinoOperation.GETWITHTHISOPTIONAL)) {
+            read = GET_WITH_THIS_OPTIONAL;
+        } else {
             return null;
         }
 
@@ -66,7 +88,7 @@ class NameLinker implements TypeBasedGuardingDynamicLinker {
 
         MethodType mType = req.getCallSiteDescriptor().getMethodType();
         MethodHandle guard = Guards.asType(MethodHandles.insertArguments(TEST, 0, cache), mType);
-        MethodHandle mh = MethodHandles.insertArguments(GET, 0, cache).asType(mType);
+        MethodHandle mh = MethodHandles.insertArguments(read, 0, cache).asType(mType);
         if (DefaultLinker.DEBUG) {
             System.out.println(
                     op
