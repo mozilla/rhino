@@ -5673,10 +5673,6 @@ public class ScriptRuntime {
         } else {
             fn.setPrototype(ScriptableObject.getFunctionPrototype(scope));
         }
-
-        if (cx != null && cx.getLanguageVersion() >= Context.VERSION_ES6) {
-            fn.setStandardPropertyAttributes(ScriptableObject.READONLY | ScriptableObject.DONTENUM);
-        }
     }
 
     public static void setObjectProtoAndParent(ScriptableObject object, VarScope scope) {

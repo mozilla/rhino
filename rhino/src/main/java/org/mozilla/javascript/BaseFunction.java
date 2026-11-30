@@ -60,11 +60,8 @@ public class BaseFunction extends ScriptableObject implements Function {
     private static final SlotMapDescriptor<Scriptable, BaseFunction> ARITY_MAP =
             extending(BASIC_MAP)
                     .withSlot(
-                            builtInDesc(
-                                    "arity",
-                                    BaseFunction::arityGetter,
-                                    PERMANENT | DONTENUM | READONLY),
-                            PERMANENT | DONTENUM | READONLY)
+                            builtInDesc("arity", BaseFunction::arityGetter, DONTENUM | READONLY),
+                            DONTENUM | READONLY)
                     .build();
 
     private static final SlotMapDescriptor<Scriptable, BaseFunction> ARGUMENTS_MAP =
@@ -673,7 +670,7 @@ public class BaseFunction extends ScriptableObject implements Function {
      * Sets the attributes of the "name", "length", and "arity" properties, which differ for many
      * native objects.
      */
-    public void setStandardPropertyAttributes(int attributes) {
+    public final void setStandardPropertyAttributes(int attributes) {
         setAttributes("name", attributes);
         setAttributes("length", attributes);
         setAttributes("arity", attributes);

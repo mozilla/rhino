@@ -45,13 +45,18 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
         }
     }
 
-    private static final ConcurrentHashMap<SlotDescriptor<?, ?, ?>, CompactDescriptorMap<?, ?>> singleEntryCache = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<SlotDescriptor<?, ?, ?>, CompactDescriptorMap<?, ?>>
+            singleEntryCache = new ConcurrentHashMap<>();
 
     public static <
-                T extends SlotDescriptor<T, U, O>,
-                U extends PropHolder<U>,
-                O extends SlotMapOwner<U>> CompactDescriptorMap<U, O> getMap(SlotDescriptor<T, U, O> desc) {
-        var map = (CompactDescriptorMap<U, O>) singleEntryCache.computeIfAbsent(desc, k -> new Builder().withDescriptor(k).build());
+                    T extends SlotDescriptor<T, U, O>,
+                    U extends PropHolder<U>,
+                    O extends SlotMapOwner<U>>
+            CompactDescriptorMap<U, O> getMap(SlotDescriptor<T, U, O> desc) {
+        var map =
+                (CompactDescriptorMap<U, O>)
+                        singleEntryCache.computeIfAbsent(
+                                desc, k -> new Builder().withDescriptor(k).build());
         return map;
     }
 

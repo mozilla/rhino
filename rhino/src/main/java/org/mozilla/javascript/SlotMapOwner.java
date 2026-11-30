@@ -394,7 +394,11 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     @Override
     public boolean has(String name, T start) {
-        return null != getMap().query(name, 0);
+        var map = getMap();
+        if (map instanceof CompactSlotMap csm) {
+            return null != csm.getDescriptors().query(name, 0);
+        }
+        return null != map.query(name, 0);
     }
 
     /**
@@ -406,13 +410,21 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     @Override
     public boolean has(int index, T start) {
-        return null != getMap().query(null, index);
+        var map = getMap();
+        if (map instanceof CompactSlotMap csm) {
+            return null != csm.getDescriptors().query(null, index);
+        }
+        return null != map.query(null, index);
     }
 
     /** A version of "has" that supports symbols. */
     @Override
     public boolean has(Symbol key, T start) {
-        return null != getMap().query(key, 0);
+        var map = getMap();
+        if (map instanceof CompactSlotMap csm) {
+            return null != csm.getDescriptors().query(key, 0);
+        }
+        return null != map.query(key, 0);
     }
 
     /**

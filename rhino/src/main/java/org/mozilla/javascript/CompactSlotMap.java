@@ -27,7 +27,7 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         this.owner = owner;
     }
 
-    public CompactSlotMap(O owner, Slot<?,T,O> slot) {
+    public CompactSlotMap(O owner, Slot<?, T, O> slot) {
         this.descriptors = CompactDescriptorMap.getMap(slot.getDescriptor());
         this.values = new Object[4];
         this.owner = owner;
