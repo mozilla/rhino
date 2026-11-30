@@ -68,6 +68,7 @@ public class Bootstrapper {
                         Arrays.asList(
                                 new NameLinker(),
                                 new ConstAwareLinker(),
+                                new PropertyLinker(),
                                 new BooleanLinker(),
                                 new IntegerLinker(),
                                 new DoubleLinker(),
