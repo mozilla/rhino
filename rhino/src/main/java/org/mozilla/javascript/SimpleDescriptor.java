@@ -81,4 +81,14 @@ class SimpleDescriptor<U extends PropHolder<U>, O extends SlotMapOwner<U>>
     protected Object readResolve() {
         return new SimpleDescriptor<U, O>(name, indexOrHash, attributes);
     }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        return super.equals(obj);
+    }
 }

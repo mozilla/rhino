@@ -6,11 +6,13 @@
 
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Builder.alias;
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
 import static org.mozilla.javascript.ScriptRuntime.rangeError;
 import static org.mozilla.javascript.ScriptRuntimeES6.requireObjectCoercible;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.startingWith;
 
 import java.io.Serial;
 import java.text.Collator;
@@ -45,6 +47,13 @@ final class NativeString extends ScriptableObject {
     private final CharSequence string;
 
     private static final ClassDescriptor DESCRIPTOR;
+
+    private static final SlotMapDescriptor<Scriptable, NativeString> BASIC_MAP =
+            startingWith(
+                builtInDesc("length", NativeString::getStringLength, PERMANENT | DONTENUM | READONLY),
+                            PERMANENT | DONTENUM | READONLY)
+                    .build();
+
 
     static {
         DESCRIPTOR =
@@ -176,7 +185,7 @@ final class NativeString extends ScriptableObject {
         string = s;
         // This needs to happen right here because ScriptRuntime sometimes
         // constructs strings directly without using the JS constructor.
-        defineProperty("length", s::length, null, DONTENUM | READONLY | PERMANENT);
+        BASIC_MAP.installMap(null, this);
     }
 
     /** A String provides an own indexed property for every character. */
@@ -188,6 +197,10 @@ final class NativeString extends ScriptableObject {
     @Override
     public String getClassName() {
         return CLASS_NAME;
+    }
+
+    private static Object getStringLength(NativeString string, Scriptable start) {
+        return realCharSeq(string).length();
     }
 
     private static Scriptable js_constructor(
