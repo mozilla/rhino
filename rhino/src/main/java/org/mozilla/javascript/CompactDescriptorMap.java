@@ -9,6 +9,7 @@ package org.mozilla.javascript;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /* We want these maps to be reusable as much as possible in terms of their memory footprint. So the descriptors must be immutable, and the structures that chain them together should also be. To that end we do not want to use a simple next / orderedNext model based on references but should instead base it on offsets into the map. This allows a slot to be added without have to regenerate the entire chain. The downside is that the slot itself will need to store its own offset into the flat array.
  */
@@ -42,6 +43,16 @@ public class CompactDescriptorMap<U extends PropHolder<U>, O extends SlotMapOwne
             this.descriptor = descriptor;
             this.map = map;
         }
+    }
+
+    private static final ConcurrentHashMap<SlotDescriptor<?, ?, ?>, CompactDescriptorMap<?, ?>> singleEntryCache = new ConcurrentHashMap<>();
+
+    public static <
+                T extends SlotDescriptor<T, U, O>,
+                U extends PropHolder<U>,
+                O extends SlotMapOwner<U>> CompactDescriptorMap<U, O> getMap(SlotDescriptor<T, U, O> desc) {
+        var map = (CompactDescriptorMap<U, O>) singleEntryCache.computeIfAbsent(desc, k -> new Builder().withDescriptor(k).build());
+        return map;
     }
 
     // initial table size, must be a power of 2

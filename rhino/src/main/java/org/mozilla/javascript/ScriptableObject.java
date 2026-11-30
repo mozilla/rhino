@@ -2787,6 +2787,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Object key, int index, Scriptable start, Object value, boolean isThrow) {
         // This method is very hot (basically called on each assignment),
         // so we inline the extensible/sealed checks below.
+        var map = getMap();
+        if (map instanceof CompactSlotMap && !(map instanceof LockAwareSlotMap)) {
+            return putImplCompact(
+                    (CompactSlotMap<Scriptable, ?>) map, key, index, start, value, isThrow);
+        }
         Slot<?, Scriptable, ?> slot;
         if (this != start) {
             slot = getMap().query(key, index);
@@ -2815,6 +2820,38 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             slot = getMap().modify(this, key, index, 0);
         }
         return slot.setValue(value, this, start, isThrow);
+    }
+
+    /** A version of {@link #putImpl} which works on descriptors to avoid creating slots. */
+    private <O extends SlotMapOwner<Scriptable>> boolean putImplCompact(
+            CompactSlotMap<Scriptable, O> map,
+            Object key,
+            int index,
+            Scriptable start,
+            Object value,
+            boolean isThrow) {
+        var holder = map.queryHolder(key, index);
+        if (this != start || !isExtensible) {
+            if (!isExtensible
+                    && (holder == null
+                            || (!(holder.getDescriptor() instanceof AccessorDescriptor)
+                                    && (holder.getDescriptor().getAttributes() & READONLY) != 0))
+                    && isThrow) {
+                throw ScriptRuntime.typeErrorById("msg.not.extensible");
+            }
+            if (holder == null) {
+                return this == start;
+            }
+        } else {
+            if (isSealed) {
+                checkNotSealed(key, index);
+            }
+            if (holder == null) {
+                map.insert(this, key, index, 0, value);
+                return true;
+            }
+        }
+        return holder.getDescriptor().setValue(map, holder, value, this, start, isThrow);
     }
 
     /**

@@ -69,7 +69,7 @@ abstract class SlotDescriptor<
             U start,
             boolean isThrow) {
         if ((attributes & ScriptableObject.READONLY) != 0) {
-            if (isThrow) {
+            if ((attributes & ScriptableObject.STRICTLY_READONLY) != 0 || isThrow) {
                 throw ScriptRuntime.typeErrorById("msg.modify.readonly", getName());
             }
             return true;

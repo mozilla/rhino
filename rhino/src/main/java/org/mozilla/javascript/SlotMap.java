@@ -158,6 +158,19 @@ public interface SlotMap<T extends PropHolder<T>> extends Iterable<Slot<?, T, ?>
      */
     void add(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot);
 
+    /**
+     * Insert a new data property with the given attributes and value. The caller must ensure that
+     * no slot already exists for the key or index.
+     */
+    default void insert(
+            SlotMapOwner<T> owner, Object key, int index, int attributes, Object value) {
+        var newSlot =
+                new SimpleDescriptor<T, SlotMapOwner<T>>(key, index, (short) attributes)
+                        .createSlot(null, null, attributes);
+        newSlot.setRawValue(value);
+        add(owner, newSlot);
+    }
+
     default int dirtySize() {
         return size();
     }

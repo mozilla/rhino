@@ -27,6 +27,14 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
         this.owner = owner;
     }
 
+    public CompactSlotMap(O owner, Slot<?,T,O> slot) {
+        this.descriptors = CompactDescriptorMap.getMap(slot.getDescriptor());
+        this.values = new Object[4];
+        this.owner = owner;
+        var holder = descriptors.getFirst();
+        holder.descriptor.copyValues(slot, holder, this);
+    }
+
     public CompactSlotMap(VarScope scope, CompactDescriptorMap<T, O> descriptors, O owner) {
         this.descriptors = descriptors;
         this.values = new Object[descriptors.getStorageSize()];
@@ -219,6 +227,24 @@ public class CompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T>>
             owner.setMap(newMap);
             return new EphemeralSlot<>(newMap.descriptors.query(key, index), newMap);
         }
+    }
+
+    @Override
+    public void insert(SlotMapOwner<T> owner, Object key, int index, int attributes, Object value) {
+        var newDesc = new SimpleDescriptor<T, O>(key, index, (short) attributes);
+        if (descriptors.size() >= MAX_COMPACT_SIZE) {
+            var newSlot = newDesc.createSlot(null, null, attributes);
+            newSlot.setRawValue(value);
+            owner.setMap(promote(newSlot));
+        } else {
+            var newMap = replaceAddingDesc(newDesc);
+            newMap.setInValues(newMap.descriptors.query(key, index), value);
+            owner.setMap(newMap);
+        }
+    }
+
+    DescriptorHolder<T, O> queryHolder(Object key, int index) {
+        return descriptors.query(key, index);
     }
 
     private CompactSlotMap<T, O> replaceAddingDesc(SlotDescriptor<?, T, O> newDesc) {

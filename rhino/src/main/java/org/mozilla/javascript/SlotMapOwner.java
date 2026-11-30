@@ -257,7 +257,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
         /** Replace this map with a compact map containing its slot, and return the current map. */
         protected SlotMap<T> promote(SlotMapOwner<T> owner) {
-            var newMap = new CompactSlotMap<T, SlotMapOwner<T>>(owner).adding(slot);
+            var newMap = new CompactSlotMap(owner, slot);
             owner.setMap(newMap);
             return newMap;
         }

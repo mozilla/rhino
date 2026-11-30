@@ -125,6 +125,34 @@ public class SlotMapTest {
 
     @MethodSource("mapTypes")
     @ParameterizedTest
+    public void insertWithValue(MapSupplier mapSupplier) {
+        initSlotMapTest(mapSupplier);
+        obj.getMap().insert(obj, "foo", 0, DONTENUM, "Testing");
+        obj.getMap().insert(obj, null, 11, 0, "Indexed");
+        assertEquals(2 + startingSize, obj.getMap().size());
+        var slot = obj.getMap().query("foo", 0);
+        assertNotNull(slot);
+        assertEquals(DONTENUM, slot.getAttributes());
+        assertEquals("Testing", obj.getMap().queryValue(obj, "foo", 0));
+        assertEquals("Indexed", obj.getMap().queryValue(obj, null, 11));
+    }
+
+    @MethodSource("mapTypes")
+    @ParameterizedTest
+    public void insertManyWithValue(MapSupplier mapSupplier) {
+        initSlotMapTest(mapSupplier);
+        final int count = SlotMapOwner.LARGE_HASH_SIZE * 2;
+        for (int i = 0; i < count; i++) {
+            obj.getMap().insert(obj, "k" + i, 0, 0, i);
+        }
+        assertEquals(count + startingSize, obj.getMap().size());
+        for (int i = 0; i < count; i++) {
+            assertEquals(i, obj.getMap().queryValue(obj, "k" + i, 0));
+        }
+    }
+
+    @MethodSource("mapTypes")
+    @ParameterizedTest
     public void oneBuiltIn(MapSupplier mapSupplier) {
         initSlotMapTest(mapSupplier);
         assertNull(obj.getMap().query("foo", 0));

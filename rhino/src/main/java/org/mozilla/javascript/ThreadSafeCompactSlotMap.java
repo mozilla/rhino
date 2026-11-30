@@ -140,6 +140,16 @@ class ThreadSafeCompactSlotMap<T extends PropHolder<T>, O extends SlotMapOwner<T
     }
 
     @Override
+    public void insert(SlotMapOwner<T> owner, Object key, int index, int attributes, Object value) {
+        final long stamp = lock.writeLock();
+        try {
+            super.insert(owner, key, index, attributes, value);
+        } finally {
+            lock.unlockWrite(stamp);
+        }
+    }
+
+    @Override
     public void addWithLock(SlotMapOwner<T> owner, Slot<?, T, ?> newSlot) {
         super.add(owner, newSlot);
     }
