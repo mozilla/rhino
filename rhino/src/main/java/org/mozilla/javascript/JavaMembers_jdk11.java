@@ -14,8 +14,9 @@ import java.util.Map;
 /** Version of {@link JavaMembers} for modular JDKs. */
 class JavaMembers_jdk11 extends JavaMembers {
 
-    JavaMembers_jdk11(Scriptable scope, Class<?> cl, boolean includeProtected) {
-        super(scope, cl, includeProtected);
+    JavaMembers_jdk11(
+            Scriptable scope, Class<?> cl, boolean includeProtected, boolean checkShutter) {
+        super(scope, cl, includeProtected, checkShutter);
     }
 
     @Override

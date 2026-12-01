@@ -44,10 +44,16 @@ class JavaMembers {
     }
 
     JavaMembers(Scriptable scope, Class<?> cl, boolean includeProtected) {
+        this(scope, cl, includeProtected, true);
+    }
+
+    JavaMembers(Scriptable scope, Class<?> cl, boolean includeProtected, boolean checkShutter) {
         try (Context cx = ContextFactory.getGlobal().enterContext()) {
-            ClassShutter shutter = cx.getClassShutter();
-            if (shutter != null && !shutter.visibleToScripts(cl.getName())) {
-                throw Context.reportRuntimeErrorById("msg.access.prohibited", cl.getName());
+            if (checkShutter) {
+                ClassShutter shutter = cx.getClassShutter();
+                if (shutter != null && !shutter.visibleToScripts(cl.getName())) {
+                    throw Context.reportRuntimeErrorById("msg.access.prohibited", cl.getName());
+                }
             }
             this.members = new HashMap<>();
             this.staticMembers = new HashMap<>();
@@ -794,23 +800,43 @@ class JavaMembers {
 
     static JavaMembers lookupClass(
             Scriptable scope, Class<?> dynamicType, Class<?> staticType, boolean includeProtected) {
+        Context currentCx = Context.getCurrentContext();
+        if (currentCx == null) {
+            try (Context cx = ContextFactory.getGlobal().enterContext()) {
+                return lookupClass(cx, scope, dynamicType, staticType, includeProtected);
+            }
+        }
+        return lookupClass(currentCx, scope, dynamicType, staticType, includeProtected);
+    }
+
+    private static JavaMembers lookupClass(
+            Context currentCx,
+            Scriptable scope,
+            Class<?> dynamicType,
+            Class<?> staticType,
+            boolean includeProtected) {
         JavaMembers members;
         ClassCache cache = ClassCache.get(scope);
         Map<ClassCache.CacheKey, JavaMembers> ct = cache.getClassCacheMap();
 
+        ClassShutter shutter = currentCx.getClassShutter();
+
         Class<?> cl = dynamicType;
         Object secCtx = getSecurityContext();
         for (; ; ) {
-            members = ct.get(new ClassCache.CacheKey(cl, secCtx));
-            if (members != null) {
-                if (cl != dynamicType) {
-                    // member lookup for the original class failed because of
-                    // missing privileges, cache the result so we don't try again
-                    ct.put(new ClassCache.CacheKey(dynamicType, secCtx), members);
-                }
-                return members;
-            }
             try {
+                if (shutter != null && !shutter.visibleToScripts(cl.getName())) {
+                    throw Context.reportRuntimeErrorById("msg.access.prohibited", cl.getName());
+                }
+                members = ct.get(new ClassCache.CacheKey(cl, secCtx));
+                if (members != null) {
+                    if (cl != dynamicType && shutter == null) {
+                        // member lookup for the original class failed because of
+                        // missing privileges, cache the result so we don't try again
+                        ct.put(new ClassCache.CacheKey(dynamicType, secCtx), members);
+                    }
+                    return members;
+                }
                 members = createJavaMembers(cache.getAssociatedScope(), cl, includeProtected);
                 break;
             } catch (SecurityException e) {
@@ -838,7 +864,7 @@ class JavaMembers {
 
         if (cache.isCachingEnabled()) {
             ct.put(new ClassCache.CacheKey(cl, secCtx), members);
-            if (cl != dynamicType) {
+            if (cl != dynamicType && shutter == null) {
                 // member lookup for the original class failed because of
                 // missing privileges, cache the result so we don't try again
                 ct.put(new ClassCache.CacheKey(dynamicType, secCtx), members);
@@ -850,9 +876,9 @@ class JavaMembers {
     private static JavaMembers createJavaMembers(
             Scriptable associatedScope, Class<?> cl, boolean includeProtected) {
         if (STRICT_REFLECTIVE_ACCESS) {
-            return new JavaMembers_jdk11(associatedScope, cl, includeProtected);
+            return new JavaMembers_jdk11(associatedScope, cl, includeProtected, false);
         } else {
-            return new JavaMembers(associatedScope, cl, includeProtected);
+            return new JavaMembers(associatedScope, cl, includeProtected, false);
         }
     }
 
