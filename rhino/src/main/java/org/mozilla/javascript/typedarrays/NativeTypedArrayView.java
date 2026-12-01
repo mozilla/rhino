@@ -380,7 +380,7 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         int toByte = dst.offset + dstIndex * bytesPerElement;
         ByteBuffer from = src.arrayBuffer.buffer;
         ByteBuffer to = dst.arrayBuffer.buffer;
-        if (from != to) {
+        if (src.arrayBuffer != dst.arrayBuffer) {
             ByteBuffer fromSlice = from.duplicate();
             fromSlice.clear();
             fromSlice.position(fromByte);
