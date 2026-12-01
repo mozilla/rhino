@@ -2218,7 +2218,7 @@ public class Context implements Closeable {
         hasClassShutter = true;
     }
 
-    final synchronized ClassShutter getClassShutter() {
+    final ClassShutter getClassShutter() {
         return classShutter;
     }
 
@@ -3097,7 +3097,7 @@ public class Context implements Closeable {
 
     private SecurityController securityController;
     private boolean hasClassShutter;
-    private ClassShutter classShutter;
+    private volatile ClassShutter classShutter;
     private ErrorReporter errorReporter;
     RegExpProxy regExpProxy;
     private Locale locale;
