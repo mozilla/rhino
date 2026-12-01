@@ -16,6 +16,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -173,6 +175,92 @@ public class Test262SuiteTest {
     public static void setUpClass() {
         CTX_FACTORY.setLanguageVersion(Context.VERSION_ES6);
         TestUtils.setGlobalContextFactory(CTX_FACTORY);
+        checkSubmoduleLineEndings();
+    }
+
+    /**
+     * Some test262 cases (e.g. the line-terminator-normalisation tests) depend on the exact line
+     * endings of the test files. Git's CRLF conversion (core.autocrlf=true, the default on some
+     * Windows installations) rewrites the submodule checkout and corrupts those cases, so verify
+     * that the submodule is checked out with its upstream line endings and fail with instructions
+     * otherwise.
+     */
+    static void checkSubmoduleLineEndings() {
+        Path submoduleRoot = testDir.toPath().getParent();
+        if (!Files.exists(submoduleRoot.resolve(".git"))) {
+            return; // not a git checkout (e.g. Bazel), nothing to check
+        }
+
+        List<String> corrupted;
+        try {
+            ProcessBuilder pb =
+                    new ProcessBuilder("git", "-C", submoduleRoot.toString(), "ls-files", "--eol");
+            pb.redirectErrorStream(true);
+            Process process = pb.start();
+            String output =
+                    new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (process.waitFor() != 0) {
+                return;
+            }
+            corrupted = findCrlfCorruptedFiles(output);
+        } catch (IOException e) {
+            return; // git unavailable, nothing to check
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+
+        if (corrupted.isEmpty()) {
+            return;
+        }
+        fail(
+                "The test262 submodule appears to be checked out with CRLF line endings ("
+                        + corrupted.size()
+                        + " file(s), e.g. '"
+                        + corrupted.get(0)
+                        + "'), which corrupts tests that depend on the exact line endings of the"
+                        + " test files. This usually happens when git's core.autocrlf is set to"
+                        + " true. Re-check out the submodule without CRLF conversion:\n"
+                        + "  git -C '"
+                        + submoduleRoot
+                        + "' config core.autocrlf false\n"
+                        + "  git -C '"
+                        + submoduleRoot
+                        + "' rm --cached -r .\n"
+                        + "  git -C '"
+                        + submoduleRoot
+                        + "' reset --hard\n"
+                        + "(alternatively, set core.autocrlf=false globally and re-clone the"
+                        + " repository)");
+    }
+
+    /**
+     * Parses the output of {@code git ls-files --eol} and returns the paths of files whose index
+     * content uses LF line endings but whose working-tree copy uses CRLF (or mixed) line endings,
+     * i.e. files that were CRLF-converted at checkout time. Files that are CRLF in the index as
+     * well (e.g. the line-terminator-normalisation-CR-LF test) are intentional and not reported.
+     */
+    static List<String> findCrlfCorruptedFiles(String lsFilesEolOutput) {
+        List<String> corrupted = new ArrayList<>();
+        for (String line : lsFilesEolOutput.split("\n")) {
+            if (line.endsWith("\r")) {
+                line = line.substring(0, line.length() - 1);
+            }
+            // e.g. "i/lf    w/crlf  attr/                  \ttest/foo.js"
+            int tab = line.indexOf('\t');
+            if (tab < 0) {
+                continue;
+            }
+            String[] parts = line.substring(0, tab).trim().split("\\s+");
+            if (parts.length < 2) {
+                continue;
+            }
+            if ("i/lf".equals(parts[0])
+                    && (parts[1].equals("w/crlf") || parts[1].equals("w/mixed"))) {
+                corrupted.add(line.substring(tab + 1));
+            }
+        }
+        return corrupted;
     }
 
     @AfterAll

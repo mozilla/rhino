@@ -8,6 +8,7 @@ import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.impl.DefaultParser;
+import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.mozilla.javascript.tools.Console;
 
@@ -64,14 +65,29 @@ public class JLineConsole implements Console {
     @Override
     public void println(String msg) {
         PrintWriter w = terminal.writer();
-        w.println(msg);
-        w.flush();
+        w.print(msg);
+        writeNewline(w);
     }
 
     @Override
     public void println() {
-        PrintWriter w = terminal.writer();
-        w.println();
+        writeNewline(terminal.writer());
+    }
+
+    /**
+     * Emulated terminals (e.g. xterm) translate LF to CR LF (the ONLCR output flag), so a bare LF
+     * must be written for them. Other terminals (real consoles, dumb terminals) do no translation,
+     * so write the platform line separator. Writing the platform separator through a translating
+     * terminal would double it into CR CR LF.
+     */
+    private void writeNewline(PrintWriter w) {
+        Attributes attrs = terminal.getAttributes();
+        if (attrs.getOutputFlag(Attributes.OutputFlag.OPOST)
+                && attrs.getOutputFlag(Attributes.OutputFlag.ONLCR)) {
+            w.print('\n');
+        } else {
+            w.print(System.lineSeparator());
+        }
         w.flush();
     }
 

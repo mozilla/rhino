@@ -1,6 +1,7 @@
 package org.mozilla.javascript.tools.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -61,6 +62,22 @@ public class JLineConsoleTest {
         assertTrue(
                 separator.equals("\n") || separator.equals("\r\n"),
                 "unexpected line separator: " + separator);
+    }
+
+    /**
+     * Terminals that translate LF to CR LF (ONLCR) must not receive the platform line separator as
+     * well, or the output contains a double carriage return.
+     */
+    @Test
+    public void printlnDoesNotDoubleTranslateLineEnding() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (JLineConsole console = newConsole(out)) {
+            console.println("world");
+        }
+        String s = out.toString();
+        assertFalse(
+                s.contains("\r\r"),
+                "double carriage return in output: " + s.replace("\r", "\\r").replace("\n", "\\n"));
     }
 
     @Test

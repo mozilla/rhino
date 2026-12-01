@@ -19,6 +19,24 @@ After doing so, the `./gradlew test` command will also execute all tests that ar
 As Rhino isn't 100% compliant with the latest ECMAScript standard, there is a mechanism to define which tests to run/skip,
 through the [test262.properties](test262.properties) file, the format of which is discussed in the [test262.properties format](#test262.properties-format) section
 
+## Windows: line endings (CRLF)
+
+Some test262 cases (e.g. the `line-terminator-normalisation-*` tests) depend on the exact line
+endings of the test files in the submodule. Git's CRLF conversion (`core.autocrlf=true`, which is
+the system default on some Windows installations) rewrites the submodule checkout to CRLF and
+corrupts those cases. The `Test262SuiteTest` detects this and fails with instructions, but to fix
+it re-check out the submodule without CRLF conversion:
+
+```
+git -C tests/test262 config core.autocrlf false
+git -C tests/test262 rm --cached -r .
+git -C tests/test262 reset --hard
+```
+
+Note that the parent repository's `.gitattributes` (which pins `*.js` to LF) does not apply inside
+the submodules, so this must be done per submodule. Setting `core.autocrlf=false` globally and
+re-cloning the repository also works.
+
 ## Running a specific TestSuite
 ```
 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest
