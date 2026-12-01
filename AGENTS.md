@@ -10,6 +10,16 @@ gradle wrapper (`./gradlew`). There are no external dependencies, except for JUn
 3. Format code: `./gradlew spotlessApply`
 4. Checks (tests, formatting): `./gradlew check`
 
+## Windows
+
+Some test262 cases depend on the exact line endings of the test files in the `tests/test262` submodule, which
+therefore must be checked out without CRLF conversion. Git's `core.autocrlf=true` (a common Windows default)
+corrupts the checkout; `Test262SuiteTest` detects this and fails with the fix, which is:
+
+1. `git -C tests/test262 config core.autocrlf false`
+2. `git -C tests/test262 rm --cached -r .`
+3. `git -C tests/test262 reset --hard`
+
 ## Rules and code style
 
 - Important: try to follow the existing code style and patterns.

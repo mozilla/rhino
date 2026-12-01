@@ -125,6 +125,11 @@ For normal development, you can build the code, run the static checks, and run a
     git submodule update
     ./gradlew check
 
+On Windows, if your git configuration converts line endings on checkout (`core.autocrlf=true`, the default
+in some installations), the test262 submodule will be checked out with CRLF line endings and a few
+line-ending-sensitive tests will fail. See the [tests README](./tests/README.md#windows-line-endings-crlf)
+for how to fix this.
+
 To just run the Rhino shell, you can do this from the top-level directory:
 
     ./gradlew run -q --console=plain
