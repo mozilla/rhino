@@ -96,11 +96,7 @@ java_test_suite(
         ["src/test/java/**/*.java"],
         exclude = [
             "src/test/java/org/mozilla/javascript/tests/MozillaSuiteTest.java",
-            # Standalone development tools (see the targets below); kept out of the shared lib
-            "src/test/java/org/mozilla/javascript/tests/RunJsTest.java",
-            "src/test/java/org/mozilla/javascript/tests/RunJsTestParsingTest.java",
             "src/test/java/org/mozilla/javascript/tests/RunTest262.java",
-            "src/test/java/org/mozilla/javascript/tests/RunTest262PathsTest.java",
             "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
             "src/test/java/org/mozilla/javascript/tests/Test262UnexpectedlyPassingTest.java",
             "src/test/java/org/mozilla/javascript/sourcemap/SourceMapSpecSuiteTest.java",
@@ -251,52 +247,6 @@ test_suite(
             "@maven//:org_yaml_snakeyaml",
         ] + JUNIT5_DEPS,
     ),
-)
-
-# The data attributes make jstestsDir() resolvable and let discoverDriver() find
-# the @RhinoTest classes, mirroring the run_jstest binary below.
-java_junit5_test(
-    name = "RunJsTestParsingTest",
-    size = "small",
-    srcs = [
-        "src/test/java/org/mozilla/javascript/tests/RunJsTest.java",
-        "src/test/java/org/mozilla/javascript/tests/RunJsTestParsingTest.java",
-    ],
-    data = [":unit_testsrc"] + glob(["src/test/java/**/*.java"]),
-    test_class = "org.mozilla.javascript.tests.RunJsTestParsingTest",
-    deps = [
-        ":rhino-tests-lib",
-        "//rhino",
-        "//rhino-tools",
-        "//testutils",
-        "@maven//:org_junit_jupiter_junit_jupiter_api",
-    ] + JUNIT5_DEPS,
-)
-
-# Needs its own target (and thus exclusion from rhino-tests above) because
-# loading RunTest262 requires the test262 tree in the runfiles.
-java_junit5_test(
-    name = "RunTest262PathsTest",
-    size = "small",
-    srcs = [
-        "src/test/java/org/mozilla/javascript/tests/RunTest262.java",
-        "src/test/java/org/mozilla/javascript/tests/RunTest262PathsTest.java",
-        "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
-    ],
-    data = [
-        "testsrc/test262.properties",
-        ":test262_harness_overrides",
-    ] + glob(["test262/**"]),
-    test_class = "org.mozilla.javascript.tests.RunTest262PathsTest",
-    deps = [
-        ":rhino-tests-lib",
-        "//rhino",
-        "//rhino-tools",
-        "//testutils",
-        "@maven//:org_junit_jupiter_junit_jupiter_api",
-        "@maven//:org_junit_jupiter_junit_jupiter_params",
-        "@maven//:org_yaml_snakeyaml",
-    ] + JUNIT5_DEPS,
 )
 
 # Development tool for diagnosing individual test262 failures: runs a single
