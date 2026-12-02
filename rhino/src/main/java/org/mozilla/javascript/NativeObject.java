@@ -533,11 +533,10 @@ public class NativeObject extends ScriptableObject implements Map {
                 cx,
                 s,
                 arg,
-                (key, value) -> {
-                    if (key instanceof Symbol && obj instanceof SymbolScriptable) {
-                        // using instanceof is correct here
-                        // (see org.mozilla.javascript.tests.es6.Symbol3Test.fromEntries)
-                        ((SymbolScriptable) obj).put((Symbol) key, obj, value);
+                (rawKey, value) -> {
+                    Object key = ScriptRuntime.toPropertyKey(rawKey);
+                    if (ScriptRuntime.isSymbol(key)) {
+                        ScriptableObject.ensureSymbolScriptable(obj).put((Symbol) key, obj, value);
                     } else {
                         StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key);
                         if (id.stringId == null) {

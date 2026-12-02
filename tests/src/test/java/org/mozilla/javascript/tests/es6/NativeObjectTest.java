@@ -721,6 +721,69 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void fromEntriesToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k');\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "var o = Object.fromEntries([[key, 1]]);\n"
+                        + "String(Object.getOwnPropertySymbols(o)[0] === s) + ' ' + o[s]",
+                "true 1");
+    }
+
+    @Test
+    public void fromEntriesSymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k');\n"
+                        + "var o = Object.fromEntries([[Object(s), 1]]);\n"
+                        + "String(Object.getOwnPropertySymbols(o)[0] === s) + ' ' + o[s]"
+                        + " + ' ' + Object.keys(o).length",
+                "true 1 0");
+    }
+
+    @Test
+    public void fromEntriesConvertsKeyOnceAfterReadingEntry() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var log = [], e = {};\n"
+                        + "Object.defineProperty(e, '0', { get: function () { log.push('get0');"
+                        + " return { toString: function () { log.push('key'); return 'a'; } }; } });\n"
+                        + "Object.defineProperty(e, '1', { get: function () { log.push('get1');"
+                        + " return 1; } });\n"
+                        + "var o = Object.fromEntries([e]);\n"
+                        + "log.join() + ' ' + o.a",
+                "get0,get1,key 1");
+    }
+
+    @Test
+    public void fromEntriesKeyErrorClosesIterator() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var closed = false;\n"
+                        + "var it = { [Symbol.iterator]: function () { return {\n"
+                        + "  next: function () { return { done: false,"
+                        + " value: [{ toString: function () { throw new RangeError('x'); } }, 1] }; },\n"
+                        + "  return: function () { closed = true; return {}; } }; } };\n"
+                        + "var r;\n"
+                        + "try { Object.fromEntries(it); r = 'no error'; } catch (e) { r = e.name; }\n"
+                        + "r + ' ' + closed",
+                "RangeError true");
+    }
+
+    @Test
+    public void fromEntriesDefinesOwnDataProperties() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var called = false;\n"
+                        + "Object.defineProperty(Object.prototype, 'zz',"
+                        + " { set: function (v) { called = true; }, configurable: true });\n"
+                        + "try {\n"
+                        + "  var o = Object.fromEntries([['zz', 1], ['__proto__', 2]]);\n"
+                        + "  var r = called + ' ' + o.zz + ' '"
+                        + " + Object.getOwnPropertyDescriptor(o, '__proto__').value + ' '"
+                        + " + (Object.getPrototypeOf(o) === Object.prototype);\n"
+                        + "} finally { delete Object.prototype.zz; }\n"
+                        + "r",
+                "false 1 2 true");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
