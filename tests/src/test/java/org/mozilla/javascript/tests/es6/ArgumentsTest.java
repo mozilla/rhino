@@ -272,8 +272,7 @@ public class ArgumentsTest {
                         + "  res += ' ' + p;\n"
                         + "res";
 
-        // Utils.assertWithAllModes_ES6("undefined length,name,prototype", code);
-        Utils.assertWithAllModes_ES6("undefined arity,length,name,prototype", code);
+        Utils.assertWithAllModes_ES6("undefined length,name,prototype", code);
         Utils.assertWithAllModes_1_8("undefined length,name,prototype", code);
     }
 
