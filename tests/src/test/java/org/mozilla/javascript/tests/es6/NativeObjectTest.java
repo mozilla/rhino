@@ -639,6 +639,88 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void lookupGetterToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), g = function () {}, o = {};\n"
+                        + "Object.defineProperty(o, s, { get: g });\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "String(o.__lookupGetter__(key) === g)",
+                "true");
+    }
+
+    @Test
+    public void lookupGetterSymbolKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), g = function () {}, o = {};\n"
+                        + "Object.defineProperty(o, s, { get: g });\n"
+                        + "String(o.__lookupGetter__(s) === g) + ' '"
+                        + " + String(o.__lookupGetter__(Object(s)) === g)",
+                "true true");
+    }
+
+    @Test
+    public void lookupSetterToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), f = function (v) {}, o = {};\n"
+                        + "Object.defineProperty(o, s, { set: f });\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "String(o.__lookupSetter__(key) === f)",
+                "true");
+    }
+
+    @Test
+    public void lookupGetterThisNotObjectCoercible() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var n = 0, key = { toString: function () { n++; return 'a'; } };\n"
+                        + "var r = [];\n"
+                        + "try { Object.prototype.__lookupGetter__.call(undefined, key); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "try { Object.prototype.__lookupGetter__.call(null, key); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "r.join(',') + ' ' + n",
+                "TypeError,TypeError 0");
+    }
+
+    @Test
+    public void lookupGetterProxyTrapError() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var p = new Proxy({}, { getOwnPropertyDescriptor: function () {"
+                        + " throw new RangeError('x'); } });\n"
+                        + "try { p.__lookupGetter__('a'); 'no error'; } catch (e) { e.name; }",
+                "RangeError");
+    }
+
+    @Test
+    public void lookupGetterThroughProxyInPrototypeChain() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var g = function () {}, target = {};\n"
+                        + "Object.defineProperty(target, 'a', { get: g, configurable: true });\n"
+                        + "var o = Object.create(new Proxy(target, {}));\n"
+                        + "String(o.__lookupGetter__('a') === g)",
+                "true");
+    }
+
+    @Test
+    public void lookupGetterBuiltInAccessor() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var d = Object.getOwnPropertyDescriptor(Map.prototype, 'size');\n"
+                        + "String(Map.prototype.__lookupGetter__('size') === d.get) + ' '"
+                        + " + typeof ({}).__lookupGetter__('__proto__')",
+                "true function");
+    }
+
+    @Test
+    public void lookupGetterOwnDataPropertyStopsLookup() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var p = {};\n"
+                        + "Object.defineProperty(p, 'a', { get: function () { return 1; } });\n"
+                        + "var o = Object.create(p);\n"
+                        + "Object.defineProperty(o, 'a', { value: 2 });\n"
+                        + "String(o.__lookupGetter__('a'))",
+                "undefined");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
