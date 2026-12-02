@@ -328,9 +328,7 @@ public class AbstractEcmaObjectOperations {
                 Object key =
                         ((Callable) callback).call(cx, scope, Undefined.SCRIPTABLE_UNDEFINED, args);
                 if (keyCoercion == KEY_COERCION.PROPERTY) {
-                    if (!ScriptRuntime.isSymbol(key)) {
-                        key = ScriptRuntime.toString(key);
-                    }
+                    key = ScriptRuntime.toPropertyKey(key);
                 } else {
                     assert keyCoercion == KEY_COERCION.COLLECTION;
                     if ((key instanceof Number)

@@ -875,6 +875,7 @@ public class NativeObject extends ScriptableObject implements Map {
             Scriptable elements = cx.newArray(s, ((List<?>) entry.value()).toArray());
 
             ScriptableObject desc = (ScriptableObject) cx.newObject(f.getDeclarationScope());
+            desc.put("writable", desc, Boolean.TRUE);
             desc.put("enumerable", desc, Boolean.TRUE);
             desc.put("configurable", desc, Boolean.TRUE);
             desc.put("value", desc, elements);
