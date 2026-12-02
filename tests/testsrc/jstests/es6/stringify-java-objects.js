@@ -256,4 +256,11 @@ var expected = {
 var actual = JSON.parse(JSON.stringify(obj));
 assertEquals(expected, actual);
 
+// plain object whose prototype is a Java array or a Java class:
+// those wrappers throw on a missing member instead of returning NOT_FOUND
+var javaArray = java.lang.reflect.Array.newInstance(java.lang.String, 1);
+assertEquals('{}', JSON.stringify(Object.create(javaArray)));
+assertEquals('{"a":{}}', JSON.stringify({a: Object.create(javaArray)}));
+assertEquals('{}', JSON.stringify(Object.create(java.lang.String)));
+
 "success"

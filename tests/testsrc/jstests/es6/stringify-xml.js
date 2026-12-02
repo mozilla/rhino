@@ -90,4 +90,10 @@ var actual = JSON.stringify(obj);
 assertEquals(expected, actual);
 
 
+// plain object whose prototype is XML: a missing property reads as an
+// empty, callable XMLList, so it must not be taken for a toJSON method
+assertEquals('{}', JSON.stringify(Object.create(<a>x</a>)));
+assertEquals('{"a":{}}', JSON.stringify({a: Object.create(<a>x</a>)}));
+assertEquals('{}', JSON.stringify(Object.create(new XMLList())));
+
 "success"
