@@ -139,7 +139,7 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         var lSlot =
                 (Slot<LambdaAccessorDescriptor<ScriptableObject>, Scriptable, ScriptableObject>)
                         slot;
-        return lSlot.getDescriptor().toAccessorSlot();
+        return lSlot.getDescriptor().toAccessorSlot(lSlot);
     }
 
     @Override
@@ -153,14 +153,16 @@ class LambdaAccessorDescriptor<T extends ScriptableObject>
         return slot;
     }
 
-    public CompactSlot3<AccessorDescriptor<T>, Scriptable, T> toAccessorSlot() {
+    public CompactSlot3<AccessorDescriptor<T>, Scriptable, T> toAccessorSlot(
+            Slot<LambdaAccessorDescriptor<T>, Scriptable, T> slot) {
+        var s3 = (Slot3) slot;
         var accessorDesc = new AccessorDescriptor<T>(name, indexOrHash, attributes);
         var newSlot = new CompactSlot3<>(accessorDesc, 0);
         if (getter != null) {
-            accessorDesc.setGetter(newSlot, new FunctionGetter(getter));
+            accessorDesc.setGetter(newSlot, new FunctionGetter(s3.getRawValue2()));
         }
         if (setter != null) {
-            accessorDesc.setSetter(newSlot, new FunctionSetter(setter));
+            accessorDesc.setSetter(newSlot, new FunctionSetter(s3.getRawValue3()));
         }
         return newSlot;
     }
