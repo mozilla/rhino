@@ -173,21 +173,23 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_propertyIsEnumerable(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        // the key is converted before this is converted to an object
+        Object key = ScriptRuntime.toPropertyKey(args.length < 1 ? Undefined.instance : args[0]);
+
         if (cx.getLanguageVersion() >= Context.VERSION_1_8
                 && (thisObj == null || Undefined.isUndefined(thisObj))) {
             throw ScriptRuntime.typeErrorById(
                     "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
         }
 
-        boolean result;
-        Object arg = args.length < 1 ? Undefined.instance : args[0];
         Scriptable so = ScriptRuntime.toObject(s, thisObj);
 
-        if (arg instanceof Symbol) {
-            result = ((SymbolScriptable) so).has((Symbol) arg, so);
-            result = result && isEnumerable((Symbol) arg, thisObj);
+        boolean result;
+        if (ScriptRuntime.isSymbol(key)) {
+            result = ScriptableObject.ensureSymbolScriptable(so).has((Symbol) key, so);
+            result = result && isEnumerable((Symbol) key, so);
         } else {
-            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(arg);
+            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             // When checking if a property is enumerable, a missing property should
             // return "false" instead of
             // throwing an exception.  See: https://github.com/mozilla/rhino/issues/415
