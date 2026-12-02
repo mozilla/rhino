@@ -497,6 +497,61 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void hasOwnToPrimitiveReturningSymbol() {
+        final String code =
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 1;\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "'result = ' + Object.hasOwn(o, key);";
+        Utils.assertWithAllModes_ES6("result = true", code);
+    }
+
+    @Test
+    public void hasOwnSymbolWrapperKey() {
+        final String code =
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 1;\n"
+                        + "'result = ' + Object.hasOwn(o, Object(s));";
+        Utils.assertWithAllModes_ES6("result = true", code);
+    }
+
+    @Test
+    public void hasOwnConvertsKeyOnce() {
+        final String code =
+                "var calls = 0;\n"
+                        + "var key = { toString: function () { calls++; return 'a'; } };\n"
+                        + "var result = Object.hasOwn({ a: 1 }, key);\n"
+                        + "'result = ' + result + ', calls = ' + calls;";
+        Utils.assertWithAllModes_ES6("result = true, calls = 1", code);
+    }
+
+    @Test
+    public void hasOwnPrimitive() {
+        final String code =
+                "'result = ' + Object.hasOwn('ab', '0')\n"
+                        + "  + ' ' + Object.hasOwn('ab', 'charAt')\n"
+                        + "  + ' ' + Object.hasOwn('ab', 'length');";
+        Utils.assertWithAllModes_ES6("result = true false true", code);
+    }
+
+    @Test
+    public void hasOwnUndefinedThrows() {
+        final String code =
+                "try {\n"
+                        + "  Object.hasOwn(undefined, 'a');\n"
+                        + "  'no error';\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}";
+        Utils.assertWithAllModes_ES6("TypeError", code);
+    }
+
+    @Test
+    public void hasOwnLength() {
+        Utils.assertWithAllModes_ES6("length = 2", "'length = ' + Object.hasOwn.length");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";

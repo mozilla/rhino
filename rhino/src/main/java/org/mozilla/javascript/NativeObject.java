@@ -85,7 +85,7 @@ public class NativeObject extends ScriptableObject implements Map {
                         .withMethod(CTOR, "entries", 1, NativeObject::js_entries)
                         .withMethod(CTOR, "fromEntries", 1, NativeObject::js_fromEntries)
                         .withMethod(CTOR, "values", 1, NativeObject::js_values)
-                        .withMethod(CTOR, "hasOwn", 1, NativeObject::js_hasOwn)
+                        .withMethod(CTOR, "hasOwn", 2, NativeObject::js_hasOwn)
                         .withProp(
                                 PROTO,
                                 PROTO_PROPERTY,
@@ -494,9 +494,10 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_hasOwn(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        Object arg = args.length < 1 ? Undefined.instance : args[0];
-        Object propertyName = args.length < 2 ? Undefined.instance : args[1];
-        return AbstractEcmaObjectOperations.hasOwnProperty(cx, arg, propertyName);
+        // the object is converted before the key
+        Scriptable obj = ScriptRuntime.toObject(s, args.length < 1 ? Undefined.instance : args[0]);
+        Object key = ScriptRuntime.toPropertyKey(args.length < 2 ? Undefined.instance : args[1]);
+        return AbstractEcmaObjectOperations.hasOwnProperty(cx, obj, key);
     }
 
     private static Object js_getOwnPropertyNames(
