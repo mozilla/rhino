@@ -287,6 +287,50 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_defineGetterOrSetter(
             Context cx, VarScope scope, boolean isSetter, Object thisObj, Object[] args) {
+        if (cx.getLanguageVersion() < Context.VERSION_ES6) {
+            return js_defineGetterOrSetterLegacy(isSetter, thisObj, args);
+        }
+
+        // 1. Let O be ? ToObject(this value).
+        if (thisObj == null || Undefined.isUndefined(thisObj)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
+        }
+        Scriptable o = ScriptRuntime.toObject(scope, thisObj);
+
+        // 2. If IsCallable(getter) is false, throw a TypeError exception.
+        Object getterOrSetter = args.length < 2 ? Undefined.instance : args[1];
+        if (!(getterOrSetter instanceof Callable)) {
+            throw ScriptRuntime.notFunctionError(getterOrSetter);
+        }
+
+        // 3. Let desc be PropertyDescriptor { [[Get]]: getter, [[Enumerable]]: true,
+        //    [[Configurable]]: true }.
+        var desc =
+                new DescriptorInfo(
+                        Boolean.TRUE,
+                        NOT_FOUND,
+                        Boolean.TRUE,
+                        isSetter ? NOT_FOUND : getterOrSetter,
+                        isSetter ? getterOrSetter : NOT_FOUND,
+                        NOT_FOUND);
+
+        // 4. Let key be ? ToPropertyKey(P).
+        Object key = ScriptRuntime.toPropertyKey(args.length < 1 ? Undefined.instance : args[0]);
+
+        // 5. Perform ? DefinePropertyOrThrow(O, key, desc).
+        ScriptableObject so = ensureScriptableObject(o);
+        if (!so.defineOwnProperty(cx, key, desc)) {
+            throw ScriptRuntime.typeErrorById("msg.define.property.failed", String.valueOf(key));
+        }
+
+        // 6. Return undefined.
+        return Undefined.instance;
+    }
+
+    /** The pre ES6 behavior: no ToPropertyKey, no DefinePropertyOrThrow semantics. */
+    private static Object js_defineGetterOrSetterLegacy(
+            boolean isSetter, Object thisObj, Object[] args) {
         if (args.length < 2 || !(args[1] instanceof Callable)) {
             Object badArg = (args.length >= 2 ? args[1] : Undefined.instance);
             throw ScriptRuntime.notFunctionError(badArg);
