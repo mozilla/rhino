@@ -770,7 +770,7 @@ public class NativeObject extends ScriptableObject implements Map {
         Object items = args.length < 1 ? Undefined.instance : args[0];
         Object callback = args.length < 2 ? Undefined.instance : args[1];
 
-        Map<Object, List<Object>> groups =
+        Hashtable groups =
                 AbstractEcmaObjectOperations.groupBy(
                         cx,
                         s,
@@ -783,15 +783,15 @@ public class NativeObject extends ScriptableObject implements Map {
         NativeObject obj = (NativeObject) cx.newObject(s);
         obj.setPrototype(null);
 
-        for (Map.Entry<Object, List<Object>> entry : groups.entrySet()) {
-            Scriptable elements = cx.newArray(s, entry.getValue().toArray());
+        for (Hashtable.Entry entry : groups) {
+            Scriptable elements = cx.newArray(s, ((List<?>) entry.value()).toArray());
 
             ScriptableObject desc = (ScriptableObject) cx.newObject(f.getDeclarationScope());
             desc.put("enumerable", desc, Boolean.TRUE);
             desc.put("configurable", desc, Boolean.TRUE);
             desc.put("value", desc, elements);
 
-            obj.defineOwnProperty(cx, entry.getKey(), desc);
+            obj.defineOwnProperty(cx, entry.key(), desc);
         }
 
         return obj;

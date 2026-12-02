@@ -13,7 +13,6 @@ import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
 
 import java.io.Serial;
 import java.util.List;
-import java.util.Map;
 
 public class NativeMap extends ScriptableObject {
     @Serial private static final long serialVersionUID = 1171922614280016891L;
@@ -98,7 +97,7 @@ public class NativeMap extends ScriptableObject {
         Object items = args.length < 1 ? Undefined.instance : args[0];
         Object callback = args.length < 2 ? Undefined.instance : args[1];
 
-        Map<Object, List<Object>> groups =
+        Hashtable groups =
                 AbstractEcmaObjectOperations.groupBy(
                         cx,
                         s,
@@ -110,9 +109,9 @@ public class NativeMap extends ScriptableObject {
 
         NativeMap map = (NativeMap) cx.newObject(s, "Map");
 
-        for (Map.Entry<Object, List<Object>> entry : groups.entrySet()) {
-            Scriptable elements = cx.newArray(s, entry.getValue().toArray());
-            map.entries.put(entry.getKey(), elements);
+        for (Hashtable.Entry entry : groups) {
+            Scriptable elements = cx.newArray(s, ((List<?>) entry.value()).toArray());
+            map.entries.put(entry.key(), elements);
         }
 
         return map;
