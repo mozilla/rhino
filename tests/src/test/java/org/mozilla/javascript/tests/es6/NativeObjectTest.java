@@ -374,6 +374,58 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void hasOwnPropertyToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 1;\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "String(o.hasOwnProperty(key))",
+                "true");
+    }
+
+    @Test
+    public void hasOwnPropertyConvertsKeyBeforeThis() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var log = [];\n"
+                        + "var key = { toString: function () { log.push('key'); return 'a'; } };\n"
+                        + "try {\n"
+                        + "  Object.prototype.hasOwnProperty.call(null, key);\n"
+                        + "} catch (e) {\n"
+                        + "  log.push(e.name);\n"
+                        + "}\n"
+                        + "log.join(',')",
+                "key,TypeError");
+    }
+
+    @Test
+    public void hasOwnPropertyKeyErrorBeforeThis() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var key = { toString: function () { throw new RangeError('key'); } };\n"
+                        + "try {\n"
+                        + "  Object.prototype.hasOwnProperty.call(undefined, key);\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}",
+                "RangeError");
+    }
+
+    @Test
+    public void hasOwnPropertyConvertsKeyOnce() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var calls = 0;\n"
+                        + "var key = { toString: function () { calls++; return 'a'; } };\n"
+                        + "var r = ({ a: 1 }).hasOwnProperty(key);\n"
+                        + "calls + ' ' + r",
+                "1 true");
+    }
+
+    @Test
+    public void hasOwnPropertyIndexUsingConsString() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var index = 0;\n" + "String([1].hasOwnProperty(`${index}`))", "true");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
