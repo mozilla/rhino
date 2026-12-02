@@ -363,6 +363,46 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_lookupGetterOrSetter(
             Context cx, VarScope scope, boolean isSetter, Object thisObj, Object[] args) {
+        if (cx.getLanguageVersion() < Context.VERSION_ES6) {
+            return js_lookupGetterOrSetterLegacy(isSetter, thisObj, args);
+        }
+
+        // 1. Let O be ? ToObject(this value).
+        if (thisObj == null || Undefined.isUndefined(thisObj)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
+        }
+        Scriptable o = ScriptRuntime.toObject(scope, thisObj);
+
+        // 2. Let key be ? ToPropertyKey(P).
+        Object key = ScriptRuntime.toPropertyKey(args.length < 1 ? Undefined.instance : args[0]);
+
+        // 3. Repeat,
+        while (o instanceof ScriptableObject) {
+            // a. Let desc be ? O.[[GetOwnProperty]](key).
+            DescriptorInfo desc = ((ScriptableObject) o).getOwnPropertyDescriptor(cx, key);
+
+            // b. If desc is not undefined, then
+            if (desc != null) {
+                // i. If IsAccessorDescriptor(desc) is true, return desc.[[Get]] / desc.[[Set]].
+                if (desc.isAccessorDescriptor()) {
+                    Object getterOrSetter = isSetter ? desc.setter : desc.getter;
+                    return getterOrSetter == NOT_FOUND ? Undefined.instance : getterOrSetter;
+                }
+                // ii. Return undefined.
+                return Undefined.instance;
+            }
+
+            // c. Set O to ? O.[[GetPrototypeOf]]().
+            // d. If O is null, return undefined.
+            o = o.getPrototype();
+        }
+        return Undefined.instance;
+    }
+
+    /** The pre ES6 behavior: no ToPropertyKey, a data property does not stop the lookup. */
+    private static Object js_lookupGetterOrSetterLegacy(
+            boolean isSetter, Object thisObj, Object[] args) {
         if (args.length < 1 || !(thisObj instanceof ScriptableObject)) return Undefined.instance;
 
         ScriptableObject so = (ScriptableObject) thisObj;
