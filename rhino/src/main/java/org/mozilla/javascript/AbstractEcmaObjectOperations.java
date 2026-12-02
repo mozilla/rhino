@@ -4,9 +4,7 @@ import static org.mozilla.javascript.Scriptable.NOT_FOUND;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
@@ -283,9 +281,11 @@ public class AbstractEcmaObjectOperations {
      * @param items
      * @param callback
      * @param keyCoercion
+     * @return the groups in key creation order; the value of each entry is a {@code List<Object>}
+     *     with the elements of the group
      * @see <a href="https://262.ecma-international.org/15.0/#sec-groupby"></a>
      */
-    static Map<Object, List<Object>> groupBy(
+    static Hashtable groupBy(
             Context cx,
             VarScope scope,
             IdFunctionObject f,
@@ -295,7 +295,7 @@ public class AbstractEcmaObjectOperations {
         return groupBy(cx, scope, f.getTag(), f.getFunctionName(), items, callback, keyCoercion);
     }
 
-    static Map<Object, List<Object>> groupBy(
+    static Hashtable groupBy(
             Context cx,
             VarScope scope,
             Object classTag,
@@ -311,8 +311,10 @@ public class AbstractEcmaObjectOperations {
                     "msg.isnt.function", callback, ScriptRuntime.typeof(callback));
         }
 
-        // LinkedHashMap used to preserve key creation order
-        Map<Object, List<Object>> groups = new LinkedHashMap<>();
+        // Hashtable (the store behind NativeMap) keeps the key creation order and compares
+        // keys with SameValueZero. A java.util.Map would use equals(), where a Symbol wrapper
+        // equals its Symbol and a ConsString differs from a String with the same characters.
+        Hashtable groups = new Hashtable();
         final Object iterator = ScriptRuntime.callIterator(items, cx, scope);
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
             double i = 0;
@@ -337,9 +339,18 @@ public class AbstractEcmaObjectOperations {
                     }
                 }
 
-                List<Object> group = groups.computeIfAbsent(key, (k) -> new ArrayList<>());
-                group.add(o);
+                Hashtable.Entry groupEntry = groups.getEntry(key);
+                List<Object> group;
+                if (groupEntry == null) {
+                    group = new ArrayList<>();
+                    groups.put(key, group);
+                } else {
+                    @SuppressWarnings("unchecked")
+                    List<Object> existing = (List<Object>) groupEntry.value();
+                    group = existing;
+                }
 
+                group.add(o);
                 i++;
             }
         }
