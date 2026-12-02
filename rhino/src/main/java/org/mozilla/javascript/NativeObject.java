@@ -159,15 +159,16 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_hasOwnProperty(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        // the key is converted before this is converted to an object
+        Object key = ScriptRuntime.toPropertyKey(args.length < 1 ? Undefined.instance : args[0]);
+
         if (cx.getLanguageVersion() >= Context.VERSION_1_8
                 && (thisObj == null || Undefined.isUndefined(thisObj))) {
             throw ScriptRuntime.typeErrorById(
                     "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
         }
 
-        Object arg = args.length < 1 ? Undefined.instance : args[0];
-
-        return AbstractEcmaObjectOperations.hasOwnProperty(cx, thisObj, arg);
+        return AbstractEcmaObjectOperations.hasOwnProperty(cx, thisObj, key);
     }
 
     private static Object js_propertyIsEnumerable(
