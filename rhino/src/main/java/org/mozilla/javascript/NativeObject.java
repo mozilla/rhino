@@ -537,7 +537,8 @@ public class NativeObject extends ScriptableObject implements Map {
         // interface to admit the new ECMAScript 5 operations?
         Scriptable s2 = getCompatibleObject(cx, s, arg);
         ScriptableObject obj = ensureScriptableObject(s2);
-        Object nameArg = ScriptRuntime.toPropertyKey(args.length < 2 ? Undefined.instance : args[1]);
+        Object nameArg =
+                ScriptRuntime.toPropertyKey(args.length < 2 ? Undefined.instance : args[1]);
         var desc = obj.getOwnPropertyDescriptor(cx, nameArg);
         return desc == null ? Undefined.instance : desc.toObject(f.getDeclarationScope());
     }

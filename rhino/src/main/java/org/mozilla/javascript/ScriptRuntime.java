@@ -1597,11 +1597,11 @@ public class ScriptRuntime {
      * <p>See ECMA 7.1.21 (v11.0).
      */
     public static Object toPropertyKey(Object arg) {
-        // doing this first is a small optimization
-        if (arg instanceof Symbol) {
-            return arg;
+        Object key = toPrimitive(arg, StringClass);
+        if (isSymbol(key)) {
+            return key;
         }
-        return ScriptRuntime.toString(ScriptRuntime.toPrimitive(arg, ScriptRuntime.StringClass));
+        return toString(key);
     }
 
     /**
