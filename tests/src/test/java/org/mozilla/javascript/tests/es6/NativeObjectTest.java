@@ -426,6 +426,77 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void propertyIsEnumerableToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 1;\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "String(o.propertyIsEnumerable(key))",
+                "true");
+    }
+
+    @Test
+    public void propertyIsEnumerableConvertsKeyBeforeThis() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var log = [];\n"
+                        + "var key = { toString: function () { log.push('key'); return 'a'; } };\n"
+                        + "try {\n"
+                        + "  Object.prototype.propertyIsEnumerable.call(null, key);\n"
+                        + "} catch (e) {\n"
+                        + "  log.push(e.name);\n"
+                        + "}\n"
+                        + "log.join(',')",
+                "key,TypeError");
+    }
+
+    @Test
+    public void propertyIsEnumerableKeyErrorBeforeThis() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var key = { toString: function () { throw new RangeError('key'); } };\n"
+                        + "try {\n"
+                        + "  Object.prototype.propertyIsEnumerable.call(undefined, key);\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}",
+                "RangeError");
+    }
+
+    @Test
+    public void propertyIsEnumerableConvertsKeyOnce() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var calls = 0;\n"
+                        + "var key = { toString: function () { calls++; return 'a'; } };\n"
+                        + "var r = ({ a: 1 }).propertyIsEnumerable(key);\n"
+                        + "calls + ' ' + r",
+                "1 true");
+    }
+
+    @Test
+    public void propertyIsEnumerableSymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 1;\n"
+                        + "String(o.propertyIsEnumerable(Object(s)))",
+                "true");
+    }
+
+    @Test
+    public void propertyIsEnumerableNonEnumerableSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "Object.defineProperty(o, s, { value: 1, enumerable: false });\n"
+                        + "String(o.propertyIsEnumerable(s))",
+                "false");
+    }
+
+    @Test
+    public void propertyIsEnumerableSymbolOnPrimitiveThis() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "String(Object.prototype.propertyIsEnumerable.call('ab', Symbol.iterator))",
+                "false");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
