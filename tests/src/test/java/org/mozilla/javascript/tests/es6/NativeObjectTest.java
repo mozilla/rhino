@@ -434,6 +434,79 @@ public class NativeObjectTest {
                 });
     }
 
+    private static final String REDEFINE_INDEX =
+            "function redefine(key) {\n"
+                    + "  var a = [1];\n"
+                    + "  Object.defineProperty(a, key, { value: 2, enumerable: true });\n"
+                    + "  return JSON.stringify([a[0], Object.keys(a)]);\n"
+                    + "}\n"
+                    + "var index = 0;\n";
+
+    @Test
+    public void definePropertyIndexUsingStringKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(REDEFINE_INDEX + "redefine('0')", "[2,[\"0\"]]");
+    }
+
+    @Test
+    public void definePropertyIndexUsingConsString() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                REDEFINE_INDEX + "redefine(index + '')", "[2,[\"0\"]]");
+    }
+
+    @Test
+    public void definePropertyIndexUsingTemplateLiteral() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                REDEFINE_INDEX + "redefine(`${index}`)", "[2,[\"0\"]]");
+    }
+
+    @Test
+    public void definePropertyIndexUsingObjectKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                REDEFINE_INDEX + "redefine({ toString: function () { return '0'; } })",
+                "[2,[\"0\"]]");
+    }
+
+    @Test
+    public void definePropertyConvertsKeyBeforeReadingDescriptor() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var log = [];\n"
+                        + "var key = { toString: function () { log.push('key'); return 'k'; } };\n"
+                        + "var desc = { get value() { log.push('desc'); return 1; } };\n"
+                        + "Object.defineProperty({}, key, desc);\n"
+                        + "log.join(',')",
+                "key,desc");
+    }
+
+    @Test
+    public void definePropertyProxyTrapGetsStringKeyConvertedOnce() {
+        Utils.assertWithAllModes_ES6(
+                "string 1",
+                "var calls = 0, types = [];\n"
+                        + "var key = { toString: function () { calls++; return 'a'; } };\n"
+                        + "var p = new Proxy({}, { defineProperty: function (t, k, d) {\n"
+                        + "  types.push(typeof k); return Reflect.defineProperty(t, k, d);\n"
+                        + "} });\n"
+                        + "Object.defineProperty(p, key, { value: 1 });\n"
+                        + "types.join(',') + ' ' + calls");
+    }
+
+    @Test
+    public void definePropertySymbolKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "Object.defineProperty(o, s, { value: 2 });\n"
+                        + "Object.getOwnPropertyDescriptor(o, s).value",
+                2);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorIndexUsingConsString() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var index = 0;\n"
+                        + "JSON.stringify(Object.getOwnPropertyDescriptor([1], index + ''))",
+                "{\"value\":1,\"writable\":true,\"enumerable\":true,\"configurable\":true}");
+    }
+
     @Test
     public void symbolInObjectLiteral() {
         final String script = "var s = Symbol('foo'); var o = {[s]: 'bar'}; o[s];";
