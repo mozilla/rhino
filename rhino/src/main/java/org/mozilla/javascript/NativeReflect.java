@@ -168,18 +168,9 @@ final class NativeReflect extends ScriptableObject {
         ScriptableObject target = checkTarget(args);
         DescriptorInfo desc = new DescriptorInfo(ScriptableObject.ensureScriptableObject(args[2]));
 
-        Object key = args[1];
-
         try {
-            if (key instanceof Symbol) {
-                return target.defineOwnProperty(cx, key, desc);
-            } else {
-                String propertyKey =
-                        ScriptRuntime.toString(
-                                ScriptRuntime.toPrimitive(key, ScriptRuntime.StringClass));
-                return target.defineOwnProperty(cx, propertyKey, desc);
-            }
-
+            Object key = ScriptRuntime.toPropertyKey(args[1]);
+            return target.defineOwnProperty(cx, key, desc);
         } catch (EcmaError e) {
             return false;
         }

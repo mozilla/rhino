@@ -1581,9 +1581,33 @@ public class ScriptRuntime {
     }
 
     /**
+     * The abstract operation ToPropertyKey takes argument arg (an ECMAScript language value) and
+     * returns either a normal completion containing a property key or a throw completion. It
+     * converts arg to a value that can be used as a property key.
+     *
+     * <p>It performs the following steps when called:
+     *
+     * <pre>
+     *     1. Let key be ? ToPrimitive(arg, string).
+     *     2. If key is a Symbol, then
+     *            a. Return key.
+     *     3. Return ! ToString(key).
+     * </pre>
+     *
+     * <p>See ECMA 7.1.21 (v11.0).
+     */
+    public static Object toPropertyKey(Object arg) {
+        // doing this first is a small optimization
+        if (arg instanceof Symbol) {
+            return arg;
+        }
+        return ScriptRuntime.toString(ScriptRuntime.toPrimitive(arg, ScriptRuntime.StringClass));
+    }
+
+    /**
      * If "arg" is a "canonical numeric index," which means any number constructed from a string
      * that doesn't have extra whitespace or non-standard formatting, return it -- otherwise return
-     * an empty option. Defined in ECMA 7.1.21.
+     * an empty option. Defined in ECMA 7.1.23.
      */
     public static Optional<Double> canonicalNumericIndexString(String arg) {
         if ("-0".equals(arg)) {
