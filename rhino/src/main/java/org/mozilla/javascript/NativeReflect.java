@@ -166,10 +166,10 @@ final class NativeReflect extends ScriptableObject {
         }
 
         ScriptableObject target = checkTarget(args);
-        DescriptorInfo desc = new DescriptorInfo(ScriptableObject.ensureScriptableObject(args[2]));
-
         try {
             Object key = ScriptRuntime.toPropertyKey(args[1]);
+            DescriptorInfo desc =
+                    new DescriptorInfo(ScriptableObject.ensureScriptableObject(args[2]));
             return target.defineOwnProperty(cx, key, desc);
         } catch (EcmaError e) {
             return false;
@@ -190,10 +190,11 @@ final class NativeReflect extends ScriptableObject {
         ScriptableObject target = checkTarget(args);
 
         if (args.length > 1) {
-            if (ScriptRuntime.isSymbol(args[1])) {
-                return ScriptableObject.deleteProperty(target, (Symbol) args[1]);
+            Object key = ScriptRuntime.toPropertyKey(args[1]);
+            if (ScriptRuntime.isSymbol(key)) {
+                return ScriptableObject.deleteProperty(target, (Symbol) key);
             }
-            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(args[1]);
+            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
                 return ScriptableObject.deleteProperty(target, soi.index);
             }
@@ -226,10 +227,11 @@ final class NativeReflect extends ScriptableObject {
                 (args.length > 2 && args[2] instanceof Scriptable) ? (Scriptable) args[2] : target;
 
         Object prop;
-        if (ScriptRuntime.isSymbol(args[1])) {
-            prop = ScriptableObject.getSuperProperty(target, receiver, (Symbol) args[1]);
+        Object key = ScriptRuntime.toPropertyKey(args[1]);
+        if (ScriptRuntime.isSymbol(key)) {
+            prop = ScriptableObject.getSuperProperty(target, receiver, (Symbol) key);
         } else {
-            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(args[1]);
+            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
                 prop = ScriptableObject.getSuperProperty(target, receiver, soi.index);
             } else {
@@ -255,12 +257,7 @@ final class NativeReflect extends ScriptableObject {
         ScriptableObject target = checkTarget(args);
 
         if (args.length > 1) {
-            if (ScriptRuntime.isSymbol(args[1])) {
-                var desc = target.getOwnPropertyDescriptor(cx, args[1]);
-                return desc == null ? Undefined.SCRIPTABLE_UNDEFINED : desc.toObject(s);
-            }
-
-            var desc = target.getOwnPropertyDescriptor(cx, ScriptRuntime.toString(args[1]));
+            var desc = target.getOwnPropertyDescriptor(cx, ScriptRuntime.toPropertyKey(args[1]));
             return desc == null ? Undefined.SCRIPTABLE_UNDEFINED : desc.toObject(s);
         }
         return Undefined.SCRIPTABLE_UNDEFINED;
@@ -295,11 +292,12 @@ final class NativeReflect extends ScriptableObject {
         ScriptableObject target = checkTarget(args);
 
         if (args.length > 1) {
-            if (ScriptRuntime.isSymbol(args[1])) {
-                return ScriptableObject.hasProperty(target, (Symbol) args[1]);
+            Object key = ScriptRuntime.toPropertyKey(args[1]);
+            if (ScriptRuntime.isSymbol(key)) {
+                return ScriptableObject.hasProperty(target, (Symbol) key);
             }
 
-            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(args[1]);
+            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
                 return ScriptableObject.hasProperty(target, soi.index);
             }
@@ -390,6 +388,8 @@ final class NativeReflect extends ScriptableObject {
             return true;
         }
 
+        Object key = ScriptRuntime.toPropertyKey(args[1]);
+
         // A missing value must be treated as undefined
         final Object value = args.length > 2 ? args[2] : Undefined.instance;
 
@@ -404,10 +404,10 @@ final class NativeReflect extends ScriptableObject {
         // returns true would wrongly return false).
         if (receiver != target) {
             if (target instanceof NativeProxy) {
-                if (ScriptRuntime.isSymbol(args[1])) {
-                    target.put((Symbol) args[1], receiver, value);
+                if (ScriptRuntime.isSymbol(key)) {
+                    target.put((Symbol) key, receiver, value);
                 } else {
-                    StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(args[1]);
+                    StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
                     if (soi.stringId == null) {
                         target.put(soi.index, receiver, value);
                     } else {
@@ -417,17 +417,17 @@ final class NativeReflect extends ScriptableObject {
                 return true;
             }
 
-            AbstractEcmaObjectOperations.ordinarySet(cx, s, target, args[1], args[2], receiver);
+            AbstractEcmaObjectOperations.ordinarySet(cx, s, target, key, args[2], receiver);
             return true;
         }
 
         // receiver == target (or target has no own property P):
         // delegate to [[Set]] on the receiver, which correctly fires any proxy
         // set trap when receiver/target is a Proxy.
-        if (ScriptRuntime.isSymbol(args[1])) {
-            target.put((Symbol) args[1], receiver, value);
+        if (ScriptRuntime.isSymbol(key)) {
+            target.put((Symbol) key, receiver, value);
         } else {
-            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(args[1]);
+            StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
                 target.put(soi.index, receiver, value);
             } else {

@@ -500,6 +500,34 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void definePropertyToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "Object.defineProperty(o, key, { value: 3 });\n"
+                        + "Object.getOwnPropertyDescriptor(o, key).value",
+                3);
+    }
+
+    @Test
+    public void definePropertySymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "Object.defineProperty(o, Object(s), { value: 7 });\n"
+                        + "o[s] + ' ' + Object.getOwnPropertySymbols(o).length",
+                "7 1");
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorSymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "o[s] = 8;\n"
+                        + "String(Object.getOwnPropertyDescriptor(o, Object(s)).value)",
+                "8");
+    }
+
+    @Test
     public void getOwnPropertyDescriptorIndexUsingConsString() {
         assertWithAllModes_StrictAndNonStrict_ES6(
                 "var index = 0;\n"
