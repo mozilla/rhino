@@ -1,5 +1,5 @@
 load("@contrib_rules_jvm//java:defs.bzl", "JUNIT5_DEPS", "java_junit5_test", "java_test_suite")
-load("@rules_java//java:defs.bzl", "java_library")
+load("@rules_java//java:defs.bzl", "java_binary", "java_library")
 load("//bazel:errorprone.bzl", "TEST_OPTS")
 load("//bazel:sharded_test.bzl", "sharded_parameterized_test")
 
@@ -48,6 +48,14 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# Local replacements for test262 harness files that use syntax Rhino does not
+# support; see Test262SuiteTest.HARNESS_OVERRIDES.
+filegroup(
+    name = "test262_harness_overrides",
+    srcs = glob(["testsrc/test262-harness-overrides/**"]),
+    visibility = ["//visibility:public"],
+)
+
 # Because the legacy test code here wasn't designed with Bazel in mind,
 # this rule picks up any test classes required by other tests that end in
 # "Test.java", plus a few other files, so that the java_test_suite rule
@@ -56,8 +64,10 @@ java_library(
     name = "rhino-tests-lib",
     srcs = [
         "src/test/java/org/mozilla/javascript/testing/TestErrorReporter.java",
+        "src/test/java/org/mozilla/javascript/tests/AsyncAgentHost.java",
         "src/test/java/org/mozilla/javascript/tests/DoctestsTest.java",
         "src/test/java/org/mozilla/javascript/tests/ParserTest.java",
+        "src/test/java/org/mozilla/javascript/tests/Test262Support.java",
     ] + glob([
         "src/test/java/org/mozilla/javascript/tests/type_info/**/*.java",
         "src/test/java/org/mozilla/javascript/tests/commonjs/**/*.java",
@@ -86,6 +96,7 @@ java_test_suite(
         ["src/test/java/**/*.java"],
         exclude = [
             "src/test/java/org/mozilla/javascript/tests/MozillaSuiteTest.java",
+            "src/test/java/org/mozilla/javascript/tests/RunTest262.java",
             "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
             "src/test/java/org/mozilla/javascript/tests/Test262UnexpectedlyPassingTest.java",
             "src/test/java/org/mozilla/javascript/sourcemap/SourceMapSpecSuiteTest.java",
@@ -174,10 +185,15 @@ test_suite(
     name = "Test262SuiteTest",
     tests = sharded_parameterized_test(
         name = "Test262SuiteTest",
-        # "small" will result in build timeouts on GitHub Actions runners
+        # The default ("medium") timeout is not enough, since async tests that hit
+        # engine gaps burn their full $DONE deadline (30s) in every variant
         size = "medium",
+        timeout = "long",
         srcs = ["src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java"],
-        data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+        data = [
+            "testsrc/test262.properties",
+            ":test262_harness_overrides",
+        ] + glob(["test262/**"]),
         jvm_flags = [
             "-Xmx1g",
         ],
@@ -204,10 +220,16 @@ test_suite(
     tags = ["manual"],
     tests = sharded_parameterized_test(
         name = "Test262SuiteValidationTest",
-        # "small" will result in build timeouts on GitHub Actions runners
+        # "small" will result in build timeouts on GitHub Actions runners, and
+        # "medium" is not enough either, since async tests that hit engine gaps
+        # burn their full $DONE deadline (30s) in every variant
         size = "medium",
+        timeout = "long",
         srcs = ["src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java"],
-        data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+        data = [
+            "testsrc/test262.properties",
+            ":test262_harness_overrides",
+        ] + glob(["test262/**"]),
         jvm_flags = [
             "-Xmx1g",
             "-DvalidateTest262properties=true",
@@ -227,6 +249,33 @@ test_suite(
     ),
 )
 
+# Development tool for diagnosing individual test262 failures: runs a single
+# test file the same way Test262SuiteTest does. Invoked via tests/run_test262.sh.
+java_binary(
+    name = "run_test262",
+    srcs = [
+        "src/test/java/org/mozilla/javascript/tests/RunTest262.java",
+        "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
+    ],
+    data = [
+        "testsrc/test262.properties",
+        ":test262_harness_overrides",
+    ] + glob(["test262/**"]),
+    jvm_flags = [
+        "-Xmx1g",
+    ],
+    main_class = "org.mozilla.javascript.tests.RunTest262",
+    deps = [
+        ":rhino-tests-lib",
+        "//rhino",
+        "//rhino-tools",
+        "//testutils",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+        "@maven//:org_junit_jupiter_junit_jupiter_params",
+        "@maven//:org_yaml_snakeyaml",
+    ],
+)
+
 # Needs its own target (and thus exclusion from rhino-tests above) because
 # loading Test262SuiteTest requires the test262 tree in the runfiles.
 java_junit5_test(
@@ -236,7 +285,10 @@ java_junit5_test(
         "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
         "src/test/java/org/mozilla/javascript/tests/Test262UnexpectedlyPassingTest.java",
     ],
-    data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+    data = [
+        "testsrc/test262.properties",
+        ":test262_harness_overrides",
+    ] + glob(["test262/**"]),
     jvm_flags = [
         "-Xmx1g",
     ],
