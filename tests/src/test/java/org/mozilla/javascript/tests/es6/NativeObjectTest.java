@@ -784,6 +784,62 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void groupByToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k');\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "var o = Object.groupBy([1, 2], function () { return key; });\n"
+                        + "String(Object.getOwnPropertySymbols(o)[0] === s) + ' ' + o[s]",
+                "true 1,2");
+    }
+
+    @Test
+    public void groupBySymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k');\n"
+                        + "var o = Object.groupBy([1, 2], function (v) { return v === 1 ? Object(s) : s; });\n"
+                        + "String(Object.getOwnPropertySymbols(o)[0] === s) + ' ' + o[s]"
+                        + " + ' ' + Object.getOwnPropertySymbols(o).length"
+                        + " + ' ' + Object.keys(o).length",
+                "true 1,2 1 0");
+    }
+
+    @Test
+    public void groupByPropertiesAreWritable() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var d = Object.getOwnPropertyDescriptor("
+                        + "Object.groupBy([1], function () { return 'a'; }), 'a');\n"
+                        + "[d.writable, d.enumerable, d.configurable].join(' ')",
+                "true true true");
+    }
+
+    @Test
+    public void groupByConvertsKeyOncePerElement() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var n = 0, key = { toString: function () { n++; return 'a'; } };\n"
+                        + "var o = Object.groupBy([1, 2], function () { return key; });\n"
+                        + "n + ' ' + Object.keys(o) + ' ' + o.a",
+                "2 a 1,2");
+    }
+
+    @Test
+    public void groupByKeyErrorClosesIterator() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var closed = false;\n"
+                        + "var it = { [Symbol.iterator]: function () { return {\n"
+                        + "  next: function () { return { done: false, value: 1 }; },\n"
+                        + "  return: function () { closed = true; return {}; } }; } };\n"
+                        + "var r;\n"
+                        + "try {\n"
+                        + "  Object.groupBy(it, function () {"
+                        + " return { toString: function () { throw new RangeError('x'); } }; });\n"
+                        + "  r = 'no error';\n"
+                        + "} catch (e) { r = e.name; }\n"
+                        + "r + ' ' + closed",
+                "RangeError true");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
