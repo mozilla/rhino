@@ -552,6 +552,93 @@ public class NativeObjectTest {
     }
 
     @Test
+    public void defineGetterToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "o.__defineGetter__(key, function () { return 9; });\n"
+                        + "String(o[s])",
+                "9");
+    }
+
+    @Test
+    public void defineGetterSymbolWrapperKey() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var s = Symbol('k'), o = {};\n"
+                        + "o.__defineGetter__(Object(s), function () { return 9; });\n"
+                        + "String(o[s])",
+                "9");
+    }
+
+    @Test
+    public void defineGetterArrayIndex() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var a = [1];\n"
+                        + "a.__defineGetter__(0, function () { return 9; });\n"
+                        + "a[0] + ' ' + Object.keys(a) + ' ' + a.length",
+                "9 0 1");
+    }
+
+    @Test
+    public void defineGetterNonExtensible() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "try {\n"
+                        + "  Object.preventExtensions({}).__defineGetter__('a', function () {});\n"
+                        + "  'no error';\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}",
+                "TypeError");
+    }
+
+    @Test
+    public void defineGetterNonConfigurable() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var o = {};\n"
+                        + "Object.defineProperty(o, 'a', { value: 1 });\n"
+                        + "try {\n"
+                        + "  o.__defineGetter__('a', function () {});\n"
+                        + "  'no error';\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}",
+                "TypeError");
+    }
+
+    @Test
+    public void defineGetterProxyReturnsFalse() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var p = new Proxy({}, { defineProperty: function () { return false; } });\n"
+                        + "try {\n"
+                        + "  p.__defineGetter__('a', function () {});\n"
+                        + "  'no error';\n"
+                        + "} catch (e) {\n"
+                        + "  e.name;\n"
+                        + "}",
+                "TypeError");
+    }
+
+    @Test
+    public void defineSetterToPrimitiveReturningSymbol() {
+        assertWithAllModes_StrictAndNonStrict_ES6(
+                "var v, s = Symbol('k'), o = {};\n"
+                        + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                        + "o.__defineSetter__(key, function (x) { v = x; });\n"
+                        + "o[s] = 3;\n"
+                        + "String(v)",
+                "3");
+    }
+
+    @Test
+    public void defineGetterLegacyVersionIgnoresNonExtensible() {
+        Utils.assertWithAllModes_1_8(
+                "undefined",
+                "var o = Object.preventExtensions({});\n"
+                        + "o.__defineGetter__('a', function () { return 1; });\n"
+                        + "String(o.a)");
+    }
+
+    @Test
     public void issue943Realm() {
         final String script =
                 "realm.Object.getOwnPropertyDescriptor(realm.Object, 'getOwnPropertyDescriptor').__proto__ === ({}).__proto__;";
