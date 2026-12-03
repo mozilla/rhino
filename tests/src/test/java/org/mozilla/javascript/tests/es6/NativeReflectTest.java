@@ -1304,4 +1304,71 @@ public class NativeReflectTest {
                 "true false",
                 SYMBOL_KEY + "o[s] = 6;\n" + "Reflect.deleteProperty(o, key) + ' ' + (s in o)");
     }
+
+    @Test
+    public void hasWithoutPropertyKey() {
+        String js =
+                "Reflect.has({ undefined: 1 }) + ' '"
+                        + " + Reflect.has(Object.create({ undefined: 1 })) + ' '"
+                        + " + Reflect.has({})";
+        Utils.assertWithAllModes_ES6("true true false", js);
+    }
+
+    @Test
+    public void getWithoutPropertyKey() {
+        String js =
+                "var o = { undefined: 1 }, g = { get undefined() { return this === g; } };\n"
+                        + "Reflect.get(o) + ' ' + Reflect.get(g) + ' ' + Reflect.get({})";
+        Utils.assertWithAllModes_ES6("1 true undefined", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorWithoutPropertyKey() {
+        String js =
+                "var d = Reflect.getOwnPropertyDescriptor({ undefined: 1 });\n"
+                        + "d.value + ' ' + d.writable + ' ' + Reflect.getOwnPropertyDescriptor({})";
+        Utils.assertWithAllModes_ES6("1 true undefined", js);
+    }
+
+    @Test
+    public void deletePropertyWithoutPropertyKey() {
+        String js =
+                "var o = { undefined: 1 };\n"
+                        + "Reflect.deleteProperty(o) + ' ' + o.hasOwnProperty('undefined') + ' '"
+                        + " + Reflect.deleteProperty(Object.freeze({}))";
+        Utils.assertWithAllModes_ES6("true false true", js);
+    }
+
+    @Test
+    public void setWithoutPropertyKey() {
+        String js =
+                "var o = {}, v = 'not called', s = { set undefined(x) { v = typeof x; } };\n"
+                        + "Reflect.set(o) + ' ' + o.hasOwnProperty('undefined') + ' ' + o.undefined"
+                        + " + ' ' + Reflect.set(s) + ' ' + v";
+        Utils.assertWithAllModes_ES6("true true undefined true undefined", js);
+    }
+
+    @Test
+    public void withoutPropertyKeyProxyTraps() {
+        String js =
+                "var keys = [];\n"
+                        + "var p = new Proxy({}, {\n"
+                        + "  has: function (t, k) { keys.push(typeof k + ':' + k); return false; },\n"
+                        + "  get: function (t, k) { keys.push(typeof k + ':' + k); },\n"
+                        + "  set: function (t, k) { keys.push(typeof k + ':' + k); return true; },\n"
+                        + "  getOwnPropertyDescriptor: function (t, k) { keys.push(typeof k + ':' + k); }\n"
+                        + "});\n"
+                        + "Reflect.has(p); Reflect.get(p); Reflect.set(p); Reflect.getOwnPropertyDescriptor(p);\n"
+                        + "keys.join()";
+        Utils.assertWithAllModes_ES6(
+                "string:undefined,string:undefined,string:undefined,string:undefined", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorProxyTrapReturnsUndefined() {
+        String js =
+                "var p = new Proxy({}, { getOwnPropertyDescriptor: function () {} });\n"
+                        + "Reflect.getOwnPropertyDescriptor(p, 'a') + ' ' + Object.getOwnPropertyDescriptor(p, 'a')";
+        Utils.assertWithAllModes_ES6("undefined undefined", js);
+    }
 }
