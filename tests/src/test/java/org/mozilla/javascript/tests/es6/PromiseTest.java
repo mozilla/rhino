@@ -7,7 +7,11 @@
  */
 package org.mozilla.javascript.tests.es6;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.testutils.Utils;
 
 public class PromiseTest {
@@ -92,5 +96,28 @@ public class PromiseTest {
                         + "  e instanceof TypeError && e.message.includes('Expected argument of type object');"
                         + "}";
         Utils.assertWithAllModes_ES6(true, script);
+    }
+
+    @Test
+    public void allSettledStatus() {
+        final String script =
+                "var r;\n"
+                        + "Promise.allSettled([Promise.resolve(1), Promise.reject(2)])"
+                        + ".then(function (results) {\n"
+                        + "  r = JSON.stringify(results) + ' '"
+                        + " + results.filter(function (x) { return x.status === 'rejected'; }).length;\n"
+                        + "});\n";
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initStandardObjects();
+                    cx.evaluateString(scope, script, "test.js", 1, null);
+                    cx.processMicrotasks();
+                    assertEquals(
+                            "[{\"status\":\"fulfilled\",\"value\":1},"
+                                    + "{\"status\":\"rejected\",\"reason\":2}] 1",
+                            cx.evaluateString(scope, "r", "test.js", 1, null));
+                    return null;
+                });
     }
 }
