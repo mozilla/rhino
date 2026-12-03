@@ -963,7 +963,7 @@ public class NativePromise extends ScriptableObject {
                             1,
                             (cx, scope, thisObj, args) -> {
                                 Scriptable result = cx.newObject(scope);
-                                result.put("status", result, " rejected");
+                                result.put("status", result, "rejected");
                                 result.put(
                                         "reason",
                                         result,
