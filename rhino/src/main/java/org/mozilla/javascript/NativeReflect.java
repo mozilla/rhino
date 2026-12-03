@@ -168,13 +168,11 @@ final class NativeReflect extends ScriptableObject {
         ScriptableObject target = checkTarget(args);
         Object key = ScriptRuntime.toPropertyKey(args[1]);
         DescriptorInfo desc = new DescriptorInfo(ScriptableObject.ensureScriptableObject(args[2]));
+        // ToPropertyDescriptor throws for a non-callable getter or setter
+        // and for a descriptor that is both a data and an accessor descriptor
+        ScriptableObject.checkPropertyDefinition(desc);
 
-        try {
-            return target.defineOwnProperty(cx, key, desc);
-        } catch (EcmaError e) {
-            return false;
-        }
-    }
+        return AbstractEcmaObjectOperations.defineOwnPropertyOrFalse(cx, target, key, desc);    }
 
     /**
      * see <a href="https://262.ecma-international.org/12.0/#sec-reflect.deleteproperty">28.1.4

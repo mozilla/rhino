@@ -1022,6 +1022,21 @@ class NativeProxy extends ScriptableObject {
          *         i. If Desc has a [[Writable]] field and Desc.[[Writable]] is false, throw a TypeError exception.
          * 17. Return true.
          */
+        return defineOwnPropertyImpl(cx, id, desc, false);
+    }
+
+    /**
+     * Like {@link #defineOwnProperty(Context, Object, DescriptorInfo)}, but when there is no trap
+     * and the target can't define the property, returns false instead of throwing.
+     *
+     * @see AbstractEcmaObjectOperations#defineOwnPropertyOrFalse
+     */
+    boolean defineOwnPropertyOrFalse(Context cx, Object id, DescriptorInfo desc) {
+        return defineOwnPropertyImpl(cx, id, desc, true);
+    }
+
+    private boolean defineOwnPropertyImpl(
+            Context cx, Object id, DescriptorInfo desc, boolean failureAsFalse) {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_DEFINE_PROPERTY);
@@ -1071,6 +1086,9 @@ class NativeProxy extends ScriptableObject {
             return true;
         }
 
+        if (failureAsFalse) {
+            return AbstractEcmaObjectOperations.defineOwnPropertyOrFalse(cx, target, id, desc);
+        }
         return target.defineOwnProperty(cx, id, desc);
     }
 

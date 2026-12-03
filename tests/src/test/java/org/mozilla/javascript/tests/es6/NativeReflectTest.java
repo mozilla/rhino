@@ -429,6 +429,99 @@ public class NativeReflectTest {
     }
 
     @Test
+    public void definePropertyInvalidDescriptorThrows() {
+        String js =
+                "var f = function () {}, r = [];\n"
+                        + "[{ get: f, value: 1 }, { get: 1 }, { set: {} }, { writable: true, set: f }]"
+                        + ".forEach(function (d) {\n"
+                        + "  try { Reflect.defineProperty({}, 'p', d); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',') + ' ' + Reflect.defineProperty({}, 'p', { get: undefined })";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError,TypeError true", js);
+    }
+
+    @Test
+    public void definePropertyInvalidDescriptorThrowsBeforeDefining() {
+        String js =
+                "var calls = 0, r = [];\n"
+                        + "var p = new Proxy({}, { defineProperty: function () { calls++; return true; } });\n"
+                        + "try { Reflect.defineProperty(Object.preventExtensions({}), 'p', { get: 1 });"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty(p, 'p', { get: 1 }); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "r.join(',') + ' ' + calls";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError 0", js);
+    }
+
+    @Test
+    public void definePropertyProxyInvariantViolationThrows() {
+        String js =
+                "var trap = { defineProperty: function () { return true; } }, r = [];\n"
+                        + "try { Reflect.defineProperty("
+                        + "new Proxy(Object.preventExtensions({}), trap), 'p', {}); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty(new Proxy({}, trap), 'p', { configurable: false });"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyProxyTrapErrorThrows() {
+        String js =
+                "var r = [], rp = Proxy.revocable({}, {});\n"
+                        + "rp.revoke();\n"
+                        + "[new Proxy({}, { defineProperty: function () { return null.x; } }),\n"
+                        + " new Proxy({}, { defineProperty: 1 }),\n"
+                        + " rp.proxy].forEach(function (p) {\n"
+                        + "  try { Reflect.defineProperty(p, 'p', {}); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyProxyWithoutTrap() {
+        String js =
+                "var o = {};\n"
+                        + "Object.defineProperty(o, 'p', { value: 1 });\n"
+                        + "var inner = new Proxy(Object.preventExtensions({}),"
+                        + " { defineProperty: function () { return true; } });\n"
+                        + "var r = Reflect.defineProperty(new Proxy(Object.preventExtensions({}), {}), 'p', {})\n"
+                        + "  + ' ' + Reflect.defineProperty(new Proxy(o, {}), 'p', { value: 2 })\n"
+                        + "  + ' ' + Reflect.defineProperty(new Proxy({}, {}), 'p', { value: 2 });\n"
+                        + "try { Reflect.defineProperty(new Proxy(inner, {}), 'p', {}); r += ' no error'; }"
+                        + " catch (e) { r += ' ' + e.name; }\n"
+                        + "r";
+        Utils.assertWithAllModes_ES6("false false true TypeError", js);
+    }
+
+    @Test
+    public void definePropertyArrayLengthRangeErrorThrows() {
+        String js =
+                "try { Reflect.defineProperty([], 'length', { value: -1 }); 'no error'; }"
+                        + " catch (e) { e.name; }";
+        Utils.assertWithAllModes_ES6("RangeError", js);
+    }
+
+    @Test
+    public void definePropertyFailureReturnsFalse() {
+        String js =
+                "var o = {}, a = [], b = [];\n"
+                        + "Object.defineProperty(o, 'p', { value: 1 });\n"
+                        + "Object.defineProperty(a, 'length', { writable: false });\n"
+                        + "Object.defineProperty(b, 'length', { writable: false });\n"
+                        + "[Reflect.defineProperty(Object.preventExtensions({}), 'p', {}),\n"
+                        + " Reflect.defineProperty(o, 'p', { value: 2 }),\n"
+                        + " Reflect.defineProperty(a, 'length', { value: 2 }),\n"
+                        + " Reflect.defineProperty(b, '0', { value: 1 }),\n"
+                        + " Reflect.defineProperty(new Int8Array(1), '5', { value: 1 })].join(' ')";
+        Utils.assertWithAllModes_ES6("false false false false false", js);
+    }
+
+    @Test
     public void deleteProperty() {
         String js =
                 "var o = { p: 42 };\n"

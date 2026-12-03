@@ -403,6 +403,32 @@ public class AbstractEcmaObjectOperations {
     }
 
     /**
+     * Calls O.[[DefineOwnProperty]](key, desc) and returns its result, as Reflect.defineProperty
+     * needs it.
+     *
+     * <p>The spec returns false when the property can't be defined. Rhino's objects throw a
+     * TypeError instead (that's what Object.defineProperty needs), so that TypeError becomes
+     * false here. Other errors, such as the RangeError for an invalid array length, are thrown.
+     *
+     * <p>A Proxy is not handled by the catch: errors from its trap and from its invariant checks
+     * have to be thrown. Only when it has no trap and forwards to its target does the target's
+     * failure become false.
+     */
+    static boolean defineOwnPropertyOrFalse(Context cx, ScriptableObject o, Object key, DescriptorInfo desc) {
+        if (o instanceof NativeProxy) {
+            return ((NativeProxy) o).defineOwnPropertyOrFalse(cx, key, desc);
+        }
+        try {
+            return o.defineOwnProperty(cx, key, desc);
+        } catch (EcmaError e) {
+            if ("TypeError".equals(e.getName())) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    /**
      * IsCompatiblePropertyDescriptor ( Extensible, Desc, Current )
      *
      * <p><a
