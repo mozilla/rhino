@@ -45,6 +45,12 @@ public class Bootstrapper {
                     "(Ljava/lang/invoke/MethodHandles$Lookup;"
                             + "Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;");
 
+    /**
+     * The number of invocations a call site caches. A call site relinked more often than this is
+     * unstable, and is linked to the generic invocation from {@link DefaultLinker}.
+     */
+    static final int MAX_CHAIN_LENGTH = 4;
+
     private static final DynamicLinker linker;
 
     static {
@@ -60,7 +66,9 @@ public class Bootstrapper {
         CompositeTypeBasedGuardingDynamicLinker typeLinker =
                 new CompositeTypeBasedGuardingDynamicLinker(
                         Arrays.asList(
+                                new NameLinker(),
                                 new ConstAwareLinker(),
+                                new PropertyLinker(),
                                 new BooleanLinker(),
                                 new IntegerLinker(),
                                 new DoubleLinker(),
@@ -68,8 +76,10 @@ public class Bootstrapper {
                                 new ConsStringLinker(),
                                 new NativeArrayLinker(),
                                 new BaseFunctionLinker()));
+        // Name assignments may have a null receiver, which the type based linkers never see.
         // Add the default linker, which can link anything no matter what.
-        factory.setPrioritizedLinkers(typeLinker, new DefaultLinker());
+        factory.setPrioritizedLinkers(new NameSetLinker(), typeLinker, new DefaultLinker());
+        factory.setUnstableRelinkThreshold(MAX_CHAIN_LENGTH);
         linker = factory.createLinker();
     }
 
@@ -92,11 +102,22 @@ public class Bootstrapper {
         Operation op = parseOperation(name);
 
         // ChainedCallSite lets a call site have a few options for complex situations.
-        // It caches up to eight invocations, so that we can quickly select the best
+        // It caches up to MAX_CHAIN_LENGTH invocations, so that we can quickly select the best
         // implementation in situations where the same call site is invoked in different
-        // contexts.
-        return linker.link(
-                new ChainedCallSite(dedupDesc(new CallSiteDescriptor(LOOKUP, op, mType))));
+        // contexts. Once it has been relinked more often than that, the linkers treat it as
+        // unstable and link it to the generic implementation.
+        return linker.link(new RhinoCallSite(dedupDesc(new CallSiteDescriptor(LOOKUP, op, mType))));
+    }
+
+    private static final class RhinoCallSite extends ChainedCallSite {
+        RhinoCallSite(CallSiteDescriptor descriptor) {
+            super(descriptor);
+        }
+
+        @Override
+        protected int getMaxChainLength() {
+            return MAX_CHAIN_LENGTH;
+        }
     }
 
     private static CallSiteDescriptor dedupDesc(CallSiteDescriptor desc) {

@@ -6,9 +6,10 @@
 
 package org.mozilla.javascript.xmlimpl;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.startingWith;
 
-import org.mozilla.javascript.BuiltInSlot;
 import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.JSFunction;
@@ -25,21 +26,20 @@ final class QName extends ScriptableObject {
 
     private static final String QNAME_TAG = "QName";
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<QName> DESCRIPTOR;
 
-    private static final SlotMapDescriptor<QName> INSTANCE_DESCRIPTOR =
-            new SlotMapDescriptor.Builder<QName>()
-                    .withSlot(
-                            new BuiltInSlot.Descriptor<>("localName", QName::getLocalName),
+    private static final SlotMapDescriptor<Scriptable, QName> INSTANCE_DESCRIPTOR =
+            startingWith(
+                            builtInDesc("localName", QName::getLocalName, PERMANENT | READONLY),
                             PERMANENT | READONLY)
                     .withSlot(
-                            new BuiltInSlot.Descriptor<>("uri", QName::getURI),
+                            builtInDesc("uri", QName::getURI, PERMANENT | READONLY),
                             PERMANENT | READONLY)
                     .build();
 
     static {
         DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<QName>(
                                 QNAME_TAG, 0, QName::js_constructorCall, QName::js_constructor)
                         .withMethod(PROTO, "toString", 0, QName::js_toString)
                         .withMethod(PROTO, "toSource", 0, QName::js_toSource)
@@ -87,12 +87,12 @@ final class QName extends ScriptableObject {
         rv.prototype = prototype;
         rv.setPrototype(prototype);
         rv.delegate = delegate;
-        rv.createNSProps();
+        rv.createNSProps(scope);
         return rv;
     }
 
-    private void createNSProps() {
-        INSTANCE_DESCRIPTOR.installMap(this);
+    private void createNSProps(VarScope scope) {
+        INSTANCE_DESCRIPTOR.installMap(scope, this);
     }
 
     private static Object getLocalName(QName qn, Scriptable start) {

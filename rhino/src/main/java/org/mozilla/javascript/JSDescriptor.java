@@ -1,5 +1,9 @@
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.ScriptableObject.CONST;
+import static org.mozilla.javascript.ScriptableObject.LEGACY_CONST;
+import static org.mozilla.javascript.ScriptableObject.PERMANENT;
+
 import java.io.IOException;
 import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
@@ -8,6 +12,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -44,6 +49,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
     public List<JSDescriptor<JSFunction>> nestedFunctions;
     private final String[] paramAndVarNames;
     private final boolean[] paramIsConst;
+    private final boolean[] paramIsLet;
     private final int flags;
     private final String sourceFile;
     private volatile SourceCodeProvider sourceCodeProvider;
@@ -57,6 +63,10 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
     private final SecurityController securityController;
     private final Object securityDomain;
     private final int functionType;
+    private final boolean activationHasArgumentsObject;
+
+    private transient volatile CompactDescriptorMap<VarScope, NativeCall> activationMap;
+    private transient volatile CompactDescriptorMap<VarScope, NativeCall> legacyActivationMap;
 
     public JSDescriptor(
             JSCode<T> code,
@@ -64,6 +74,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
             JSDescriptor<?> parent,
             String[] paramAndVarNames,
             boolean[] paramIsConst,
+            boolean[] paramIsLet,
             boolean isStrict,
             boolean isScript,
             boolean isTopLevel,
@@ -95,6 +106,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         this.parent = parent;
         this.paramAndVarNames = paramAndVarNames;
         this.paramIsConst = paramIsConst;
+        this.paramIsLet = paramIsLet;
 
         int flags = 0;
         flags = flags | (isStrict ? IS_STRICT_FLAG : 0);
@@ -128,6 +140,9 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         this.securityController = securityController;
         this.securityDomain = securityDomain;
         this.functionType = functionType;
+        this.activationHasArgumentsObject =
+                computeActivationHasArgumentsObject(
+                        requiresArgumentObject, functionType, paramAndVarNames, paramCount);
     }
 
     public JSCode<T> getCode() {
@@ -228,9 +243,112 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         return paramIsConst[index];
     }
 
+    /** Returns whether the param or var is a {@code let} binding that starts out uninitialized. */
+    public boolean getParamOrVarLet(int index) {
+        return paramIsLet[index];
+    }
+
     @Override
     public String getParamOrVarName(int index) {
         return paramAndVarNames[index];
+    }
+
+    /**
+     * Returns the descriptors for the properties of an activation ({@link NativeCall}) of this
+     * function, laid out as described by {@link #forEachActivationProperty}.
+     */
+    CompactDescriptorMap<VarScope, NativeCall> getActivationMap(boolean es6Const) {
+        var map = es6Const ? activationMap : legacyActivationMap;
+        if (map == null) {
+            map = buildActivationMap(es6Const);
+            if (es6Const) {
+                activationMap = map;
+            } else {
+                legacyActivationMap = map;
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Whether an activation of this function defines {@code arguments} as the arguments object,
+     * rather than it being absent or shadowed by a parameter.
+     */
+    boolean activationHasArgumentsObject() {
+        return activationHasArgumentsObject;
+    }
+
+    static boolean computeActivationHasArgumentsObject(
+            boolean requiresArgumentObject,
+            int functionType,
+            String[] paramAndVarNames,
+            int paramCount) {
+        if (!requiresArgumentObject || functionType == FunctionNode.ARROW_FUNCTION) {
+            return false;
+        }
+        for (int i = 0; i < paramCount; i++) {
+            if ("arguments".equals(paramAndVarNames[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    interface ActivationPropertyVisitor {
+        /**
+         * @param name the property name
+         * @param varIndex the index of the parameter or variable, or -1 for the arguments object
+         * @param offset the property's offset in the activation's storage
+         */
+        void visit(String name, int varIndex, int offset);
+    }
+
+    /**
+     * Visit the properties of an activation in storage order: the parameters, then {@code
+     * arguments} if required, then the variables (including function statement names). Only the
+     * first occurrence of a name defines a property. Every property takes one storage slot, and the
+     * layout does not depend on const attributes, so compilers can use it to address an
+     * activation's properties by offset.
+     */
+    static void forEachActivationProperty(
+            String[] paramAndVarNames,
+            int paramCount,
+            int paramAndVarCount,
+            boolean hasArgumentsObject,
+            ActivationPropertyVisitor visitor) {
+        var defined = new HashSet<String>();
+        int offset = 0;
+        for (int i = 0; i < paramCount; i++) {
+            if (defined.add(paramAndVarNames[i])) {
+                visitor.visit(paramAndVarNames[i], i, offset++);
+            }
+        }
+        if (hasArgumentsObject && defined.add("arguments")) {
+            visitor.visit("arguments", -1, offset++);
+        }
+        for (int i = paramCount; i < paramAndVarCount; i++) {
+            if (defined.add(paramAndVarNames[i])) {
+                visitor.visit(paramAndVarNames[i], i, offset++);
+            }
+        }
+    }
+
+    private CompactDescriptorMap<VarScope, NativeCall> buildActivationMap(boolean es6Const) {
+        var builder = new CompactDescriptorMap.Builder<VarScope, NativeCall>();
+        int constAttrs = es6Const ? CONST : LEGACY_CONST;
+        forEachActivationProperty(
+                paramAndVarNames,
+                paramCount,
+                paramAndVarCount,
+                activationHasArgumentsObject,
+                (name, varIndex, offset) -> {
+                    int attrs =
+                            varIndex >= paramCount && paramIsConst[varIndex]
+                                    ? constAttrs
+                                    : PERMANENT;
+                    builder.withDescriptor(new SimpleDescriptor<>(name, 0, (short) attrs));
+                });
+        return builder.build();
     }
 
     public boolean hasDefaultParameters() {
@@ -314,6 +432,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
         public final ArrayList<Builder<JSFunction>> nestedFunctions = new ArrayList<>();
         public String[] paramAndVarNames;
         public boolean[] paramIsConst;
+        public boolean[] paramIsLet;
         public boolean isStrict;
         public boolean isScript;
         public boolean isTopLevel;
@@ -384,6 +503,7 @@ public final class JSDescriptor<T extends ScriptOrFn<T>> implements Serializable
                             parent,
                             paramAndVarNames,
                             paramIsConst,
+                            paramIsLet,
                             isStrict,
                             isScript,
                             isTopLevel,

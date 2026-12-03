@@ -2,6 +2,7 @@ package org.mozilla.javascript.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -10,7 +11,6 @@ import java.util.ArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mozilla.javascript.BuiltInSlot;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Function;
 import org.mozilla.javascript.RhinoException;
@@ -146,18 +146,19 @@ public class NativeWrappedArrayTest {
         }
 
         @Override
-        public void put(int ix, Scriptable start, Object val) {
+        public boolean put(int ix, Scriptable start, Object val) {
             // Ensure enough capacity for array expansion
             // by automatically expanding the array like JavaScript sort of does.
             for (int ax = list.size(); ax <= ix; ax++) {
                 list.add(null);
             }
             list.set(ix, val.toString());
+            return true;
         }
 
         @Override
-        public void delete(int ix) {
-            list.set(ix, null);
+        public boolean delete(int ix) {
+            return null != list.set(ix, null);
         }
 
         @Override
@@ -173,11 +174,12 @@ public class NativeWrappedArrayTest {
             ScriptableObject.defineBuiltInProperty(
                     this,
                     DONTENUM | PERMANENT,
-                    new BuiltInSlot.Descriptor<>(
+                    builtInDesc(
                             "length",
                             WrappedArray::lengthGetter,
                             WrappedArray::lengthSetter,
-                            WrappedArray::lengthAttrSetter));
+                            WrappedArray::lengthAttrSetter,
+                            DONTENUM | PERMANENT));
         }
 
         private static Object lengthGetter(WrappedArray array, Scriptable start) {

@@ -15,7 +15,7 @@ public class LocalScope extends DeclarationScope {
     @Override
     public LocalScope copyScope() {
         var res = new LocalScope(getParentScope());
-        res.setMap(getMap().copyMap());
+        res.setMap(getMap().copyMap(res));
         return res;
     }
 }

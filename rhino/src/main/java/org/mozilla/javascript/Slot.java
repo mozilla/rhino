@@ -1,119 +1,103 @@
 package org.mozilla.javascript;
 
-import java.io.IOException;
-import java.io.InvalidObjectException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.Serial;
-import java.io.Serializable;
-import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
+import java.util.Objects;
 
-/**
- * A Slot is the base class for all properties stored in the ScriptableObject class. There are a
- * number of different types of slots. This base class represents an "ordinary" property such as a
- * primitive type or another object. Separate classes are used to represent properties that have
- * various types of getter and setter methods.
- */
-public abstract class Slot<T extends PropHolder<T>> implements Serializable {
-    Object value;
-    transient Slot<T> next; // next in hash table bucket
-    transient Slot<T> orderedNext; // next in linked list
+abstract class Slot<
+        T extends SlotDescriptor<T, U, O>, U extends PropHolder<U>, O extends SlotMapOwner<U>> {
 
     Slot() {}
 
-    abstract Slot<T> copySlot();
+    Slot(Slot<T, U, O> oldSlot) {}
 
-    /**
-     * Return true if this is a base-class "Slot". Sadly too much code breaks if we try to do this
-     * any other way.
-     */
-    boolean isValueSlot() {
-        return true;
+    public abstract T getDescriptor();
+
+    public abstract Object getRawValue();
+
+    public abstract void setRawValue(Object value);
+
+    public abstract Object getOwner();
+
+    public final Object getValue(U start) {
+        return getDescriptor().getValue(this, start);
     }
 
-    /**
-     * Return true if this is a "setter slot" which, which we need to know for some legacy support.
-     */
-    boolean isSetterSlot() {
-        return false;
-    }
-
-    protected Slot(Slot<T> oldSlot) {
-        value = oldSlot.value;
-        next = oldSlot.next;
-        orderedNext = oldSlot.orderedNext;
-    }
-
-    public final boolean setValue(Object value, T owner, T start) {
+    public final boolean setValue(Object value, U owner, U start) {
         return setValue(value, owner, start, Context.isCurrentContextStrict());
     }
 
-    public abstract boolean setValue(Object value, T owner, T start, boolean isThrow);
-
-    public Object getValue(T start) {
-        return value;
+    public final boolean setValue(Object value, U owner, U start, boolean isThrow) {
+        return getDescriptor().setValue(this, value, owner, start, isThrow);
     }
 
-    abstract int getAttributes();
-
-    abstract void setAttributes(int value);
-
-    DescriptorInfo getPropertyDescriptor(Context cx, T scope) {
-        return ScriptableObject.buildDataDescriptor(value, getAttributes());
+    final int getAttributes() {
+        return getDescriptor().getAttributes();
     }
 
-    protected abstract void throwNoSetterException(T start, Object newValue);
+    abstract Slot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value);
 
-    /**
-     * Return a JavaScript function that represents the "setter". This is used by some legacy
-     * functionality. Return null if there is no setter.
-     */
-    Function getSetterFunction(String name, T scope) {
-        return null;
+    final PropertyDescriptor getPropertyDescriptor(Context cx, U start) {
+        return getDescriptor().getPropertyDescriptor(this, cx, start);
     }
 
-    /** Same for the "getter." */
-    Function getGetterFunction(String name, T scope) {
-        return null;
+    boolean isValueSlot() {
+        return getDescriptor().isValueDescriptor();
     }
 
-    /**
-     * Compare the JavaScript function that represents the "setter" to the provided Object. We do
-     * this to avoid generating a new function object when it might not be required. Specifically,
-     * if we have a cached funciion object that has not yet been generated then we don't have to
-     * generate it because it cannot be the same as the provided function.
-     */
-    boolean isSameSetterFunction(Object function) {
-        return false;
+    boolean isSetterSlot() {
+        return getDescriptor().isSetterDescriptor();
     }
 
-    /** Same for the "getter" function. */
+    Function getGetterFunction(String name, U start) {
+        return getDescriptor().getGetterFunction(this, name, start);
+    }
+
+    Function getSetterFunction(String name, U start) {
+        return getDescriptor().getSetterFunction(this, name, start);
+    }
+
     boolean isSameGetterFunction(Object function) {
-        return false;
+        return getDescriptor().isSameGetterFunction(this, function);
     }
 
-    public abstract boolean keyMatches(Object key, int indexOrHash);
-
-    public abstract Object getKey();
-
-    public abstract Object getName();
-
-    public abstract int getIndexOrHash();
-
-    @Serial
-    private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
-        Context.checkDeserializationEnabled();
-        stream.defaultReadObject();
+    boolean isSameSetterFunction(Object function) {
+        return getDescriptor().isSameSetterFunction(this, function);
     }
 
-    @Serial
-    private void writeObject(ObjectOutputStream stream) throws IOException {
-        Context.checkSerializationEnabled();
-        stream.defaultWriteObject();
+    public final boolean keyMatches(Object key, int indexOrHash) {
+        return indexOrHash == getDescriptor().getIndexOrHash()
+                && Objects.equals(getDescriptor().getName(), key);
     }
 
-    @Serial
-    private void readObjectNoData() throws InvalidObjectException {
-        throw new InvalidObjectException("Missing serialized Rhino object data");
+    public final Object getKey() {
+        return getDescriptor().getName() != null
+                ? getDescriptor().getName()
+                : getDescriptor().getIndexOrHash();
     }
+
+    public final Object getName() {
+        return getDescriptor().getName();
+    }
+
+    public final int getIndexOrHash() {
+        return getDescriptor().getIndexOrHash();
+    }
+
+    protected void throwNoSetterException(U start, Object newValue) {
+        Context cx = Context.getContext();
+        if (cx.isStrictMode()
+                ||
+                // Based on TC39 ES3.1 Draft of 9-Feb-2009, 8.12.4, step 2,
+                // we should throw a TypeError in this case.
+                cx.hasFeature(Context.FEATURE_STRICT_MODE)) {
+
+            String prop = "";
+            if (getDescriptor().getName() != null) {
+                prop = "[" + ((Scriptable) start).getClassName() + "]." + getDescriptor().getName();
+            }
+            throw ScriptRuntime.typeErrorById(
+                    "msg.set.prop.no.setter", prop, Context.toString(newValue));
+        }
+    }
+
+    abstract Slot<T, U, O> copySlot();
 }

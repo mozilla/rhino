@@ -6,11 +6,13 @@
 
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Builder.alias;
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
 import static org.mozilla.javascript.ScriptRuntime.rangeError;
 import static org.mozilla.javascript.ScriptRuntimeES6.requireObjectCoercible;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.startingWith;
 
 import java.io.Serial;
 import java.text.Collator;
@@ -46,9 +48,18 @@ final class NativeString extends ScriptableObject {
 
     private static final ClassDescriptor DESCRIPTOR;
 
+    private static final SlotMapDescriptor<Scriptable, NativeString> BASIC_MAP =
+            startingWith(
+                            builtInDesc(
+                                    "length",
+                                    NativeString::getStringLength,
+                                    PERMANENT | DONTENUM | READONLY),
+                            PERMANENT | DONTENUM | READONLY)
+                    .build();
+
     static {
         DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<NativeString>(
                                 CLASS_NAME,
                                 1,
                                 NativeString::js_constructorFunc,
@@ -176,7 +187,7 @@ final class NativeString extends ScriptableObject {
         string = s;
         // This needs to happen right here because ScriptRuntime sometimes
         // constructs strings directly without using the JS constructor.
-        defineProperty("length", s::length, null, DONTENUM | READONLY | PERMANENT);
+        BASIC_MAP.installMap(null, this);
     }
 
     /** A String provides an own indexed property for every character. */
@@ -188,6 +199,10 @@ final class NativeString extends ScriptableObject {
     @Override
     public String getClassName() {
         return CLASS_NAME;
+    }
+
+    private static Object getStringLength(NativeString string, Scriptable start) {
+        return realCharSeq(string).length();
     }
 
     private static Scriptable js_constructor(
@@ -436,6 +451,12 @@ final class NativeString extends ScriptableObject {
         return LambdaConstructor.convertThisObject(thisObj, NativeString.class);
     }
 
+    private static CharSequence realCharSeq(Object thisObj) {
+        return thisObj instanceof CharSequence
+                ? (CharSequence) thisObj
+                : (LambdaConstructor.convertThisObject(thisObj, NativeString.class)).string;
+    }
+
     private static Object js_iterator(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return new NativeStringIterator(
@@ -446,7 +467,7 @@ final class NativeString extends ScriptableObject {
     private static Object js_toString(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         // ECMA 15.5.4.2: the toString function is not generic.
-        CharSequence cs = realThis(thisObj).string;
+        CharSequence cs = realCharSeq(thisObj);
         return cs instanceof String ? cs : cs.toString();
     }
 
@@ -502,11 +523,11 @@ final class NativeString extends ScriptableObject {
     }
 
     @Override
-    public void put(int index, Scriptable start, Object value) {
+    public boolean put(int index, Scriptable start, Object value) {
         if (0 <= index && index < string.length()) {
-            return;
+            return false;
         }
-        super.put(index, start, value);
+        return super.put(index, start, value);
     }
 
     @Override
@@ -548,7 +569,7 @@ final class NativeString extends ScriptableObject {
     }
 
     @Override
-    protected ScriptableObject.DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+    public PropertyDescriptor getOwnPropertyDescriptor(Context cx, Object id) {
         if (!(id instanceof Symbol)
                 && (cx != null)
                 && (cx.getLanguageVersion() >= Context.VERSION_ES6)) {
@@ -561,8 +582,8 @@ final class NativeString extends ScriptableObject {
         return super.getOwnPropertyDescriptor(cx, id);
     }
 
-    private ScriptableObject.DescriptorInfo defaultIndexPropertyDescriptor(Object value) {
-        return new ScriptableObject.DescriptorInfo(true, false, false, NOT_FOUND, NOT_FOUND, value);
+    private PropertyDescriptor defaultIndexPropertyDescriptor(Object value) {
+        return new PropertyDescriptor(true, false, false, NOT_FOUND, NOT_FOUND, value);
     }
 
     /*
@@ -911,7 +932,7 @@ final class NativeString extends ScriptableObject {
 
         String replacement;
         if (functionalReplace) {
-            Scriptable callThis =
+            Object callThis =
                     ScriptRuntime.getApplyOrCallThis(cx, s, null, 0, (Function) replaceValue);
 
             Object replacementObj =
@@ -934,7 +955,7 @@ final class NativeString extends ScriptableObject {
                             string,
                             position,
                             captures,
-                            Undefined.SCRIPTABLE_UNDEFINED,
+                            Undefined.instance,
                             replaceOps);
         }
         return preceding + replacement + following;
@@ -1007,7 +1028,7 @@ final class NativeString extends ScriptableObject {
             String preserved = string.substring(endOfLastMatch, p);
             String replacement;
             if (functionalReplace) {
-                Scriptable callThis =
+                Object callThis =
                         ScriptRuntime.getApplyOrCallThis(cx, s, null, 0, (Function) replaceValue);
 
                 Object replacementObj =
@@ -1030,7 +1051,7 @@ final class NativeString extends ScriptableObject {
                                 string,
                                 p,
                                 captures,
-                                Undefined.SCRIPTABLE_UNDEFINED,
+                                Undefined.instance,
                                 replaceOps);
             }
             result.append(preserved);

@@ -1,5 +1,6 @@
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ScriptableObject.DONTENUM;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 import static org.mozilla.javascript.ScriptableObject.READONLY;
@@ -14,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
-import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
 import org.mozilla.javascript.ScriptableObject.LambdaGetterFunction;
 import org.mozilla.javascript.ScriptableObject.LambdaSetterFunction;
 
@@ -63,13 +63,13 @@ import org.mozilla.javascript.ScriptableObject.LambdaSetterFunction;
  * can be handled by methods similar to {@link NativeArray#makeUnscopables(Context, VarScope,
  * ScriptableObject)}.
  */
-public class ClassDescriptor {
+public class ClassDescriptor<T extends ScriptableObject> {
 
     /**
      * Holds the information required to turn a function descriptor into a property on an object or
      * scope.
      */
-    private static class FuncPropDesc {
+    private static class FuncPropDesc<T extends ScriptableObject> {
         private final Object name;
         private final JSDescriptor<JSFunction> funcDesc;
         private final int attributes;
@@ -81,9 +81,13 @@ public class ClassDescriptor {
             this.attributes = attributes;
             this.stdAttrs = stdAttrs;
         }
+
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
+            return new SimpleDescriptor<>(name, 0, (short) attributes);
+        }
     }
 
-    private abstract static class PropDesc {
+    private abstract static class PropDesc<T extends ScriptableObject> {
         final Object name;
         final int attributes;
 
@@ -93,9 +97,11 @@ public class ClassDescriptor {
         }
 
         abstract void makeProp(Context cx, VarScope scope, ScriptableObject object);
+
+        abstract SlotDescriptor<?, Scriptable, T> makeSlotDescriptor();
     }
 
-    private static class LambdaGetSetPropDesc extends PropDesc {
+    private static class LambdaGetSetPropDesc<T extends ScriptableObject> extends PropDesc<T> {
         private final ScriptableObject.LambdaGetterFunction getter;
         private final ScriptableObject.LambdaSetterFunction setter;
 
@@ -117,32 +123,66 @@ public class ClassDescriptor {
                 obj.defineProperty(cx, scope, (SymbolKey) name, getter, setter, attributes);
             }
         }
+
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
+            return new LambdaAccessorDescriptor<>(name, 0, getter, setter, (short) attributes);
+        }
     }
 
-    private static class BuiltInPropDesc<T extends ScriptableObject> extends PropDesc {
-        private final BuiltInSlot.Descriptor<T> desc;
+    private static class BuiltInPropDesc<T extends ScriptableObject> extends PropDesc<T> {
+        private final BuiltInDescriptor<T> desc;
+
+        BuiltInPropDesc(Object name, BuiltInDescriptor.Getter<T> getter, int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter, attributes);
+        }
 
         BuiltInPropDesc(
                 Object name,
-                BuiltInSlot.Getter<T> getter,
-                BuiltInSlot.Setter<T> setter,
+                BuiltInDescriptor.Getter<T> getter,
+                BuiltInDescriptor.Setter<T> setter,
                 int attributes) {
             super(name, attributes);
-            desc = new BuiltInSlot.Descriptor<>(name, getter, setter);
+            desc = builtInDesc(name, getter, setter, attributes);
+        }
+
+        BuiltInPropDesc(
+                Object name,
+                BuiltInDescriptor.Getter<T> getter,
+                BuiltInDescriptor.Setter<T> setter,
+                BuiltInDescriptor.AttributeSetter<T> attrUpdater,
+                int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter, setter, attrUpdater, attributes);
+        }
+
+        BuiltInPropDesc(
+                Object name,
+                BuiltInDescriptor.Getter<T> getter,
+                BuiltInDescriptor.Setter<T> setter,
+                BuiltInDescriptor.AttributeSetter<T> attrUpdater,
+                BuiltInDescriptor.PropDescriptionSetter<T> propDescSetter,
+                int attributes) {
+            super(name, attributes);
+            desc = builtInDesc(name, getter, setter, attrUpdater, propDescSetter, attributes);
         }
 
         @Override
         @SuppressWarnings("unchecked")
         void makeProp(Context cx, VarScope scope, ScriptableObject obj) {
-            obj.getMap().add(obj, desc.createSlot((T) obj, attributes));
+            obj.getMap().add(obj, desc.createSlot(null, (T) obj, attributes));
+        }
+
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
+            return desc;
         }
     }
 
     public interface ValueCreator {
-        DescriptorInfo apply(Context cx, VarScope scope, ScriptableObject obj);
+        PropertyDescriptor apply(Context cx, VarScope scope, ScriptableObject obj);
     }
 
-    private static class CreateValuePropDesc extends PropDesc {
+    private static class CreateValuePropDesc<T extends ScriptableObject> extends PropDesc<T> {
         private final ValueCreator creator;
 
         CreateValuePropDesc(Object name, ValueCreator creator) {
@@ -158,25 +198,35 @@ public class ClassDescriptor {
                 obj.defineOwnProperty(cx, name, creator.apply(cx, scope, obj), false);
             }
         }
+
+        SlotDescriptor<?, Scriptable, T> makeSlotDescriptor() {
+            return null;
+        }
     }
 
-    private final FuncPropDesc ctorDesc;
-    private final List<FuncPropDesc> ctorDescs;
-    private final List<PropDesc> ctorProps;
-    private final List<FuncPropDesc> protoDescs;
-    private final List<PropDesc> protoProps;
+    private final FuncPropDesc<JSFunction> ctorDesc;
+    private final List<FuncPropDesc<JSFunction>> ctorDescs;
+    private final List<PropDesc<JSFunction>> ctorProps;
+    private final List<FuncPropDesc<T>> protoDescs;
+    private final List<PropDesc<T>> protoProps;
+    private final CompactDescriptorMap<Scriptable, JSFunction> ctorMap;
+    private final CompactDescriptorMap<Scriptable, T> protoMap;
 
     private ClassDescriptor(
-            FuncPropDesc ctorDesc,
-            List<FuncPropDesc> ctorDescs,
-            List<PropDesc> ctorProps,
-            List<FuncPropDesc> protoDescs,
-            List<PropDesc> protoProps) {
+            FuncPropDesc<JSFunction> ctorDesc,
+            List<FuncPropDesc<JSFunction>> ctorDescs,
+            List<PropDesc<JSFunction>> ctorProps,
+            List<FuncPropDesc<T>> protoDescs,
+            List<PropDesc<T>> protoProps,
+            CompactDescriptorMap<Scriptable, JSFunction> ctorMap,
+            CompactDescriptorMap<Scriptable, T> protoMap) {
         this.ctorDesc = ctorDesc;
         this.ctorDescs = ctorDescs;
         this.ctorProps = ctorProps;
         this.protoDescs = protoDescs;
         this.protoProps = protoProps;
+        this.ctorMap = ctorMap;
+        this.protoMap = protoMap;
     }
 
     /** Build a constructor from this descriptor. */
@@ -315,27 +365,39 @@ public class ClassDescriptor {
     public enum Destination {
         CTOR {
             @Override
-            public Props get(Builder builder) {
+            public Props<JSFunction> get(Builder<?> builder) {
                 return builder.ctorProps;
             }
         },
         PROTO {
             @Override
-            public Props get(Builder builder) {
+            public Props<?> get(Builder<?> builder) {
                 return builder.protoProps;
             }
         };
 
-        public abstract Props get(Builder builder);
+        public abstract Props<?> get(Builder<?> builder);
     }
 
-    private static class Props {
-        final List<FuncPropDesc> funcs = new ArrayList<>();
-        final List<PropDesc> props = new ArrayList<>();
+    private static class Props<O extends ScriptableObject> {
+        final List<FuncPropDesc<O>> funcs = new ArrayList<>();
+        final List<PropDesc<O>> props = new ArrayList<>();
+        final CompactDescriptorMap.Builder<Scriptable, O> map;
         final int attrs;
 
         Props(int attrs) {
             this.attrs = attrs;
+            map = new CompactDescriptorMap.Builder<>();
+        }
+
+        void addFunction(FuncPropDesc<O> func) {
+            funcs.add(func);
+            map.withDescriptor(func.makeSlotDescriptor());
+        }
+
+        void addProp(PropDesc<O> prop) {
+            props.add(prop);
+            map.withDescriptor(prop.makeSlotDescriptor());
         }
     }
 
@@ -344,24 +406,24 @@ public class ClassDescriptor {
      * methods can be added before finally calling {@link Builder#build()} to create the final
      * descriptor.
      */
-    public static class Builder {
+    public static class Builder<P extends ScriptableObject> {
         private final JSDescriptor<JSFunction> ctor;
-        private final Props ctorProps;
-        private final Props protoProps;
+        private final Props<JSFunction> ctorProps;
+        private final Props<P> protoProps;
         private final Object name;
 
         public Builder(String name) {
             this.name = name;
             this.ctor = null;
-            this.ctorProps = new Props(DONTENUM);
-            this.protoProps = new Props(DONTENUM | READONLY | PERMANENT);
+            this.ctorProps = new Props<>(DONTENUM);
+            this.protoProps = new Props<>(DONTENUM | READONLY | PERMANENT);
         }
 
         public Builder(SymbolKey name) {
             this.name = name;
             this.ctor = null;
-            this.ctorProps = new Props(DONTENUM);
-            this.protoProps = new Props(DONTENUM | READONLY | PERMANENT);
+            this.ctorProps = new Props<>(DONTENUM);
+            this.protoProps = new Props<>(DONTENUM | READONLY | PERMANENT);
         }
 
         /**
@@ -376,15 +438,15 @@ public class ClassDescriptor {
         public Builder(String name, int length, BuiltInJSCodeExec<JSFunction> ctor) {
             this.name = name;
             this.ctor = buildDescriptor(name, length, JSCode.NOT_CALLABLE, buildOptJSCode(ctor));
-            this.ctorProps = new Props(DONTENUM);
-            this.protoProps = new Props(DONTENUM | READONLY | PERMANENT);
+            this.ctorProps = new Props<>(DONTENUM);
+            this.protoProps = new Props<>(DONTENUM | READONLY | PERMANENT);
         }
 
         public Builder(SymbolKey name, int length, BuiltInJSCodeExec<JSFunction> ctor) {
             this.name = name;
             this.ctor = buildDescriptor(name, length, JSCode.NOT_CALLABLE, buildOptJSCode(ctor));
-            this.ctorProps = new Props(DONTENUM);
-            this.protoProps = new Props(DONTENUM | READONLY | PERMANENT);
+            this.ctorProps = new Props<>(DONTENUM);
+            this.protoProps = new Props<>(DONTENUM | READONLY | PERMANENT);
         }
 
         /**
@@ -406,8 +468,8 @@ public class ClassDescriptor {
                 int protoAttrs) {
             this.name = name;
             this.ctor = buildDescriptor(name, length, buildOptJSCode(ctor));
-            this.ctorProps = new Props(ctorAttrs);
-            this.protoProps = new Props(protoAttrs);
+            this.ctorProps = new Props<>(ctorAttrs);
+            this.protoProps = new Props<>(protoAttrs);
         }
 
         /**
@@ -481,8 +543,8 @@ public class ClassDescriptor {
             this.name = name;
             this.ctor =
                     buildDescriptor(name, length, buildOptJSCode(call), buildOptJSCode(construct));
-            this.ctorProps = new Props(ctorAttrs);
-            this.protoProps = new Props(protoAttrs);
+            this.ctorProps = new Props<>(ctorAttrs);
+            this.protoProps = new Props<>(protoAttrs);
         }
 
         public Builder(
@@ -495,8 +557,8 @@ public class ClassDescriptor {
             this.name = name;
             this.ctor =
                     buildDescriptor(name, length, buildOptJSCode(call), buildOptJSCode(construct));
-            this.ctorProps = new Props(ctorAttrs);
-            this.protoProps = new Props(protoAttrs);
+            this.ctorProps = new Props<>(ctorAttrs);
+            this.protoProps = new Props<>(protoAttrs);
         }
 
         public Builder(
@@ -511,8 +573,8 @@ public class ClassDescriptor {
             this.ctor =
                     buildDescriptor(
                             ctorName, length, buildOptJSCode(call), buildOptJSCode(construct));
-            this.ctorProps = new Props(ctorAttrs);
-            this.protoProps = new Props(protoAttrs);
+            this.ctorProps = new Props<>(ctorAttrs);
+            this.protoProps = new Props<>(protoAttrs);
         }
 
         /**
@@ -526,7 +588,7 @@ public class ClassDescriptor {
          *     JSCodeExec<JSFunction>}. This is what will be executed when the method is called.
          * @return this {@link Builder}
          */
-        public Builder withMethod(
+        public Builder<P> withMethod(
                 Destination dest, SymbolKey name, int length, BuiltInJSCodeExec<JSFunction> code) {
             return withMethod(dest, name, length, code, DONTENUM, DONTENUM | READONLY);
         }
@@ -543,7 +605,7 @@ public class ClassDescriptor {
          * @param stdAttrs the attributes for the method's standard properties
          * @return this {@link Builder}
          */
-        public Builder withMethod(
+        public Builder<P> withMethod(
                 Destination dest,
                 SymbolKey name,
                 int length,
@@ -564,7 +626,7 @@ public class ClassDescriptor {
          *     JSCodeExec<JSFunction>}. This is what will be executed when the method is called.
          * @return this {@link Builder}
          */
-        public Builder withMethod(
+        public Builder<P> withMethod(
                 Destination dest, String name, int length, BuiltInJSCodeExec<JSFunction> code) {
             return withMethod(dest, name, length, code, DONTENUM, DONTENUM | READONLY);
         }
@@ -580,7 +642,7 @@ public class ClassDescriptor {
          * @param stdAttrs the attributes for the method's standard properties
          * @return this {@link Builder}
          */
-        public Builder withMethod(
+        public Builder<P> withMethod(
                 Destination dest,
                 String name,
                 int length,
@@ -590,7 +652,7 @@ public class ClassDescriptor {
             return withMethodInt(dest, name, name, length, code, attributes, stdAttrs);
         }
 
-        private Builder withMethodInt(
+        private Builder<P> withMethodInt(
                 Destination dest,
                 Object name,
                 String descName,
@@ -598,14 +660,17 @@ public class ClassDescriptor {
                 BuiltInJSCodeExec<JSFunction> code,
                 int attributes,
                 int stdAttrs) {
-            dest.get(this)
-                    .funcs
-                    .add(
-                            new FuncPropDesc(
-                                    name,
-                                    buildDescriptor(name, length, buildOptJSCode(code)),
-                                    attributes,
-                                    stdAttrs));
+            var props =
+                    switch (dest) {
+                        case CTOR -> this.ctorProps;
+                        case PROTO -> this.protoProps;
+                    };
+            props.addFunction(
+                    new FuncPropDesc<>(
+                            name,
+                            buildDescriptor(name, length, buildOptJSCode(code)),
+                            attributes,
+                            stdAttrs));
             return this;
         }
 
@@ -620,13 +685,18 @@ public class ClassDescriptor {
          * @param attributes the attributes for the property on the prototype
          * @return this {@link Builder}
          */
-        public Builder withProp(
+        public Builder<P> withProp(
                 Destination dest,
                 String name,
                 LambdaGetterFunction getter,
                 LambdaSetterFunction setter,
                 int attributes) {
-            dest.get(this).props.add(new LambdaGetSetPropDesc(name, getter, setter, attributes));
+            var props =
+                    switch (dest) {
+                        case CTOR -> this.ctorProps;
+                        case PROTO -> this.protoProps;
+                    };
+            props.addProp(new LambdaGetSetPropDesc<>(name, getter, setter, attributes));
             return this;
         }
 
@@ -634,33 +704,48 @@ public class ClassDescriptor {
          * Version of {@link #withProp(Destination, String, LambdaGetterFunction,
          * LambdaSetterFunction, int)} that takes a {@link SymbolKey} as the name.
          */
-        public Builder withProp(
+        public Builder<P> withProp(
                 Destination dest,
                 SymbolKey name,
                 LambdaGetterFunction getter,
                 LambdaSetterFunction setter,
                 int attributes) {
-            dest.get(this).props.add(new LambdaGetSetPropDesc(name, getter, setter, attributes));
+            var props =
+                    switch (dest) {
+                        case CTOR -> this.ctorProps;
+                        case PROTO -> this.protoProps;
+                    };
+            props.addProp(new LambdaGetSetPropDesc<>(name, getter, setter, attributes));
             return this;
         }
 
-        public <T extends ScriptableObject> Builder withProp(
+        public Builder<P> withProp(
                 Destination dest,
                 String name,
-                BuiltInSlot.Getter<T> getter,
-                BuiltInSlot.Setter<T> setter,
+                BuiltInDescriptor.Getter<?> getter,
+                BuiltInDescriptor.Setter<?> setter,
                 int attributes) {
-            dest.get(this).props.add(new BuiltInPropDesc<>(name, getter, setter, attributes));
+            var props =
+                    switch (dest) {
+                        case CTOR -> this.ctorProps;
+                        case PROTO -> this.protoProps;
+                    };
+            props.addProp(new BuiltInPropDesc(name, getter, setter, attributes));
             return this;
         }
 
-        public <T extends ScriptableObject> Builder withProp(
+        public Builder<P> withProp(
                 Destination dest,
                 SymbolKey name,
-                BuiltInSlot.Getter<T> getter,
-                BuiltInSlot.Setter<T> setter,
+                BuiltInDescriptor.Getter<?> getter,
+                BuiltInDescriptor.Setter<?> setter,
                 int attributes) {
-            dest.get(this).props.add(new BuiltInPropDesc<>(name, getter, setter, attributes));
+            var props =
+                    switch (dest) {
+                        case CTOR -> this.ctorProps;
+                        case PROTO -> this.protoProps;
+                    };
+            props.addProp(new BuiltInPropDesc(name, getter, setter, attributes));
             return this;
         }
 
@@ -669,8 +754,8 @@ public class ClassDescriptor {
          * LambdaSetterFunction, int)} that takes a {@link ValueCreator} rather than a getter and
          * setter.
          */
-        public Builder withProp(Destination dest, String name, ValueCreator creator) {
-            dest.get(this).props.add(new CreateValuePropDesc(name, creator));
+        public Builder<P> withProp(Destination dest, String name, ValueCreator creator) {
+            dest.get(this).props.add(new CreateValuePropDesc<>(name, creator));
             return this;
         }
 
@@ -679,8 +764,8 @@ public class ClassDescriptor {
          * LambdaSetterFunction, int)} that takes a {@link ValueCreator} rather than a getter and
          * setter.
          */
-        public Builder withProp(Destination dest, SymbolKey name, ValueCreator creator) {
-            dest.get(this).props.add(new CreateValuePropDesc(name, creator));
+        public Builder<P> withProp(Destination dest, SymbolKey name, ValueCreator creator) {
+            dest.get(this).props.add(new CreateValuePropDesc<>(name, creator));
             return this;
         }
 
@@ -689,7 +774,8 @@ public class ClassDescriptor {
          * attributes.
          */
         public static ValueCreator alias(String original, int attributes) {
-            return (cx, scope, obj) -> new DescriptorInfo(obj.get(original, obj), attributes, true);
+            return (cx, scope, obj) ->
+                    new PropertyDescriptor(obj.get(original, obj), attributes, true);
         }
 
         /** Convenience method to create an alias of the orignally named slot. */
@@ -703,7 +789,7 @@ public class ClassDescriptor {
          * constant between contexts.
          */
         public static ValueCreator value(Object value, int attributes) {
-            return (c, s, o) -> new DescriptorInfo(value, attributes, true);
+            return (c, s, o) -> new PropertyDescriptor(value, attributes, true);
         }
 
         /**
@@ -742,6 +828,7 @@ public class ClassDescriptor {
             Arrays.fill(paramNames, "");
             builder.paramAndVarNames = paramNames;
             builder.paramIsConst = new boolean[length];
+            builder.paramIsLet = new boolean[length];
             builder.paramAndVarCount = length;
             builder.sourceCodeProvider = BuiltInSourceCodeProvider.INSTANCE;
             builder.sourceStart = 0;
@@ -751,13 +838,26 @@ public class ClassDescriptor {
             return builder.build(desc -> {});
         }
 
-        public ClassDescriptor build() {
-            return new ClassDescriptor(
-                    new FuncPropDesc(name, ctor, ctorProps.attrs, protoProps.attrs),
+        public ClassDescriptor<P> build() {
+            var ctorMap = new CompactDescriptorMap.Builder<Scriptable, JSFunction>();
+            var ctorIter = ctorProps.map.build().iterator();
+            while (ctorIter.hasNext()) {
+                ctorMap.withDescriptor(ctorIter.next());
+            }
+            var protoMap = new CompactDescriptorMap.Builder<Scriptable, P>();
+            var protoIter = protoProps.map.build().iterator();
+            while (protoIter.hasNext()) {
+                protoMap.withDescriptor(protoIter.next());
+            }
+
+            return new ClassDescriptor<P>(
+                    new FuncPropDesc<JSFunction>(name, ctor, ctorProps.attrs, protoProps.attrs),
                     List.copyOf(ctorProps.funcs),
                     List.copyOf(ctorProps.props),
                     List.copyOf(protoProps.funcs),
-                    List.copyOf(protoProps.props));
+                    List.copyOf(protoProps.props),
+                    ctorMap.build(),
+                    protoMap.build());
         }
     }
 

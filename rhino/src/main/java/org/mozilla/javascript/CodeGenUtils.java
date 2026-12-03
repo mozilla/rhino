@@ -1,6 +1,7 @@
 package org.mozilla.javascript;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.mozilla.javascript.ast.AstNode;
 import org.mozilla.javascript.ast.AstRoot;
@@ -108,6 +109,7 @@ public class CodeGenUtils {
                 disambiguateNames(scriptOrFn.getParamAndVarNames(), scriptOrFn.getParamCount());
         builder.paramCount = scriptOrFn.getParamCount();
         builder.paramIsConst = scriptOrFn.getParamAndVarConst();
+        builder.paramIsLet = scriptOrFn.getParamAndVarLet();
         builder.paramAndVarCount = scriptOrFn.getParamAndVarCount();
         builder.hasRestArg = scriptOrFn.hasRestParameter();
         builder.hasDefaultParameters = scriptOrFn.getDefaultParams() != null;
@@ -133,6 +135,57 @@ public class CodeGenUtils {
         } else {
             builder.constructor = new JSCode.NullBuilder<T>();
         }
+    }
+
+    /**
+     * The offsets of the properties of a function's activation, matching the layout of {@link
+     * JSDescriptor#getActivationMap}.
+     */
+    public static final class ActivationLayout {
+        private final HashMap<String, Integer> offsets = new HashMap<>();
+        private final HashSet<String> consts = new HashSet<>();
+
+        /** Returns the offset of the named property, or -1 if the activation has no such slot. */
+        public int offsetOf(String name) {
+            Integer offset = offsets.get(name);
+            return offset == null ? -1 : offset;
+        }
+
+        /** Returns the offset of the named property if it can be assigned to, or -1. */
+        public int writableOffsetOf(String name) {
+            return consts.contains(name) ? -1 : offsetOf(name);
+        }
+    }
+
+    /**
+     * Returns the activation layout of a function, or null if it does not use an activation with a
+     * fixed layout.
+     */
+    public static ActivationLayout activationLayout(ScriptNode scriptOrFn) {
+        if (!(scriptOrFn instanceof FunctionNode)) {
+            return null;
+        }
+        FunctionNode fn = (FunctionNode) scriptOrFn;
+        if (!fn.requiresActivation()) {
+            return null;
+        }
+        int paramCount = fn.getParamCount();
+        String[] names = disambiguateNames(fn.getParamAndVarNames(), paramCount);
+        boolean[] isConst = fn.getParamAndVarConst();
+        var layout = new ActivationLayout();
+        JSDescriptor.forEachActivationProperty(
+                names,
+                paramCount,
+                fn.getParamAndVarCount(),
+                JSDescriptor.computeActivationHasArgumentsObject(
+                        fn.requiresArgumentObject(), fn.getFunctionType(), names, paramCount),
+                (name, varIndex, offset) -> {
+                    layout.offsets.put(name, offset);
+                    if (varIndex >= paramCount && isConst[varIndex]) {
+                        layout.consts.add(name);
+                    }
+                });
+        return layout;
     }
 
     /**

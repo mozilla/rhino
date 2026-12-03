@@ -6,9 +6,10 @@
 
 package org.mozilla.javascript.xmlimpl;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.startingWith;
 
-import org.mozilla.javascript.BuiltInSlot;
 import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.JSFunction;
@@ -25,21 +26,20 @@ class Namespace extends ScriptableObject {
 
     private static final String NAMESPACE_TAG = "Namespace";
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<Namespace> DESCRIPTOR;
 
-    private static final SlotMapDescriptor<Namespace> INSTANCE_DESCRIPTOR =
-            new SlotMapDescriptor.Builder<Namespace>()
-                    .withSlot(
-                            new BuiltInSlot.Descriptor<>("prefix", Namespace::getPrefix),
+    private static final SlotMapDescriptor<Scriptable, Namespace> INSTANCE_DESCRIPTOR =
+            startingWith(
+                            builtInDesc("prefix", Namespace::getPrefix, PERMANENT | READONLY),
                             PERMANENT | READONLY)
                     .withSlot(
-                            new BuiltInSlot.Descriptor<>("uri", Namespace::getURI),
+                            builtInDesc("uri", Namespace::getURI, PERMANENT | READONLY),
                             PERMANENT | READONLY)
                     .build();
 
     static {
         DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<Namespace>(
                                 NAMESPACE_TAG,
                                 2,
                                 Namespace::js_constructorCall,
@@ -64,12 +64,12 @@ class Namespace extends ScriptableObject {
         rv.prototype = prototype;
         rv.setPrototype(prototype);
         rv.ns = namespace;
-        rv.createNSProps();
+        rv.createNSProps(scope);
         return rv;
     }
 
-    private void createNSProps() {
-        INSTANCE_DESCRIPTOR.installMap(this);
+    private void createNSProps(VarScope scope) {
+        INSTANCE_DESCRIPTOR.installMap(scope, this);
     }
 
     private static Object getPrefix(Namespace ns, Scriptable start) {

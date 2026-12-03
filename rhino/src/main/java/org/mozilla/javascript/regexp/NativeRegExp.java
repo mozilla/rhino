@@ -6,6 +6,7 @@
 
 package org.mozilla.javascript.regexp;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
 
@@ -26,7 +27,7 @@ import java.util.function.IntPredicate;
 import org.mozilla.javascript.AbstractEcmaObjectOperations;
 import org.mozilla.javascript.AbstractEcmaStringOperations;
 import org.mozilla.javascript.AbstractEcmaStringOperations.ReplacementOperation;
-import org.mozilla.javascript.BuiltInSlot;
+import org.mozilla.javascript.BuiltInDescriptor;
 import org.mozilla.javascript.Callable;
 import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Constructable;
@@ -162,15 +163,16 @@ public class NativeRegExp extends ScriptableObject {
 
     private static final int ANCHOR_BOL = -2;
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<NativeRegExp> DESCRIPTOR;
     private static final JSDescriptor<JSFunction> EXEC_DESCRIPTOR;
 
-    private static final BuiltInSlot.Descriptor<NativeRegExp> LASTINDEX_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>(
+    private static final BuiltInDescriptor<NativeRegExp> LASTINDEX_DESCRIPTOR =
+            builtInDesc(
                     "lastIndex",
                     NativeRegExp::lastIndexGetter,
                     NativeRegExp::lastIndexSetter,
-                    NativeRegExp::lastIndexAttrSetter);
+                    NativeRegExp::lastIndexAttrSetter,
+                    DONTENUM | PERMANENT);
 
     static {
         DESCRIPTOR =
@@ -202,7 +204,7 @@ public class NativeRegExp extends ScriptableObject {
                                         throw ScriptRuntime.typeErrorById(
                                                 "msg.arg.not.object", ScriptRuntime.typeof(c));
                                     }
-                                    appendFlags(c, buf);
+                                    appendFlags(ensureScriptable(c), buf);
                                     return buf.toString();
                                 },
                                 null,
@@ -268,9 +270,9 @@ public class NativeRegExp extends ScriptableObject {
         return DESCRIPTOR.buildConstructor(cx, scope, proto, sealed);
     }
 
-    static ClassDescriptor.Builder makeCtorBuilder() {
+    static ClassDescriptor.Builder<NativeRegExp> makeCtorBuilder() {
         var builder =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<NativeRegExp>(
                                 "RegExp",
                                 2,
                                 NativeRegExp::js_constructCall,
@@ -4515,7 +4517,7 @@ public class NativeRegExp extends ScriptableObject {
                     && ((JSFunction) exec).getDescriptor() == EXEC_DESCRIPTOR)
                 return regexp.js_SymbolReplaceFast(cx, scope, (NativeRegExp) thisObj, args);
         }
-        return js_SymbolReplaceSlow(cx, scope, (Scriptable) thisObj, args);
+        return js_SymbolReplaceSlow(cx, scope, ensureScriptable(thisObj), args);
     }
 
     private Object js_SymbolReplaceFast(
@@ -4775,7 +4777,7 @@ public class NativeRegExp extends ScriptableObject {
             replacerArgs[i++] = namedCaptures;
         }
 
-        Scriptable callThis = ScriptRuntime.getApplyOrCallThis(cx, scope, null, 0, replaceFunction);
+        Object callThis = ScriptRuntime.getApplyOrCallThis(cx, scope, null, 0, replaceFunction);
         Object replacementValue = replaceFunction.call(cx, scope, callThis, replacerArgs);
         return ScriptRuntime.toString(replacementValue);
     }

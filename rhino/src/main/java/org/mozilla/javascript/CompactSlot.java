@@ -6,157 +6,98 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.Objects;
-import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
 
-public abstract class CompactSlot<
-                T extends CompactSlot.Descriptor<T, U, O>,
+class CompactSlot<
+                T extends SlotDescriptor<T, U, O>,
                 U extends PropHolder<U>,
-                O extends ScriptableObject>
-        extends Slot<U> {
+                O extends SlotMapOwner<U>>
+        extends Slot<T, U, O> implements Serializable {
 
-    public abstract static class Descriptor<
-                    T extends CompactSlot.Descriptor<T, U, O>,
-                    U extends PropHolder<U>,
-                    O extends ScriptableObject>
-            implements Serializable {
-        private final Object name;
-        private int indexOrHash;
+    private static final long serialVersionUID = -2733320874455179906L;
 
-        protected Descriptor(Object name, int indexOrHash) {
-            this.name = name;
-            this.indexOrHash = name == null ? indexOrHash : name.hashCode();
-        }
-
-        public Object getName() {
-            return name;
-        }
-
-        public int getIndexOrHash() {
-            return indexOrHash;
-        }
-
-        public abstract CompactSlot<T, U, O> createSlot(O owner, int attr);
-
-        public abstract Object getValue(CompactSlot<T, U, O> slot, U start);
-
-        public abstract boolean setValue(
-                CompactSlot<T, U, O> slot, Object value, U owner, U start, boolean isThrow);
-
-        public void setAttributes(CompactSlot<T, U, O> slot, int value) {
-            ScriptableObject.checkValidAttributes(value);
-            slot.attributes = (short) value;
-        }
-
-        DescriptorInfo getPropertyDescriptor(CompactSlot<T, U, O> slot, Context cx, U start) {
-            return ScriptableObject.buildDataDescriptor(
-                    getValue(slot, start), slot.getAttributes());
-        }
-
-        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-            Context.checkDeserializationEnabled();
-            in.defaultReadObject();
-            if (name != null) {
-                indexOrHash = name.hashCode();
-            }
-        }
-
-        @Serial
-        private void writeObject(ObjectOutputStream stream) throws IOException {
-            Context.checkSerializationEnabled();
-            stream.defaultWriteObject();
-        }
-
-        @Serial
-        private void readObjectNoData() throws InvalidObjectException {
-            throw new InvalidObjectException("Missing serialized Rhino object data");
-        }
-    }
-
-    private short attributes;
-    protected final T descriptor;
+    private Object value;
+    private final T descriptor;
 
     CompactSlot(T descriptor, int attr) {
-        super();
-        this.attributes = (short) attr;
         this.descriptor = descriptor;
     }
 
-    CompactSlot(CompactSlot<T, U, O> oldSlot) {
-        super(oldSlot);
-        this.attributes = oldSlot.attributes;
-        this.descriptor = oldSlot.descriptor;
+    @SuppressWarnings("unchecked")
+    CompactSlot(Slot<T, U, O> oldSlot) {
+        super();
+        this.descriptor = oldSlot.getDescriptor();
+        this.setRawValue(oldSlot.getRawValue());
     }
 
-    protected final Object getRawValue() {
+    @Override
+    CompactSlot<T, U, O> copySlot() {
+        return new CompactSlot<>(this);
+    }
+
+    @Override
+    public T getDescriptor() {
+        return descriptor;
+    }
+
+    @Override
+    public Object getOwner() {
+        return getRawValue();
+    }
+
+    public final Object getRawValue() {
         return value;
     }
 
-    protected final void setRawValue(Object value) {
+    public final void setRawValue(Object value) {
         this.value = value;
     }
 
     @Override
-    public final Object getValue(U start) {
-        return descriptor.getValue(this, start);
+    CompactSlot<T, U, O> setAttributes(SlotMapOwner<U> owner, int value) {
+        var res = new CompactSlot<>(descriptor.setAttributes(this, value), (short) value);
+        res.setRawValue(this.getRawValue());
+        return res;
     }
 
     @Override
-    public final boolean setValue(Object value, U owner, U start, boolean isThrow) {
-        return descriptor.setValue(this, value, owner, start, isThrow);
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + descriptor.hashCode();
+        return result;
     }
 
     @Override
-    final int getAttributes() {
-        return attributes;
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (obj == null) return false;
+        if (getClass() != obj.getClass()) return false;
+        CompactSlot other = (CompactSlot) obj;
+        if (!descriptor.equals(other.descriptor)) return false;
+        return true;
     }
 
-    @Override
-    final void setAttributes(int value) {
-        descriptor.setAttributes(this, value);
+    public static <T extends PropHolder<T>, O extends SlotMapOwner<T>>
+            CompactSlot<SimpleDescriptor<T, O>, T, O> newSlot(
+                    Object name, int index, int attributes) {
+        var desc = new SimpleDescriptor<T, O>(name, index, (short) attributes);
+        return new CompactSlot<>(desc, attributes);
     }
 
-    @Override
-    final DescriptorInfo getPropertyDescriptor(Context cx, U start) {
-        return descriptor.getPropertyDescriptor(this, cx, start);
+    @Serial
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        Context.checkSerializationEnabled();
+        out.defaultWriteObject();
     }
 
-    @Override
-    public final boolean keyMatches(Object key, int indexOrHash) {
-        return indexOrHash == this.descriptor.getIndexOrHash()
-                && Objects.equals(this.descriptor.getName(), key);
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Context.checkDeserializationEnabled();
+        in.defaultReadObject();
     }
 
-    @Override
-    public final Object getKey() {
-        return descriptor.getName() != null ? descriptor.getName() : descriptor.getIndexOrHash();
-    }
-
-    @Override
-    public final Object getName() {
-        return descriptor.getName();
-    }
-
-    @Override
-    public final int getIndexOrHash() {
-        return descriptor.getIndexOrHash();
-    }
-
-    @Override
-    protected void throwNoSetterException(U start, Object newValue) {
-        Context cx = Context.getContext();
-        if (cx.isStrictMode()
-                ||
-                // Based on TC39 ES3.1 Draft of 9-Feb-2009, 8.12.4, step 2,
-                // we should throw a TypeError in this case.
-                cx.hasFeature(Context.FEATURE_STRICT_MODE)) {
-
-            String prop = "";
-            if (descriptor.getName() != null) {
-                prop = "[" + ((Scriptable) start).getClassName() + "]." + descriptor.getName();
-            }
-            throw ScriptRuntime.typeErrorById(
-                    "msg.set.prop.no.setter", prop, Context.toString(newValue));
-        }
+    @Serial
+    private void readObjectNoData() throws InvalidObjectException {
+        throw new InvalidObjectException("Missing serialized CompactSlot data");
     }
 }

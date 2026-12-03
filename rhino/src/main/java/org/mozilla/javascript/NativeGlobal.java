@@ -31,13 +31,13 @@ import org.mozilla.javascript.xml.XMLLib;
 public class NativeGlobal implements Serializable {
     static final long serialVersionUID = 6080442165748707530L;
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<NativeObject> DESCRIPTOR;
     private static final JSDescriptor<JSFunction> EVAL_DESCRIPTOR;
-    private static final Map<TopLevel.NativeErrors, ClassDescriptor> ERROR_DESCRIPTORS;
+    private static final Map<TopLevel.NativeErrors, ClassDescriptor<NativeError>> ERROR_DESCRIPTORS;
 
     static {
         DESCRIPTOR =
-                new ClassDescriptor.Builder("globalThis")
+                new ClassDescriptor.Builder<NativeObject>("globalThis")
                         .withMethod(CTOR, "decodeURI", 1, NativeGlobal::js_decodeURI)
                         .withMethod(
                                 CTOR, "decodeURIComponent", 1, NativeGlobal::js_decodeURIComponent)
@@ -60,20 +60,21 @@ public class NativeGlobal implements Serializable {
         EVAL_DESCRIPTOR = DESCRIPTOR.findCtorDesc("eval");
 
         var errorDescs =
-                new EnumMap<TopLevel.NativeErrors, ClassDescriptor>(TopLevel.NativeErrors.class);
+                new EnumMap<TopLevel.NativeErrors, ClassDescriptor<NativeError>>(
+                        TopLevel.NativeErrors.class);
         for (var e : TopLevel.NativeErrors.values()) {
             if (e == TopLevel.NativeErrors.Error) continue;
-            ClassDescriptor.Builder builder;
+            ClassDescriptor.Builder<NativeError> builder;
             if (e != TopLevel.NativeErrors.AggregateError) {
                 builder =
-                        new ClassDescriptor.Builder(
+                        new ClassDescriptor.Builder<NativeError>(
                                 e.name(),
                                 1,
                                 NativeError::js_constructor,
                                 NativeError::js_constructor);
             } else {
                 builder =
-                        new ClassDescriptor.Builder(
+                        new ClassDescriptor.Builder<NativeError>(
                                 e.name(),
                                 2,
                                 (c, f, nt, s, thisObj, args) ->
@@ -119,7 +120,7 @@ public class NativeGlobal implements Serializable {
                     errorProto,
                     sealed,
                     (c, ctor) -> {
-                        ctor.setPrototype(nativeError);
+                        ((JSFunction) ctor).setPrototype(nativeError);
                         errorProto.setPrototype(nativeErrorProto);
                     });
         }

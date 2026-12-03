@@ -188,8 +188,27 @@ abstract class Icode {
             DUP_X1 = NUMERIC_INC_DEC - 1,
             DUP_X2 = DUP_X1 - 1,
 
+            // Push the marker held by an uninitialized const binding
+            UNINITIALIZED = DUP_X2 - 1,
+
+            // Create an uninitialized let binding in the current scope, and initialize one
+            DEF_LET = UNINITIALIZED - 1,
+            INIT_LET = DEF_LET - 1,
+
+            // Throw if the local variable slot still holds the uninitialized marker
+            TDZ_CHECK = INIT_LET - 1,
+
+            // Access to a property of the function's own activation, at the offset in indexReg
+            // with the name in stringReg as a fallback when the current scope is not the
+            // activation.
+            ACTIVATION_GET = TDZ_CHECK - 1,
+            ACTIVATION_BIND = ACTIVATION_GET - 1,
+            ACTIVATION_SET = ACTIVATION_BIND - 1,
+            ACTIVATION_INC_DEC = ACTIVATION_SET - 1,
+            ACTIVATION_AND_THIS = ACTIVATION_INC_DEC - 1,
+
             // Last icode
-            MIN_ICODE = DUP_X2;
+            MIN_ICODE = ACTIVATION_AND_THIS;
 
     static String bytecodeName(int bytecode) {
         if (!validBytecode(bytecode)) {
@@ -215,6 +234,14 @@ abstract class Icode {
                 return "DUP_X1";
             case DUP_X2:
                 return "DUP_X2";
+            case UNINITIALIZED:
+                return "UNINITIALIZED";
+            case DEF_LET:
+                return "DEF_LET";
+            case INIT_LET:
+                return "INIT_LET";
+            case TDZ_CHECK:
+                return "TDZ_CHECK";
             case SWAP:
                 return "SWAP";
             case POP:
@@ -399,6 +426,16 @@ abstract class Icode {
                 return "TO_NUMERIC";
             case NUMERIC_INC_DEC:
                 return "NUMERIC_INC_DEC";
+            case ACTIVATION_GET:
+                return "ACTIVATION_GET";
+            case ACTIVATION_BIND:
+                return "ACTIVATION_BIND";
+            case ACTIVATION_SET:
+                return "ACTIVATION_SET";
+            case ACTIVATION_INC_DEC:
+                return "ACTIVATION_INC_DEC";
+            case ACTIVATION_AND_THIS:
+                return "ACTIVATION_AND_THIS";
         }
 
         // icode without name

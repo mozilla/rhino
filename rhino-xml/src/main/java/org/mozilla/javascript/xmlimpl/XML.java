@@ -25,13 +25,13 @@ class XML extends XMLObjectImpl {
 
     private XmlNode node;
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<XML> DESCRIPTOR;
     static final SymbolKey LIB_KEY = new SymbolKey("__xml_lib__", REGULAR);
 
     static {
         var builder =
                 XMLObjectImpl.populatePrototypeDescriptor(
-                        new ClassDescriptor.Builder(
+                        new ClassDescriptor.Builder<XML>(
                                 "XML", 1, XML::js_constructorCall, XML::js_constructor));
         XMLObjectImpl.populateConstructorDescriptor(builder);
         DESCRIPTOR =
@@ -174,7 +174,7 @@ class XML extends XMLObjectImpl {
     }
 
     @Override
-    public void put(int index, Scriptable start, Object value) {
+    public boolean put(int index, Scriptable start, Object value) {
         //    TODO    Clarify the following comment and add a reference to the spec
         //    The comment: Spec says assignment to indexed XML object should return type error
         throw ScriptRuntime.typeError("Assignment to indexed XML is not allowed");
@@ -191,10 +191,12 @@ class XML extends XMLObjectImpl {
 
     //    TODO    This is how I found it but I am not sure it makes sense
     @Override
-    public void delete(int index) {
+    public boolean delete(int index) {
         if (index == 0) {
             this.remove();
+            return true;
         }
+        return false;
     }
 
     //

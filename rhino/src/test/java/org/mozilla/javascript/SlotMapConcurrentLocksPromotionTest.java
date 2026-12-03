@@ -20,7 +20,7 @@ class SlotMapConcurrentLocksPromotionTest {
                         (key, index, existing, mutableMap, owner) -> {
                             assertSame(owner, obj);
 
-                            mutableMap.add(owner, new StandardSlot<>("a", 1, 0));
+                            mutableMap.add(owner, CompactSlot.newSlot("a", 1, 0));
 
                             return null;
                         });
@@ -42,8 +42,8 @@ class SlotMapConcurrentLocksPromotionTest {
                         (key, index, existing, mutableMap, owner) -> {
                             assertSame(owner, obj);
 
-                            mutableMap.add(owner, new StandardSlot<>("a", 1, 0));
-                            mutableMap.add(owner, new StandardSlot<>("b", 2, 0));
+                            mutableMap.add(owner, CompactSlot.newSlot("a", 1, 0));
+                            mutableMap.add(owner, CompactSlot.newSlot("b", 2, 0));
 
                             return null;
                         });
@@ -52,9 +52,11 @@ class SlotMapConcurrentLocksPromotionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     public void singleThreadPromotionInCompute_oneToTwo() {
         ScriptableObject obj = new TestScriptableObject();
-        obj.setMap(new SlotMapOwner.SingleEntrySlotMap<>(new StandardSlot<Scriptable>("a", 1, 0)));
+        obj.setMap((SlotMap<Scriptable>) SlotMapOwner.EMPTY_SLOT_MAP);
+        obj.getMap().add(obj, CompactSlot.newSlot("a", 1, 0));
 
         obj.getMap()
                 .compute(
@@ -64,7 +66,7 @@ class SlotMapConcurrentLocksPromotionTest {
                         (key, index, existing, mutableMap, owner) -> {
                             assertSame(owner, obj);
 
-                            mutableMap.add(owner, new StandardSlot<>("b", 2, 0));
+                            mutableMap.add(owner, CompactSlot.newSlot("b", 2, 0));
 
                             return null;
                         });

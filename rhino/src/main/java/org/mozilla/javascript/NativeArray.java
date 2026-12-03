@@ -7,6 +7,7 @@
 package org.mozilla.javascript;
 
 import static org.mozilla.javascript.ArrayLikeAbstractOperations.getRawElem;
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Builder.alias;
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
@@ -23,6 +24,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.mozilla.javascript.ArrayLikeAbstractOperations.IterativeOperation;
 import org.mozilla.javascript.ArrayLikeAbstractOperations.ReduceOperation;
 import org.mozilla.javascript.ClassDescriptor.BuiltInJSCodeExec;
@@ -73,20 +75,20 @@ public class NativeArray extends ScriptableObject implements List {
         "values"
     };
 
-    private static final ClassDescriptor DESCRIPTOR;
+    private static final ClassDescriptor<NativeArray> DESCRIPTOR;
     public static final JSDescriptor<JSFunction> ITERATOR_DESCRIPTOR;
-    private static final BuiltInSlot.Descriptor<NativeArray> LENGTH_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>(
+    private static final BuiltInDescriptor<NativeArray> LENGTH_DESCRIPTOR =
+            builtInDesc(
                     "length",
-                    0,
                     NativeArray::lengthGetter,
                     NativeArray::lengthSetter,
                     NativeArray::lengthAttrSetter,
-                    NativeArray::arraySetLength);
+                    NativeArray::arraySetLength,
+                    DONTENUM | PERMANENT);
 
     static {
         DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<NativeArray>(
                                 CLASS_NAME,
                                 1,
                                 NativeArray::jsConstructor,
@@ -217,14 +219,15 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     @Override
-    public void setPrototype(Scriptable p) {
-        super.setPrototype(p);
-        if (!(p instanceof NativeArray)) {
+    public boolean setPrototype(Scriptable p) {
+        var res = super.setPrototype(p);
+        if (res && !(p instanceof NativeArray)) {
             setDenseOnly(false);
         }
+        return res;
     }
 
-    private static DescriptorInfo makeUnscopables(
+    private static PropertyDescriptor makeUnscopables(
             Context cx, VarScope scope, ScriptableObject obj) {
         NativeObject res;
 
@@ -235,7 +238,7 @@ public class NativeArray extends ScriptableObject implements List {
             res.defineOwnProperty(cx, k, desc);
         }
         res.setPrototype(null); // unscopables don't have any prototype
-        return new DescriptorInfo(res, DONTENUM | READONLY, true);
+        return new PropertyDescriptor(res, DONTENUM | READONLY, true);
     }
 
     @Override
@@ -293,14 +296,14 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     @Override
-    public void put(String id, Scriptable start, Object value) {
+    public boolean put(String id, Scriptable start, Object value) {
         if (start == this) {
             long index = toArrayIndex(id);
             if (index >= length && checkIndexBeyondLength(index, false)) {
-                return;
+                return false;
             }
         }
-        super.put(id, start, value);
+        var res = super.put(id, start, value);
         if (start == this) {
             // If the object is sealed, super will throw exception
             long index = toArrayIndex(id);
@@ -310,6 +313,7 @@ public class NativeArray extends ScriptableObject implements List {
                 denseOnly = false;
             }
         }
+        return res;
     }
 
     /**
@@ -352,12 +356,12 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     @Override
-    public void put(int index, Scriptable start, Object value) {
+    public boolean put(int index, Scriptable start, Object value) {
         if (start == this
                 && 0 <= index
                 && this.length <= index
                 && checkIndexBeyondLength(index, false)) {
-            return;
+            return false;
         }
         var slot = denseOnly ? null : getMap().query(null, index);
         if (start == this
@@ -366,26 +370,26 @@ public class NativeArray extends ScriptableObject implements List {
                 && 0 <= index
                 && (denseOnly || (slot == null || !slot.isSetterSlot()))) {
             if (!isExtensible() && this.length <= index) {
-                return;
+                return false;
             } else if (index < dense.length) {
                 dense[index] = value;
                 if (this.length <= index) {
                     this.length = (long) index + 1;
                     this.modCount++;
                 }
-                return;
+                return true;
             } else if (denseOnly
                     && index < dense.length * GROW_FACTOR
                     && ensureCapacity(index + 1)) {
                 dense[index] = value;
                 this.length = (long) index + 1;
                 this.modCount++;
-                return;
+                return true;
             } else {
                 denseOnly = false;
             }
         }
-        super.put(index, start, value);
+        var res = super.put(index, start, value);
         if (start == this && (lengthAttr & READONLY) == 0) {
             // only set the array length if given an array index (ECMA 15.4.0)
             if (this.length <= index) {
@@ -394,10 +398,11 @@ public class NativeArray extends ScriptableObject implements List {
                 this.modCount++;
             }
         }
+        return res;
     }
 
     @Override
-    public void delete(int index) {
+    public boolean delete(int index) {
         var slot = denseOnly ? null : getMap().query(null, index);
         if (dense != null
                 && 0 <= index
@@ -405,8 +410,9 @@ public class NativeArray extends ScriptableObject implements List {
                 && !isSealed()
                 && (denseOnly || (slot == null || !slot.isSetterSlot()))) {
             dense[index] = NOT_FOUND;
+            return true;
         } else {
-            super.delete(index);
+            return super.delete(index);
         }
     }
 
@@ -414,7 +420,7 @@ public class NativeArray extends ScriptableObject implements List {
         compoundOp.compute(this, id, 0, ScriptableObject::checkSlotRemoval);
     }
 
-    public void deleteInternal(CompoundOperationMap<Scriptable> compoundOp, int index) {
+    public boolean deleteInternal(CompoundOperationMap<Scriptable> compoundOp, int index) {
         var slot = denseOnly ? null : compoundOp.query(null, index);
         if (dense != null
                 && 0 <= index
@@ -422,8 +428,10 @@ public class NativeArray extends ScriptableObject implements List {
                 && !isSealed()
                 && (denseOnly || (slot == null || !slot.isSetterSlot()))) {
             dense[index] = NOT_FOUND;
+            return true;
         } else {
-            compoundOp.compute(this, null, index, ScriptableObject::checkSlotRemoval);
+            return null
+                    == compoundOp.compute(this, null, index, ScriptableObject::checkSlotRemoval);
         }
     }
 
@@ -476,8 +484,8 @@ public class NativeArray extends ScriptableObject implements List {
         return indices;
     }
 
-    private DescriptorInfo defaultIndexPropertyDescriptor(Object value) {
-        return new DescriptorInfo(true, true, true, NOT_FOUND, NOT_FOUND, value);
+    private PropertyDescriptor defaultIndexPropertyDescriptor(Object value) {
+        return new PropertyDescriptor(true, true, true, NOT_FOUND, NOT_FOUND, value);
     }
 
     @Override
@@ -489,7 +497,7 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     @Override
-    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+    public PropertyDescriptor getOwnPropertyDescriptor(Context cx, Object id) {
         if (dense != null) {
             int index = toDenseIndex(id);
             if (0 <= index && index < dense.length && dense[index] != NOT_FOUND) {
@@ -501,8 +509,8 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     @Override
-    protected boolean defineOwnProperty(
-            Context cx, Object id, DescriptorInfo desc, boolean checkValid) {
+    public boolean defineOwnProperty(
+            Context cx, Object id, PropertyDescriptor desc, boolean checkValid) {
         long index = toArrayIndex(id);
         if (index >= length && checkIndexBeyondLength(index, checkValid)) {
             return false;
@@ -591,22 +599,23 @@ public class NativeArray extends ScriptableObject implements List {
         builtIn.lengthAttr = attrs;
     }
 
-    private static Slot<Scriptable> lengthDescSetValue(
+    private static Slot<?, Scriptable, ?> lengthDescSetValue(
             ScriptableObject owner,
-            DescriptorInfo info,
+            PropertyDescriptor info,
             Object key,
-            Slot<Scriptable> existing,
+            Slot<?, Scriptable, ?> existing,
             CompoundOperationMap<Scriptable> map,
-            Slot<Scriptable> slot) {
-        ((NativeArray) owner).setLength(map, (Double) info.value);
+            Slot<?, Scriptable, ?> slot,
+            AtomicBoolean booleanResult) {
+        booleanResult.set(((NativeArray) owner).setLength(map, (Double) info.value));
         return slot;
     }
 
     protected static boolean arraySetLength(
             NativeArray builtIn,
-            BuiltInSlot<NativeArray> current,
+            Slot<BuiltInDescriptor<NativeArray>, Scriptable, NativeArray> current,
             Object id,
-            DescriptorInfo info,
+            PropertyDescriptor info,
             boolean checkValid,
             Object key,
             int index) {
@@ -617,7 +626,17 @@ public class NativeArray extends ScriptableObject implements List {
         if (value == NOT_FOUND) {
             try (var map = builtIn.startCompoundOp(true)) {
                 return ScriptableObject.defineOrdinaryProperty(
-                        (o, i, k, e, m, s) -> s, builtIn, map, id, info, checkValid, key, index);
+                        (o, i, k, e, m, s, br) -> {
+                            br.set(true);
+                            return s;
+                        },
+                        builtIn,
+                        map,
+                        id,
+                        info,
+                        checkValid,
+                        key,
+                        index);
             }
         }
 
@@ -625,7 +644,6 @@ public class NativeArray extends ScriptableObject implements List {
         long newLength = checkLength(value);
         info.value = (double) newLength;
 
-        Object writable = info.writable;
         // 10.2.4.2 9 is true by definition
 
         try (var map = builtIn.startCompoundOp(true)) {
@@ -639,23 +657,11 @@ public class NativeArray extends ScriptableObject implements List {
             if (!currentWritable) {
                 throw ScriptRuntime.typeErrorById("msg.change.value.with.writable.false", id);
             }
-            boolean newWritable = true;
-            if (writable != NOT_FOUND) {
-                newWritable = isTrue(writable);
-                info.writable = true;
-            }
-
-            // The standard set path that will be done by this call will
-            // clear any elements as required.
-            if (ScriptableObject.defineOrdinaryProperty(
-                    descSetter, builtIn, map, id, info, checkValid, key, index)) {
-                var currentAttrs = current.getAttributes();
-                var newAttrs = newWritable ? (currentAttrs & ~READONLY) : (currentAttrs | READONLY);
-                current.setAttributes(newAttrs);
-                return true;
-            }
+            // The standard set path will clear any elements as required, and then
+            // apply the new attributes (including writable) to the length slot.
+            return ScriptableObject.defineOrdinaryProperty(
+                    descSetter, builtIn, map, id, info, checkValid, key, index);
         }
-        return false;
     }
 
     private static Scriptable callConstructorOrCreateArray(
@@ -701,7 +707,7 @@ public class NativeArray extends ScriptableObject implements List {
             }
             mapFn = (Function) mapArg;
 
-            Object callThisArg = args.length >= 3 ? args[2] : Undefined.SCRIPTABLE_UNDEFINED;
+            Object callThisArg = args.length >= 3 ? args[2] : Undefined.instance;
             thisArg = ScriptRuntime.getThisForScope(mapFn.getDeclarationScope(), callThisArg);
         }
 
@@ -892,13 +898,17 @@ public class NativeArray extends ScriptableObject implements List {
          */
         long longVal = ScriptRuntime.toUint32(d);
 
-        if ((lengthAttr & READONLY) != 0) {
-            return false;
-        }
-
         if (longVal != d) {
             String msg = ScriptRuntime.getMessageById("msg.arraylength.bad");
             throw ScriptRuntime.rangeError(msg);
+        }
+
+        if (longVal == length) {
+            return true;
+        }
+
+        if ((lengthAttr & READONLY) != 0) {
+            return false;
         }
 
         if (denseOnly) {
@@ -918,6 +928,7 @@ public class NativeArray extends ScriptableObject implements List {
                 denseOnly = false;
             }
         }
+        boolean res = true;
         if (longVal < length) {
             // remove all properties between longVal and length
             if (length - longVal > 0x1000) {
@@ -936,14 +947,18 @@ public class NativeArray extends ScriptableObject implements List {
                 }
             } else {
                 // assume a dense representation
-                for (long i = longVal; i < length; i++) {
-                    deleteElem(compoundOp, this, i);
+                for (long i = length - 1; i >= longVal; i--) {
+                    if (!deleteElem(compoundOp, this, i)) {
+                        longVal = i + 1;
+                        res = false;
+                        break;
+                    }
                 }
             }
         }
         length = longVal;
         modCount++;
-        return true;
+        return res;
     }
 
     private static long checkLength(Object val) {
@@ -1013,26 +1028,27 @@ public class NativeArray extends ScriptableObject implements List {
      * be necessary to use the general ScriptRuntime.get/setElem
      * functions... though this is probably premature optimization.
      */
-    private static void deleteElem(Scriptable target, long index) {
+    private static boolean deleteElem(Scriptable target, long index) {
         int i = (int) index;
         if (i == index) {
-            target.delete(i);
+            return target.delete(i);
         } else {
-            target.delete(Long.toString(index));
+            return target.delete(Long.toString(index));
         }
     }
 
     /* This version explicitly checks whether the target is  sealed. The other implementation which does not take a compound op does not do so explicitly, but it does rely on the underlying `delete` implementation doing that check. */
-    private static void deleteElem(
+    private static boolean deleteElem(
             CompoundOperationMap<Scriptable> compoundOp, NativeArray target, long index) {
         int i = (int) index;
         if (i == index) {
             checkNotSealed(target, null, i);
-            target.deleteInternal(compoundOp, i);
+            return target.deleteInternal(compoundOp, i);
         } else {
             var strIndex = Long.toString(index);
             checkNotSealed(target, strIndex, 0);
-            compoundOp.compute(target, strIndex, 0, ScriptableObject::checkSlotRemoval);
+            return null
+                    != compoundOp.compute(target, strIndex, 0, ScriptableObject::checkSlotRemoval);
         }
     }
 
@@ -1982,7 +1998,7 @@ public class NativeArray extends ScriptableObject implements List {
             setRawElem(cx, o, i, value);
         }
 
-        return thisObj;
+        return o;
     }
 
     private static Object js_copyWithin(
@@ -2054,7 +2070,7 @@ public class NativeArray extends ScriptableObject implements List {
             to += direction;
         }
 
-        return thisObj;
+        return o;
     }
 
     private static Object js_at(
@@ -2098,9 +2114,9 @@ public class NativeArray extends ScriptableObject implements List {
         Object callbackArg = args.length > 0 ? args[0] : Undefined.instance;
         Function cbf = ArrayLikeAbstractOperations.getCallbackArg(cx, callbackArg);
         VarScope parent = ScriptableObject.getTopLevelScope(f.getDeclarationScope());
-        Scriptable thisArg;
+        Object thisArg;
         if (args.length < 2 || args[1] == null || args[1] == Undefined.instance) {
-            thisArg = Undefined.SCRIPTABLE_UNDEFINED;
+            thisArg = Undefined.instance;
         } else {
             thisArg = ScriptRuntime.toObject(cx, s, args[1]);
         }
@@ -2120,7 +2136,7 @@ public class NativeArray extends ScriptableObject implements List {
             double depth,
             Function mapper,
             VarScope mapperScope,
-            Scriptable thisArg) {
+            Object thisArg) {
         long targetIndex = start;
         for (long sourceIndex = 0; sourceIndex < sourceLen; sourceIndex++) {
             boolean exists =

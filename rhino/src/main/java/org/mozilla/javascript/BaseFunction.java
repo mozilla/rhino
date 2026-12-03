@@ -6,8 +6,11 @@
 
 package org.mozilla.javascript;
 
+import static org.mozilla.javascript.BuiltInDescriptor.builtInDesc;
 import static org.mozilla.javascript.ClassDescriptor.Builder.value;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.extending;
+import static org.mozilla.javascript.SlotMapDescriptor.Builder.startingWith;
 import static org.mozilla.javascript.Symbol.Kind.REGULAR;
 
 import java.io.Serial;
@@ -35,49 +38,55 @@ public class BaseFunction extends ScriptableObject implements Function {
     private static final String CALL_TAG = "CALL_TAG";
     private static final String PROTOTYPE_PROPERTY_NAME = "prototype";
 
-    private static final ClassDescriptor DESCRIPTOR;
-    private static final ClassDescriptor ES6_DESCRIPTOR;
-    private static final ClassDescriptor GENERATOR_DESCRIPTOR;
+    private static final ClassDescriptor<BaseFunction> DESCRIPTOR;
+    private static final ClassDescriptor<BaseFunction> ES6_DESCRIPTOR;
+    private static final ClassDescriptor<BaseFunction> GENERATOR_DESCRIPTOR;
     private static final JSDescriptor<JSFunction> APPLY_DESCRIPTOR;
     private static final JSDescriptor<JSFunction> CALL_DESCRIPTOR;
 
-    private static final BuiltInSlot.Descriptor<BaseFunction> NAME_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>(
-                    "name", BaseFunction::nameGetter, BaseFunction::nameSetter);
-    private static final BuiltInSlot.Descriptor<BaseFunction> LENGTH_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>("length", BaseFunction::lengthGetter);
-    private static final BuiltInSlot.Descriptor<BaseFunction> ARITY_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>("arity", BaseFunction::arityGetter);
-    private static final BuiltInSlot.Descriptor<BaseFunction> ARGUMENTS_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>(
-                    "arguments", BaseFunction::argumentsGetter, BaseFunction::argumentsSetter);
-    private static final SlotMapDescriptor<BaseFunction> BASIC_MAP =
-            new SlotMapDescriptor.Builder<BaseFunction>()
-                    .withSlot(LENGTH_DESCRIPTOR, DONTENUM | READONLY)
-                    .withSlot(NAME_DESCRIPTOR, DONTENUM | READONLY)
+    private static final SlotMapDescriptor<Scriptable, BaseFunction> BASIC_MAP =
+            startingWith(
+                            builtInDesc("length", BaseFunction::lengthGetter, DONTENUM | READONLY),
+                            DONTENUM | READONLY)
+                    .withSlot(
+                            builtInDesc(
+                                    "name",
+                                    BaseFunction::nameGetter,
+                                    BaseFunction::nameSetter,
+                                    DONTENUM | READONLY),
+                            DONTENUM | READONLY)
                     .build();
 
-    private static final SlotMapDescriptor<BaseFunction> ARITY_MAP =
-            SlotMapDescriptor.Builder.extending(BASIC_MAP)
-                    .withSlot(ARITY_DESCRIPTOR, PERMANENT | DONTENUM | READONLY)
+    private static final SlotMapDescriptor<Scriptable, BaseFunction> ARITY_MAP =
+            extending(BASIC_MAP)
+                    .withSlot(
+                            builtInDesc("arity", BaseFunction::arityGetter, DONTENUM | READONLY),
+                            DONTENUM | READONLY)
                     .build();
 
-    private static final SlotMapDescriptor<BaseFunction> ARGUMENTS_MAP =
-            SlotMapDescriptor.Builder.extending(ARITY_MAP)
-                    .withSlot(ARGUMENTS_DESCRIPTOR, PERMANENT | DONTENUM)
+    private static final SlotMapDescriptor<Scriptable, BaseFunction> ARGUMENTS_MAP =
+            extending(ARITY_MAP)
+                    .withSlot(
+                            builtInDesc(
+                                    "arguments",
+                                    BaseFunction::argumentsGetter,
+                                    BaseFunction::argumentsSetter,
+                                    PERMANENT | DONTENUM),
+                            PERMANENT | DONTENUM)
                     .build();
 
-    private static final BuiltInSlot.Descriptor<BaseFunction> PROTOTYPE_DESCRIPTOR =
-            new BuiltInSlot.Descriptor<>(
+    private static final BuiltInDescriptor<BaseFunction> PROTOTYPE_DESCRIPTOR =
+            builtInDesc(
                     PROTOTYPE_PROPERTY_NAME,
                     BaseFunction::prototypeGetter,
                     BaseFunction::prototypeSetter,
                     BaseFunction::prototypeAttrSetter,
-                    BaseFunction::prototypeDescSetter);
+                    BaseFunction::prototypeDescSetter,
+                    PERMANENT | DONTENUM);
 
     static {
         var builder =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<BaseFunction>(
                                 FUNCTION_CLASS,
                                 1,
                                 BaseFunction::js_constructor,
@@ -109,7 +118,7 @@ public class BaseFunction extends ScriptableObject implements Function {
         CALL_DESCRIPTOR = DESCRIPTOR.findProtoDesc("call");
 
         GENERATOR_DESCRIPTOR =
-                new ClassDescriptor.Builder(
+                new ClassDescriptor.Builder<BaseFunction>(
                                 GENERATOR_FUNCTION_CLASS,
                                 "GeneratorFunction",
                                 1,
@@ -180,7 +189,7 @@ public class BaseFunction extends ScriptableObject implements Function {
     }
 
     protected void createProperties() {
-        SlotMapDescriptor<BaseFunction> desc;
+        var desc = BASIC_MAP;
 
         Context cx = Context.getCurrentContext();
         if (cx == null || !cx.isStrictMode()) {
@@ -189,11 +198,9 @@ public class BaseFunction extends ScriptableObject implements Function {
             } else {
                 desc = ARITY_MAP;
             }
-        } else {
-            desc = BASIC_MAP;
         }
 
-        desc.installMap(this);
+        desc.installMap(null, this);
     }
 
     private static Object lengthGetter(BaseFunction function, Scriptable start) {
@@ -251,8 +258,8 @@ public class BaseFunction extends ScriptableObject implements Function {
                 0,
                 (k, i, s, m, o) -> {
                     if (s == null) {
-                        return new BuiltInSlot<BaseFunction>(
-                                PROTOTYPE_DESCRIPTOR, prototypePropertyAttributes, this);
+                        return PROTOTYPE_DESCRIPTOR.createSlot(
+                                null, this, prototypePropertyAttributes);
                     }
                     return s;
                 });
@@ -278,19 +285,20 @@ public class BaseFunction extends ScriptableObject implements Function {
 
     protected static boolean prototypeDescSetter(
             BaseFunction builtIn,
-            BuiltInSlot<BaseFunction> current,
+            Slot<BuiltInDescriptor<BaseFunction>, Scriptable, BaseFunction> current,
             Object id,
-            ScriptableObject.DescriptorInfo info,
+            PropertyDescriptor info,
             boolean checkValid,
             Object key,
             int index) {
         try (var map = builtIn.startCompoundOp(true)) {
             return ScriptableObject.defineOrdinaryProperty(
-                    (o, i, k, e, m, s) -> {
+                    (o, i, k, e, m, s, br) -> {
                         if (i.value != NOT_FOUND) {
                             builtIn.prototypeProperty =
                                     i.value == null ? UniqueTag.NULL_VALUE : i.value;
                         }
+                        br.set(true);
                         return s;
                     },
                     builtIn,
@@ -303,9 +311,9 @@ public class BaseFunction extends ScriptableObject implements Function {
         }
     }
 
-    static DescriptorInfo createThrowingProp(Context cx, VarScope scope, ScriptableObject obj) {
+    static PropertyDescriptor createThrowingProp(Context cx, VarScope scope, ScriptableObject obj) {
         var thrower = ScriptRuntime.typeErrorThrower(scope);
-        return new DescriptorInfo(false, NOT_FOUND, true, thrower, thrower, null);
+        return new PropertyDescriptor(false, NOT_FOUND, true, thrower, thrower, null);
     }
 
     protected final boolean defaultHas(String name) {
@@ -445,14 +453,14 @@ public class BaseFunction extends ScriptableObject implements Function {
         }
         Callable targetFunction = (Callable) thisObj;
         int argc = args.length;
-        final Scriptable boundThis;
+        final Object boundThis;
         final Object[] boundArgs;
         if (argc > 0) {
-            boundThis = ScriptRuntime.toObjectOrNull(cx, args[0], s);
+            boundThis = args[0];
             boundArgs = new Object[argc - 1];
             System.arraycopy(args, 1, boundArgs, 0, argc - 1);
         } else {
-            boundThis = null;
+            boundThis = Undefined.instance;
             boundArgs = ScriptRuntime.emptyArgs;
         }
         return new BoundFunction(cx, s, targetFunction, boundThis, boundArgs);
@@ -465,8 +473,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
     private static Object js_call(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        var thisArg = ScriptRuntime.toObject(f.getDeclarationScope(), thisObj);
-        return ScriptRuntime.applyOrCall(false, cx, f.getDeclarationScope(), thisArg, args);
+        return ScriptRuntime.applyOrCall(false, cx, f.getDeclarationScope(), thisObj, args);
     }
 
     private static Object js_toSource(
@@ -647,11 +654,11 @@ public class BaseFunction extends ScriptableObject implements Function {
         return 0;
     }
 
-    private static Object js_protoArgumentsGetter(Scriptable thisObj) {
+    private static Object js_protoArgumentsGetter(Object thisObj) {
         return LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).getArguments();
     }
 
-    private static void js_protoArgumentsSetter(Scriptable thisObj, Object value) {
+    private static void js_protoArgumentsSetter(Object thisObj, Object value) {
         LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).setArguments(value);
     }
 
@@ -663,7 +670,7 @@ public class BaseFunction extends ScriptableObject implements Function {
      * Sets the attributes of the "name", "length", and "arity" properties, which differ for many
      * native objects.
      */
-    public void setStandardPropertyAttributes(int attributes) {
+    public final void setStandardPropertyAttributes(int attributes) {
         setAttributes("name", attributes);
         setAttributes("length", attributes);
         setAttributes("arity", attributes);
@@ -675,12 +682,7 @@ public class BaseFunction extends ScriptableObject implements Function {
                         this,
                         PROTOTYPE_PROPERTY_NAME,
                         0,
-                        (k, i, s, m, o) -> {
-                            if (s != null) {
-                                s.setAttributes(attributes);
-                            }
-                            return s;
-                        });
+                        (k, i, s, m, o) -> (s != null) ? s.setAttributes(o, attributes) : s);
     }
 
     public boolean hasPrototypeProperty() {
