@@ -394,6 +394,41 @@ public class NativeReflectTest {
     }
 
     @Test
+    public void definePropertyNonObjectAttributesThrows() {
+        String js =
+                "var r = [];\n"
+                        + "[1, undefined, null, 'x', true].forEach(function (a) {\n"
+                        + "  try { Reflect.defineProperty({}, 'p', a); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError,TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyNonObjectAttributesThrowsAfterKeyConversion() {
+        String js =
+                "var n = 0, key = { toString: function () { n++; return 'p'; } }, r;\n"
+                        + "try { Reflect.defineProperty({}, key, 1); r = 'no error'; }"
+                        + " catch (e) { r = e.name; }\n"
+                        + "r + ' ' + n";
+        Utils.assertWithAllModes_ES6("TypeError 1", js);
+    }
+
+    @Test
+    public void definePropertyKeyConversionTypeErrorThrows() {
+        String js =
+                "var r = [];\n"
+                        + "try { Reflect.defineProperty({}, { toString: null, valueOf: null }, {});"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty({},"
+                        + " { [Symbol.toPrimitive]: function () { return {}; } }, {});"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError", js);
+    }
+
+    @Test
     public void deleteProperty() {
         String js =
                 "var o = { p: 42 };\n"
