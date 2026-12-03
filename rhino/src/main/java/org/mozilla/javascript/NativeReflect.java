@@ -172,7 +172,8 @@ final class NativeReflect extends ScriptableObject {
         // and for a descriptor that is both a data and an accessor descriptor
         ScriptableObject.checkPropertyDefinition(desc);
 
-        return AbstractEcmaObjectOperations.defineOwnPropertyOrFalse(cx, target, key, desc);    }
+        return AbstractEcmaObjectOperations.defineOwnPropertyOrFalse(cx, target, key, desc);
+    }
 
     /**
      * see <a href="https://262.ecma-international.org/12.0/#sec-reflect.deleteproperty">28.1.4
@@ -230,7 +231,7 @@ final class NativeReflect extends ScriptableObject {
                 prop = ScriptableObject.getSuperProperty(target, receiver, soi.stringId);
             }
         }
-        return prop == Scriptable.NOT_FOUND ? Undefined.SCRIPTABLE_UNDEFINED : prop;
+        return prop == Scriptable.NOT_FOUND ? Undefined.instance : prop;
     }
 
     /**
@@ -238,7 +239,7 @@ final class NativeReflect extends ScriptableObject {
      * href="https://262.ecma-international.org/12.0/#sec-reflect.getownpropertydescriptor">28.1.6
      * Reflect.getOwnPropertyDescriptor ( target, propertyKey )</a>
      */
-    private static Scriptable getOwnPropertyDescriptor(
+    private static Object getOwnPropertyDescriptor(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         /*
          * 1. If Type(target) is not Object, throw a TypeError exception.
@@ -251,7 +252,7 @@ final class NativeReflect extends ScriptableObject {
         Object key = ScriptRuntime.toPropertyKey(args.length > 1 ? args[1] : Undefined.instance);
 
         DescriptorInfo desc = target.getOwnPropertyDescriptor(cx, key);
-        return desc == null ? Undefined.SCRIPTABLE_UNDEFINED : desc.toObject(s);
+        return desc == null ? Undefined.instance : desc.toObject(s);
     }
 
     /**
