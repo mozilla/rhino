@@ -1371,4 +1371,39 @@ public class NativeReflectTest {
                         + "Reflect.getOwnPropertyDescriptor(p, 'a') + ' ' + Object.getOwnPropertyDescriptor(p, 'a')";
         Utils.assertWithAllModes_ES6("undefined undefined", js);
     }
+
+    @Test
+    public void getMissingPropertyIsUndefined() {
+        String js =
+                "var u = Reflect.get({}, 'x');\n"
+                        + "[typeof u, Object.is(u, undefined), [u].includes(undefined),"
+                        + " new Set([u, undefined]).size, JSON.stringify({ a: u }),"
+                        + " typeof Reflect.get(Object.create({}), 'x'), typeof Reflect.get({}, Symbol()),"
+                        + " typeof Reflect.get([], 0), typeof Reflect.get({}, 'x', {})].join()";
+        Utils.assertWithAllModes_ES6(
+                "undefined,true,true,1,{},undefined,undefined,undefined,undefined", js);
+    }
+
+    @Test
+    public void getForwardingProxyMissingPropertyIsUndefined() {
+        String js =
+                "var state = new Proxy({ name: 'a' }, {\n"
+                        + "  get: function (target, key, receiver) {"
+                        + " return Reflect.get(target, key, receiver); }\n"
+                        + "});\n"
+                        + "typeof state.missing + ' '"
+                        + " + JSON.stringify({ name: state.name, missing: state.missing }) + ' '"
+                        + " + [state.missing].includes(undefined)";
+        Utils.assertWithAllModes_ES6("undefined {\"name\":\"a\"} true", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorMissingPropertyIsUndefined() {
+        String js =
+                "var d = Reflect.getOwnPropertyDescriptor({}, 'x');\n"
+                        + "typeof d + ' ' + Object.is(d, undefined) + ' ' + JSON.stringify([d]) + ' '"
+                        + " + typeof Reflect.getOwnPropertyDescriptor("
+                        + "new Proxy({}, { getOwnPropertyDescriptor: function () {} }), 'x')";
+        Utils.assertWithAllModes_ES6("undefined true [null] undefined", js);
+    }
 }
