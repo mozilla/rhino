@@ -9,6 +9,7 @@ module org.mozilla.rhino {
     exports org.mozilla.javascript.commonjs.module.provider;
     exports org.mozilla.javascript.debug;
     exports org.mozilla.javascript.optimizer;
+    exports org.mozilla.javascript.regexp;
     exports org.mozilla.javascript.serialize;
     exports org.mozilla.javascript.sourcemap;
     exports org.mozilla.javascript.typedarrays;
