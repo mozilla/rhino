@@ -6,6 +6,11 @@ var types = [Int8Array, Uint8Array, Int16Array, Uint16Array,
 
 var bigIntTypes = [BigInt64Array, BigUint64Array];
 
+// a missing value is undefined: NaN in a float array, 0 in an integer array
+function missing(type) {
+	return type === Float32Array || type === Float64Array ? "NaN" : "0";
+}
+
 (function withNoArguments() {
 	for (var t = 0; t < types.length; t++) {
 		var type = types[t];
@@ -14,7 +19,7 @@ var bigIntTypes = [BigInt64Array, BigUint64Array];
 		assertEquals("1,2,3", arr.toString());
 		assertFalse(arr === res);
 		assertSame(Object.getPrototypeOf(arr), Object.getPrototypeOf(res));
-		assertEquals("0,2,3", res.toString());
+		assertEquals(missing(type) + ",2,3", res.toString());
 	}
 })();
 
@@ -23,7 +28,16 @@ var bigIntTypes = [BigInt64Array, BigUint64Array];
 		var type = types[t];
 		var arr = new type([1, 2, 3]);
 		var res = arr.with(1);
-		assertEquals("1,0,3", res.toString());
+		assertEquals("1," + missing(type) + ",3", res.toString());
+	}
+})();
+
+(function withIndexUndefinedValue() {
+	for (var t = 0; t < types.length; t++) {
+		var type = types[t];
+		var arr = new type([1, 2, 3]);
+		var res = arr.with(1, undefined);
+		assertEquals("1," + missing(type) + ",3", res.toString());
 	}
 })();
 
@@ -59,6 +73,17 @@ var bigIntTypes = [BigInt64Array, BigUint64Array];
 		var arr = new type([1n, 2n, 3n]);
 		var res = arr.with(1, 4n);
 		assertEquals("1,4,3", res.toString());
+		assertEquals("1,2,3", arr.toString());
+	}
+})();
+
+(function withBigIntWithoutValue() {
+	for (var t = 0; t < bigIntTypes.length; t++) {
+		var type = bigIntTypes[t];
+		var arr = new type([1n, 2n, 3n]);
+		assertThrows(() => arr.with(), TypeError);
+		assertThrows(() => arr.with(1), TypeError);
+		assertThrows(() => arr.with(1, undefined), TypeError);
 		assertEquals("1,2,3", arr.toString());
 	}
 })();
