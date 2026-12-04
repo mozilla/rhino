@@ -1439,7 +1439,7 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         long relativeIndex = args.length > 0 ? (int) ScriptRuntime.toInteger(args[0]) : 0;
         long actualIndex = relativeIndex >= 0 ? relativeIndex : len + relativeIndex;
 
-        Object argsValue = args.length > 1 ? ScriptRuntime.toNumeric(args[1]) : 0.0;
+        Object argsValue = self.toNumeric(args.length > 1 ? args[1] : Undefined.instance);
 
         int currentLen = self.getLength();
         if (actualIndex < 0 || actualIndex >= currentLen) {
