@@ -5587,8 +5587,11 @@ public class Parser {
                 rightElem = new Node(Token.GETPROP, createName(tempName), s);
                 extractedKeys.add(keyName);
             } else if (id instanceof NumberLiteral) {
-                Node s = createNumber((int) ((NumberLiteral) id).getNumber());
+                double number = ((NumberLiteral) id).getNumber();
+                Node s = createNumber(number);
                 rightElem = new Node(Token.GETELEM, createName(tempName), s);
+                // the property key is the string of the number: 1.5 -> "1.5", 1e21 -> "1e+21"
+                extractedKeys.add(ScriptRuntime.toString(number));
             } else if (id instanceof ComputedPropertyKey) {
                 // handle computed property key: [...key]
                 // Create a temp variable for the computed key within the LETEXPR scope
