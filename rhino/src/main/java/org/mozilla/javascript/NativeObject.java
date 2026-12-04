@@ -15,6 +15,7 @@ import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -885,12 +886,44 @@ public class NativeObject extends ScriptableObject implements Map {
     static Object[] ownKeysForEnumeration(Scriptable obj, boolean getSymbols) {
         if (obj instanceof ScriptableObject) {
             var so = (ScriptableObject) obj;
+            Object[] ids;
             try (var map = so.startCompoundOp(false)) {
-                return so.getIds(map, true, getSymbols);
+                ids = so.getIds(map, true, getSymbols);
             }
+            if (!OVERRIDES_PUBLIC_GET_IDS.get(so.getClass())) {
+                return ids;
+            }
+            // Typed arrays and embedders' host objects can list keys through an override of
+            // the public getIds() that are not in the slot map. Put those first, as before.
+            Object[] publicIds = so.getIds();
+            if (publicIds.length == 0) {
+                return ids;
+            }
+            Set<Object> seen = new HashSet<>(Arrays.asList(ids));
+            List<Object> merged = new ArrayList<>(publicIds.length + ids.length);
+            for (Object id : publicIds) {
+                if (seen.add(id)) {
+                    merged.add(id);
+                }
+            }
+            merged.addAll(Arrays.asList(ids));
+            return merged.toArray();
         }
         return obj.getIds();
     }
+
+    /** Whether a class overrides the public {@link Scriptable#getIds()} of {@link SlotMapOwner}. */
+    private static final ClassValue<Boolean> OVERRIDES_PUBLIC_GET_IDS =
+            new ClassValue<Boolean>() {
+                @Override
+                protected Boolean computeValue(Class<?> type) {
+                    try {
+                        return type.getMethod("getIds").getDeclaringClass() != SlotMapOwner.class;
+                    } catch (NoSuchMethodException e) {
+                        return Boolean.FALSE;
+                    }
+                }
+            };
 
     /**
      * Returns {@code true} if {@code key} is currently an own enumerable property of {@code obj}.

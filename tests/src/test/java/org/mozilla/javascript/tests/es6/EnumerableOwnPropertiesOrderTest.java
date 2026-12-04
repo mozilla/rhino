@@ -4,7 +4,12 @@
 
 package org.mozilla.javascript.tests.es6;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.testutils.Utils;
 
 /**
@@ -138,5 +143,58 @@ public class EnumerableOwnPropertiesOrderTest {
                         + "var c = Object.assign({}, o);\n"
                         + "JSON.stringify(Object.entries([1, 2])) + ' ' + JSON.stringify(c) + ' '\n"
                         + "  + c[s] + ' ' + ('y' in c)");
+    }
+
+    @Test
+    public void typedArrays() {
+        check("[[\"0\",1],[\"1\",2],[\"2\",3]]", "Object.entries(new Int8Array([1, 2, 3]))");
+        check("[1,2,3]", "Object.values(new Int8Array([1, 2, 3]))");
+        check("{\"0\":1,\"1\":2}", "Object.assign({}, new Float64Array([1, 2]))");
+        check("{\"0\":1,\"1\":2}", "({ ...new Uint8Array([1, 2]) })");
+        Utils.assertWithAllModes_ES6(
+                "{\"0\":1,\"1\":2}",
+                "var { ...rest } = new Int16Array([1, 2]); JSON.stringify(rest)");
+    }
+
+    /** A host object that lists its keys only through the public getIds(), as HtmlUnit does. */
+    public static class HostObject extends ScriptableObject {
+        @Override
+        public String getClassName() {
+            return "HostObject";
+        }
+
+        @Override
+        public Object[] getIds() {
+            return new Object[] {"x"};
+        }
+
+        @Override
+        public boolean has(String name, Scriptable start) {
+            return "x".equals(name) || super.has(name, start);
+        }
+
+        @Override
+        public Object get(String name, Scriptable start) {
+            return "x".equals(name) ? Integer.valueOf(42) : super.get(name, start);
+        }
+    }
+
+    @Test
+    public void hostObjectOverridingGetIds() {
+        try (Context cx = Context.enter()) {
+            cx.setLanguageVersion(Context.VERSION_ES6);
+            var scope = cx.initStandardObjects();
+            ScriptableObject.putProperty(scope, "host", new HostObject());
+            Object result =
+                    cx.evaluateString(
+                            scope,
+                            "JSON.stringify([Object.keys(host), Object.entries(host),"
+                                    + " Object.values(host), Object.assign({}, host),"
+                                    + " { ...host }])",
+                            "test",
+                            1,
+                            null);
+            assertEquals("[[\"x\"],[[\"x\",42]],[42],{\"x\":42},{\"x\":42}]", result);
+        }
     }
 }
