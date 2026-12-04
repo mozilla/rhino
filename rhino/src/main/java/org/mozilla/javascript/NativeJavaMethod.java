@@ -415,19 +415,10 @@ public class NativeJavaMethod extends BaseFunction {
             int[] computedWeights1,
             ExecutableBox member2,
             int[] computedWeights2) {
-        final var types1 = member1.getArgTypes();
-        final var types2 = member2.getArgTypes();
-
         int totalPreference = 0;
         for (int j = 0; j < args.length; j++) {
-            final var type1 =
-                    member1.isVarArgs() && j >= types1.size()
-                            ? types1.get(types1.size() - 1)
-                            : types1.get(j);
-            final var type2 =
-                    member2.isVarArgs() && j >= types2.size()
-                            ? types2.get(types2.size() - 1)
-                            : types2.get(j);
+            final var type1 = getParameterType(member1, args, j);
+            final var type2 = getParameterType(member2, args, j);
             if (type1.asClass() == type2.asClass()) {
                 continue;
             }
@@ -478,28 +469,23 @@ public class NativeJavaMethod extends BaseFunction {
      *
      * <p>2. at least one arg cannot be converted -> return {@code null}
      *
-     * <p>3. otherwise -> return an int array holding all computed conversion weights, whose length
-     * will be {@code args.length} for non-vararg member or {@code args.length-1} for vararg member
+     * <p>3. otherwise -> return an int array holding the conversion weight of every argument, so
+     * its length is always {@code args.length}
      *
      * @see NativeJavaObject#getConversionWeight(Object, org.mozilla.javascript.lc.type.TypeInfo)
      * @see NativeJavaObject#canConvert(Object, org.mozilla.javascript.lc.type.TypeInfo)
      */
     static int[] failFastConversionWeights(Object[] args, ExecutableBox member) {
         final var argTypes = member.getArgTypes();
-        var typeLen = argTypes.size();
-        if (member.isVarArgs()) {
-            typeLen--;
-            if (typeLen > args.length) {
-                return null;
-            }
-        } else {
-            if (typeLen != args.length) {
-                return null;
-            }
+        final int fixedArgCount = member.isVarArgs() ? argTypes.size() - 1 : argTypes.size();
+        if (member.isVarArgs() ? fixedArgCount > args.length : fixedArgCount != args.length) {
+            return null;
         }
-        final var weights = new int[typeLen];
-        for (int i = 0; i < typeLen; i++) {
-            final var weight = NativeJavaObject.getConversionWeight(args[i], argTypes.get(i));
+        final var weights = new int[args.length];
+        for (int i = 0; i < args.length; i++) {
+            final var weight =
+                    NativeJavaObject.getConversionWeight(
+                            args[i], getParameterType(member, args, i));
             if (weight >= NativeJavaObject.CONVERSION_NONE) {
                 if (debug) {
                     printDebug("Rejecting (args can't convert) ", member, args);
@@ -509,6 +495,38 @@ public class NativeJavaMethod extends BaseFunction {
             weights[i] = weight;
         }
         return weights;
+    }
+
+    /**
+     * Return the type of the argument at {@code index}. Arguments collected by a vararg are matched
+     * against the component type of the vararg array, except for the last argument when it is
+     * passed as the vararg array itself.
+     */
+    private static TypeInfo getParameterType(ExecutableBox member, Object[] args, int index) {
+        final var argTypes = member.getArgTypes();
+        final int arrayIndex = argTypes.size() - 1;
+
+        // Fixed parameters use their declared type. Every argument of a non-vararg
+        // member is a fixed parameter, and so is any argument before the vararg slot.
+        if (!member.isVarArgs() || index < arrayIndex) {
+            return argTypes.get(index);
+        }
+
+        // The vararg slot collects the remaining arguments, so each one is matched
+        // against the component type of the vararg array. The exception is a final
+        // argument that fills the slot by itself: ExecutableBox.wrapArgsInternal()
+        // passes a null, NativeArray or NativeJavaArray through as the array.
+        final boolean lastArgIsVarArgArray =
+                index == arrayIndex
+                        && args.length == argTypes.size()
+                        && (args[index] == null
+                                || args[index] instanceof NativeArray
+                                || args[index] instanceof NativeJavaArray);
+        if (lastArgIsVarArgArray) {
+            return argTypes.get(arrayIndex);
+        }
+
+        return argTypes.get(arrayIndex).getComponentType();
     }
 
     private static final boolean debug = false;

@@ -42,6 +42,14 @@ public class NativeJavaMethodTest {
         public void fN(String s1, String s2, String... sN) {
             captured.add("N." + sN.length);
         }
+
+        public void fV(String... s) {
+            captured.add("V.string:" + s.length);
+        }
+
+        public void fV(Number... n) {
+            captured.add("V.number:" + n.length);
+        }
     }
 
     private static void expect(List<String> expected, String... lines) {
@@ -124,6 +132,30 @@ public class NativeJavaMethodTest {
     @Test
     void argsTooShortForVarArg() {
         expectException(EvaluatorException.class, "Can't find method", "d.fN('x');");
+    }
+
+    @Test
+    void varArgElementType() {
+        expect(
+                Arrays.asList("V.number:1", "V.string:1", "V.number:2"),
+                "d.fV(1);",
+                "d.fV('x');",
+                "d.fV(1, 2);");
+    }
+
+    // A lone array argument fills the vararg slot itself, so the argument is
+    // compared against String[] and Number[] directly. Native-array-to-array
+    // conversions are ranked equally, hence the ambiguity.
+    @Test
+    void varArgLoneArrayArgumentIsAmbiguous() {
+        expectException(EvaluatorException.class, "The choice of Java method", "d.fV(['1']);");
+    }
+
+    // Once the varargs collect more than one argument, each one is matched
+    // against the component type, so both arrays convert to String.
+    @Test
+    void varArgArrayElementsConvertToString() {
+        expect(Arrays.asList("V.string:2"), "d.fV([1], ['1']);");
     }
 
     @Test
