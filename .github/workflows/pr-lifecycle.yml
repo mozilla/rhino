@@ -9,22 +9,34 @@ on:
       - ready_for_review
       - converted_to_draft
       - closed
-  pull_request_review:
-    types:
-      - submitted
   issue_comment:
     types:
       - created
+  workflow_run:
+    workflows:
+      - "PR Review Trigger"
+    types:
+      - completed
 
 permissions:
   pull-requests: write
   issues: write
+  actions: read
 
 jobs:
   manage-labels:
     runs-on: ubuntu-latest
     name: Manage PR Labels
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
+      - name: Download review data
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pr-review-data
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: pr-review
       - name: Process PR Event or Comment Command
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -84,8 +96,15 @@ jobs:
                       description: def.description
                     });
                   } catch (createErr) {
+                    if (createErr.status === 403) {
+                      core.warning(`403 Forbidden creating label "${labelName}".`);
+                      return;
+                    }
                     // Safe to ignore race condition where label was created concurrently
                   }
+                } else if (err.status === 403) {
+                  core.warning(`403 Forbidden fetching label "${labelName}".`);
+                  return;
                 }
               }
             }
@@ -118,6 +137,10 @@ jobs:
                     name: name
                   });
                 } catch (err) {
+                  if (err.status === 403) {
+                    core.warning(`403 Forbidden removing label "${name}" on PR #${prNumber}. Token may be read-only.`);
+                    return;
+                  }
                   if (err.status !== 404) throw err;
                 }
               }
@@ -125,12 +148,20 @@ jobs:
               // 2. Add target status label if requested and not already present
               if (targetLabel && !currentLabels.includes(targetLabel)) {
                 await ensureLabelExists(targetLabel);
-                await github.rest.issues.addLabels({
-                  owner,
-                  repo,
-                  issue_number: prNumber,
-                  labels: [targetLabel]
-                });
+                try {
+                  await github.rest.issues.addLabels({
+                    owner,
+                    repo,
+                    issue_number: prNumber,
+                    labels: [targetLabel]
+                  });
+                } catch (err) {
+                  if (err.status === 403) {
+                    core.warning(`403 Forbidden adding label "${targetLabel}" on PR #${prNumber}. Token may be read-only.`);
+                    return;
+                  }
+                  throw err;
+                }
               }
             }
 
@@ -197,17 +228,54 @@ jobs:
             }
 
             // ==========================================
-            // Event 2: pull_request_review
+            // Event 2: PR Review (via workflow_run or pull_request_review)
             // ==========================================
-            if (context.eventName === 'pull_request_review') {
-              const pr = context.payload.pull_request;
-              const review = context.payload.review;
-              const action = context.payload.action;
-              const prNumber = pr.number;
+            if (context.eventName === 'workflow_run' || context.eventName === 'pull_request_review') {
+              let prNumber;
+              let reviewState;
+              let reviewer;
+              let reviewerAssociation;
+              let draft = false;
+              let action;
 
-              if (action !== 'submitted' || pr.draft) return;
+              if (context.eventName === 'workflow_run') {
+                const fs = require('fs');
+                let reviewFile = 'pr-review/review.json';
+                if (!fs.existsSync(reviewFile) && fs.existsSync('pr-review/pr-review-data/review.json')) {
+                  reviewFile = 'pr-review/pr-review-data/review.json';
+                }
+                if (!fs.existsSync(reviewFile)) {
+                  core.warning('No review data file found; skipping.');
+                  return;
+                }
+                const reviewData = JSON.parse(fs.readFileSync(reviewFile, 'utf8'));
+                prNumber = reviewData.prNumber;
+                reviewState = (reviewData.reviewState || '').toLowerCase();
+                reviewer = reviewData.reviewer;
+                reviewerAssociation = reviewData.reviewerAssociation;
+                draft = reviewData.draft;
+                action = reviewData.action;
+              } else {
+                const pr = context.payload.pull_request;
+                const review = context.payload.review;
+                action = context.payload.action;
+                prNumber = pr.number;
+                reviewState = (review.state || '').toLowerCase();
+                reviewer = review.user ? review.user.login : null;
+                reviewerAssociation = review.author_association;
+                draft = pr.draft;
+              }
 
-              const reviewState = (review.state || '').toLowerCase();
+              if (action !== 'submitted' || draft || !prNumber) return;
+
+              // Only maintainers / collaborators can change status via review
+              if (reviewer) {
+                const isMaintainer = await checkIsMaintainer(reviewer, reviewerAssociation);
+                if (!isMaintainer) {
+                  core.info(`Reviewer ${reviewer} is not a maintainer; skipping review status update.`);
+                  return;
+                }
+              }
 
               if (reviewState === 'changes_requested') {
                 await setStatusLabel(prNumber, STATUS_LABELS.WAITING);
@@ -297,12 +365,20 @@ jobs:
                   if (DRY_RUN) {
                     core.info(`[DRY RUN] PR #${prNumber}: Would add label "${arg}"`);
                   } else {
-                    await github.rest.issues.addLabels({
-                      owner,
-                      repo,
-                      issue_number: prNumber,
-                      labels: [arg]
-                    });
+                    try {
+                      await github.rest.issues.addLabels({
+                        owner,
+                        repo,
+                        issue_number: prNumber,
+                        labels: [arg]
+                      });
+                    } catch (err) {
+                      if (err.status === 403) {
+                        core.warning(`403 Forbidden adding label "${arg}".`);
+                      } else {
+                        throw err;
+                      }
+                    }
                   }
                   commandExecuted = true;
                 } else if (['/unlabel', '/remove-label'].includes(cmd) && arg) {
@@ -318,7 +394,11 @@ jobs:
                         name: arg
                       });
                     } catch (err) {
-                      if (err.status !== 404) throw err;
+                      if (err.status === 403) {
+                        core.warning(`403 Forbidden removing label "${arg}".`);
+                      } else if (err.status !== 404) {
+                        throw err;
+                      }
                     }
                   }
                   commandExecuted = true;
