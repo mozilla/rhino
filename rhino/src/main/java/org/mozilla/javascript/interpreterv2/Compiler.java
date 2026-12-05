@@ -1111,7 +1111,13 @@ public class Compiler<T extends ScriptOrFn<T>> {
 
     private void visitSetElem(int op, Node node, Node child) {
         Operand lhs, elem;
-        if (isSafeOperand(child) && isSafeOperand(child.getNext())) {
+        Node elemNode = child.getNext();
+        Node rhsNode = elemNode.getNext();
+        // Variables are read when the SetElem executes, so the RHS must not be able to change them
+        boolean rhsCanModifyOperands =
+                !isSafeOperand(rhsNode)
+                        && (child.getType() == Token.GETVAR || elemNode.getType() == Token.GETVAR);
+        if (isSafeOperand(child) && isSafeOperand(elemNode) && !rhsCanModifyOperands) {
             lhs = getSafeOperand(child, 0, true);
             child = child.getNext();
             elem = getSafeOperand(child, 0, true);
