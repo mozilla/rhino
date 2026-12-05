@@ -4,7 +4,6 @@ import org.mozilla.javascript.CallFrameV2;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
-import org.mozilla.javascript.Symbol;
 import org.mozilla.javascript.interpreterv2.InstructionFormatter;
 import org.mozilla.javascript.interpreterv2.operand.Operand;
 
@@ -45,8 +44,8 @@ public class ObjectRest extends Instruction {
         for (int i = 0; i < computedKeys.length; i++) {
             Object key = computedKeys[i].viewValue(cx, frame, pops);
             pops -= computedKeys[i].stackChange();
-            excludeKeys[staticKeys.length + i] =
-                    key instanceof Symbol ? key : ScriptRuntime.toString(key);
+            // converted to a property key in ScriptRuntime.doObjectRest
+            excludeKeys[staticKeys.length + i] = key;
         }
 
         frame.popN(-totalPops);
