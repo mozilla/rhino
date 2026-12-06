@@ -95,4 +95,44 @@ public class GeneratorCompletionTest {
                         + "JSON.stringify([a.value, a.done, b.value, b.done, c.value, c.done]);";
         Utils.assertWithAllModes_ES6("[1,false,3,false,null,true]", code);
     }
+
+    @Test
+    public void returnInFinallyOverridesClose() {
+        // A "return" inside the finally block replaces the pending close: the
+        // generator must complete with the finally's value, and subsequent
+        // next() calls must report the generator as done.
+        String code =
+                "function* g() {\n"
+                        + "  try {\n"
+                        + "    yield 1;\n"
+                        + "  } finally {\n"
+                        + "    return 99;\n"
+                        + "  }\n"
+                        + "}\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "var r = it.return(11);\n"
+                        + "var r2 = it.next();\n"
+                        + "JSON.stringify([r.value, r.done, r2.value, r2.done]);";
+        Utils.assertWithAllModes_ES6("[99,true,null,true]", code);
+    }
+
+    @Test
+    public void returnInFinallyOverridesThrow() {
+        // Same as returnInFinallyOverridesClose, but for a pending .throw():
+        // the finally's return completion replaces the thrown exception.
+        String code =
+                "function* g() {\n"
+                        + "  try {\n"
+                        + "    yield 1;\n"
+                        + "  } finally {\n"
+                        + "    return 99;\n"
+                        + "  }\n"
+                        + "}\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "var r = it.throw('x');\n"
+                        + "JSON.stringify([r.value, r.done]);";
+        Utils.assertWithAllModes_ES6("[99,true]", code);
+    }
 }
