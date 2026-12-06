@@ -1532,6 +1532,24 @@ public class ParserTest {
         assertEquals(10, comment.getLength());
     }
 
+    @Test
+    public void declarationsInsideNestedFunctionsAndCatchInSingleStatementBodies() {
+        String[] sources = {
+            "for (var i = 0; i < 1; i++) [1].forEach(function () { function f() {} f(); });",
+            "for (var key in { a: 1 }) (function () { let x = 1; })();",
+            "for (var item of [1]) [1].forEach(value => { const copy = value; });",
+            "while (false) (function () { const x = 1; })();",
+            "do (function () { function f() {} })(); while (false);",
+            "if (true) [1].forEach(function () { let x = 1; });",
+            "for (;;) try { break; } catch (e) { let x = 1; }",
+            "for (var n = 0; n < 1; n++) !function () { function a() {} a(); }();"
+        };
+
+        for (String source : sources) {
+            assertDoesNotThrow(() -> parse(source), source);
+        }
+    }
+
     private void expectParseErrors(String string, String... errors) {
         parse(string, errors, null, false);
     }
