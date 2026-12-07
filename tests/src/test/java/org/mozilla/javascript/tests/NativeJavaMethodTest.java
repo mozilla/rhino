@@ -158,6 +158,13 @@ public class NativeJavaMethodTest {
         expect(Arrays.asList("V.string:2"), "d.fV([1], ['1']);");
     }
 
+    // `null` also fills the vararg slot itself, so both String[] and Number[] accept
+    // it and neither is closer.
+    @Test
+    void varArgLoneNullArgumentIsAmbiguous() {
+        expectException(EvaluatorException.class, "The choice of Java method", "d.fV(null);");
+    }
+
     @Test
     void varArgAndFixedArgPreference() {
         expect(
