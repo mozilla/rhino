@@ -190,14 +190,32 @@ final class NativeReflect extends ScriptableObject {
 
         Object key = ScriptRuntime.toPropertyKey(args.length > 1 ? args[1] : Undefined.instance);
 
+        // [[Delete]] only looks at the own properties of the target;
+        // ScriptableObject.deleteProperty can't be used here
         if (ScriptRuntime.isSymbol(key)) {
-            return ScriptableObject.deleteProperty(target, (Symbol) key);
+            Symbol symbol = (Symbol) key;
+            if (!target.has(symbol, target)) {
+                return true;
+            }
+            target.delete(symbol);
+            return !target.has(symbol, target);
         }
         StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
         if (soi.stringId == null) {
-            return ScriptableObject.deleteProperty(target, soi.index);
+            int index = soi.index;
+            if (!target.has(index, target)) {
+                return true;
+            }
+            target.delete(index);
+            return !target.has(index, target);
         }
-        return ScriptableObject.deleteProperty(target, soi.stringId);
+
+        String id = soi.stringId;
+        if (!target.has(id, target)) {
+            return true;
+        }
+        target.delete(id);
+        return !target.has(id, target);
     }
 
     /**

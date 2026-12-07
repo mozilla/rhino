@@ -790,6 +790,11 @@ public class NativeObject extends ScriptableObject implements Map {
             }
             Scriptable sourceObj = ScriptRuntime.toObject(cx, s, args[i]);
             Object[] ids = ownKeysForEnumeration(sourceObj, true);
+            if (!(sourceObj instanceof NativeProxy)) {
+                // OrdinaryOwnPropertyKeys lists symbols after strings; a proxy's ownKeys order
+                // is kept as the trap returned it.
+                ids = symbolsLast(ids);
+            }
             // Issue #2126: when the target is a NativeArray,
             // AbstractEcmaObjectOperations.put() routes through
             // ScriptableObject.putOwnProperty()/putImpl(), which bypasses
@@ -818,24 +823,30 @@ public class NativeObject extends ScriptableObject implements Map {
                             AbstractEcmaObjectOperations.put(cx, targetObj, stringId, val, true);
                         }
                     }
-                }
-            }
-
-            // This is a separate loop for Symbols, as they must be
-            // copied over after string properties
-            if (sourceObj instanceof ScriptableObject) {
-                for (Object key : ids) {
-                    if (key instanceof Symbol) {
-                        Symbol sym = (Symbol) key;
-                        if (isOwnEnumerable(cx, sourceObj, sym)) {
-                            Object val = ((ScriptableObject) sourceObj).get(sym, sourceObj);
-                            AbstractEcmaObjectOperations.put(cx, targetObj, sym, val, true);
-                        }
+                } else if (key instanceof Symbol && sourceObj instanceof ScriptableObject) {
+                    // One pass in [[OwnPropertyKeys]] order (see symbolsLast above).
+                    Symbol sym = (Symbol) key;
+                    if (isOwnEnumerable(cx, sourceObj, sym)) {
+                        Object val = ((ScriptableObject) sourceObj).get(sym, sourceObj);
+                        AbstractEcmaObjectOperations.put(cx, targetObj, sym, val, true);
                     }
                 }
             }
         }
         return targetObj;
+    }
+
+    private static Object[] symbolsLast(Object[] ids) {
+        List<Object> result = new ArrayList<>(ids.length);
+        List<Object> symbols = new ArrayList<>();
+        for (Object id : ids) {
+            (id instanceof Symbol ? symbols : result).add(id);
+        }
+        if (symbols.isEmpty()) {
+            return ids;
+        }
+        result.addAll(symbols);
+        return result.toArray();
     }
 
     private static Object js_is(

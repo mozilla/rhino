@@ -240,11 +240,12 @@ final class NativeString extends ScriptableObject {
         }
         int[] codePoints = new int[n];
         for (int i = 0; i != n; i++) {
-            Object arg = args[i];
-            int codePoint = ScriptRuntime.toInt32(arg);
-            double num = ScriptRuntime.toNumber(arg);
-            if (!ScriptRuntime.eqNumber(num, codePoint) || !Character.isValidCodePoint(codePoint)) {
-                throw rangeError("Invalid code point " + ScriptRuntime.toString(arg));
+            double num = ScriptRuntime.toNumber(args[i]);
+            // the cast maps NaN to 0 and saturates out of range values, so it only
+            // round-trips for integral numbers in the int range (and -0)
+            int codePoint = (int) num;
+            if (codePoint != num || !Character.isValidCodePoint(codePoint)) {
+                throw rangeError("Invalid code point " + ScriptRuntime.toString(num));
             }
             codePoints[i] = codePoint;
         }

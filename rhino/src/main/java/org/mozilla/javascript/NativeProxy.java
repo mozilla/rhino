@@ -14,6 +14,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -268,24 +269,6 @@ class NativeProxy extends ScriptableObject {
      */
     @Override
     Object[] getIds(CompoundOperationMap map, boolean getNonEnumerable, boolean getSymbols) {
-        Object[] keys = ownPropertyKeys(getSymbols);
-        if (getNonEnumerable) {
-            return keys;
-        }
-        // Enumerability is decided by [[GetOwnProperty]] of the proxy, i.e. the
-        // getOwnPropertyDescriptor trap, as in EnumerableOwnProperties.
-        Context cx = Context.getContext();
-        ArrayList<Object> enumerable = new ArrayList<>(keys.length);
-        for (Object key : keys) {
-            DescriptorInfo desc = getOwnPropertyDescriptor(cx, key);
-            if (desc != null && desc.isEnumerable()) {
-                enumerable.add(key);
-            }
-        }
-        return enumerable.toArray();
-    }
-
-    private Object[] ownPropertyKeys(boolean getSymbols) {
         /*
         * 1. Let handler be O.[[ProxyHandler]].
         * 2. If handler is null, throw a TypeError exception.
@@ -340,11 +323,11 @@ class NativeProxy extends ScriptableObject {
                     AbstractEcmaObjectOperations.createListFromArrayLike(
                             cx,
                             (Scriptable) res,
-                            (o) ->
-                                    o instanceof CharSequence
-                                            || o instanceof NativeString
-                                            || ScriptRuntime.isSymbol(o),
+                            (o) -> o instanceof CharSequence || ScriptRuntime.isSymbol(o),
                             "proxy [[OwnPropertyKeys]] must return an array with only string and symbol elements");
+
+            // the rest of Rhino expects the ids the way ordinary objects report them
+            trapResult.replaceAll(NativeProxy::toId);
 
             boolean extensibleTarget = target.isExtensible();
             // don't use the provided values here we have to check all
@@ -353,11 +336,13 @@ class NativeProxy extends ScriptableObject {
                 targetKeys = target.getIds(targetMap, true, true);
             }
 
-            HashSet<Object> uncheckedResultKeys = new HashSet<Object>(trapResult);
-            if (uncheckedResultKeys.size() != trapResult.size()) {
-                throw ScriptRuntime.typeError("ownKeys trap result must not contain duplicates");
+            HashSet<Object> uncheckedResultKeys = new HashSet<Object>();
+            for (Object key : trapResult) {
+                if (!uncheckedResultKeys.add(compareKey(key))) {
+                    throw ScriptRuntime.typeError(
+                            "ownKeys trap result must not contain duplicates");
+                }
             }
-
             ArrayList<Object> targetConfigurableKeys = new ArrayList<>();
             ArrayList<Object> targetNonconfigurableKeys = new ArrayList<>();
             for (Object targetKey : targetKeys) {
@@ -370,38 +355,92 @@ class NativeProxy extends ScriptableObject {
             }
 
             if (extensibleTarget && targetNonconfigurableKeys.size() == 0) {
-                return trapResult.toArray();
+                return filterIds(cx, trapResult, getNonEnumerable, getSymbols);
             }
 
             for (Object key : targetNonconfigurableKeys) {
-                if (!uncheckedResultKeys.contains(key)) {
+                if (!uncheckedResultKeys.remove(compareKey(key))) {
                     throw ScriptRuntime.typeError(
                             "proxy can't skip a non-configurable property '" + key + "'");
                 }
-                uncheckedResultKeys.remove(key);
             }
             if (extensibleTarget) {
-                return trapResult.toArray();
+                return filterIds(cx, trapResult, getNonEnumerable, getSymbols);
             }
 
             for (Object key : targetConfigurableKeys) {
-                if (!uncheckedResultKeys.contains(key)) {
+                if (!uncheckedResultKeys.remove(compareKey(key))) {
                     throw ScriptRuntime.typeError(
                             "proxy can't skip a configurable property " + key);
                 }
-                uncheckedResultKeys.remove(key);
             }
 
             if (uncheckedResultKeys.size() > 0) {
                 throw ScriptRuntime.typeError("proxy can't skip properties");
             }
 
-            // target is not extensible, fall back to the target call
+            return filterIds(cx, trapResult, getNonEnumerable, getSymbols);
         }
 
+        // No ownKeys trap: the keys come from the target, but enumerability is still
+        // decided by the proxy's [[GetOwnProperty]] (getOwnPropertyDescriptor trap).
+        Object[] targetIds;
         try (var targetMap = target.startCompoundOp(false)) {
-            return target.getIds(targetMap, true, getSymbols);
+            targetIds = target.getIds(targetMap, true, getSymbols);
         }
+        return filterIds(
+                Context.getContext(), Arrays.asList(targetIds), getNonEnumerable, getSymbols);
+    }
+
+    /**
+     * Converts a key from the ownKeys trap result to an id as ordinary objects report it: a flat
+     * String, an Integer for an array index, a Symbol unchanged.
+     */
+    private static Object toId(Object key) {
+        if (ScriptRuntime.isSymbol(key)) {
+            return key;
+        }
+        ScriptRuntime.StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key.toString());
+        return id.stringId == null ? Integer.valueOf(id.index) : id.stringId;
+    }
+
+    /** The key as a trap gets it: an Integer id becomes a String, as property keys are. */
+    private static Object trapKey(Object id) {
+        return ScriptRuntime.isSymbol(id) ? id : ScriptRuntime.toString(id);
+    }
+
+    /** A value to compare ids with: a symbol by its SymbolKey, everything else as an id. */
+    private static Object compareKey(Object id) {
+        if (id instanceof NativeSymbol) {
+            return ((NativeSymbol) id).getKey();
+        }
+        if (id instanceof CharSequence) {
+            return toId(id);
+        }
+        return id;
+    }
+
+    /**
+     * Applies the filters of {@link #getIds(CompoundOperationMap, boolean, boolean)} to the trap
+     * result: symbols only when asked for, and when non-enumerable keys are not asked for, only the
+     * keys [[GetOwnProperty]] reports as enumerable.
+     */
+    private Object[] filterIds(
+            Context cx, List<Object> ids, boolean getNonEnumerable, boolean getSymbols) {
+        ArrayList<Object> result = new ArrayList<>(ids.size());
+        for (Object id : ids) {
+            if (!getSymbols && ScriptRuntime.isSymbol(id)) {
+                continue;
+            }
+            if (!getNonEnumerable) {
+                DescriptorInfo desc = getOwnPropertyDescriptor(cx, id);
+                if (desc == null || !desc.isEnumerable()) {
+                    continue;
+                }
+            }
+            result.add(id);
+        }
+        return result.toArray();
     }
 
     /**
@@ -956,7 +995,7 @@ class NativeProxy extends ScriptableObject {
 
         Function trap = getTrap(TRAP_GET_OWN_PROPERTY_DESCRIPTOR);
         if (trap != null) {
-            Object trapResultObj = callTrap(trap, new Object[] {target, id});
+            Object trapResultObj = callTrap(trap, new Object[] {target, trapKey(id)});
             if (!Undefined.isUndefined(trapResultObj)
                     && !(trapResultObj instanceof Scriptable
                             && !ScriptRuntime.isSymbol(trapResultObj))) {
@@ -1064,7 +1103,9 @@ class NativeProxy extends ScriptableObject {
                             callTrap(
                                     trap,
                                     new Object[] {
-                                        target, id, desc.toObject(trap.getDeclarationScope())
+                                        target,
+                                        trapKey(id),
+                                        desc.toObject(trap.getDeclarationScope())
                                     }));
             if (!booleanTrapResult) {
                 return false;

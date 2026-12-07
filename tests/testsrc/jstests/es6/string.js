@@ -27,6 +27,47 @@ load("testsrc/assert.js");
     assertEquals('\u2603\u2605\u2672\uD87E\uDC04', String.fromCodePoint(0x2603, 0x2605, 0x2672, 0x2F804))
 })();
 
+(function TestFromCodePointConvertsEachArgumentOnce() {
+    var calls = 0;
+    var letter = { valueOf: function () { calls++; return 0x61; } };
+    assertEquals('aa', String.fromCodePoint(letter, letter));
+    assertEquals(2, calls);
+
+    var next = 0x60;
+    assertEquals('a', String.fromCodePoint({ valueOf: function () { return ++next; } }));
+
+    var values = [97.5, 97], i = 0;
+    assertThrows(function () {
+        String.fromCodePoint({ valueOf: function () { return values[i++]; } });
+    }, RangeError);
+})();
+
+(function TestFromCodePointInvalidCodePointConvertsOnce() {
+    var calls = 0;
+    var fraction = {
+        valueOf: function () { calls++; return 1.5; },
+        toString: function () { calls++; throw new Error('toString called'); }
+    };
+    assertThrows(function () { String.fromCodePoint(fraction); }, RangeError);
+    assertEquals(1, calls);
+
+    var log = [];
+    assertThrows(function () {
+        String.fromCodePoint({ valueOf: function () { log.push(1); return -1; } },
+                             { valueOf: function () { log.push(2); return 97; } });
+    }, RangeError);
+    assertEquals('1', log.join());
+})();
+
+(function TestFromCodePointValues() {
+    assertEquals('ab\uD83D\uDE00', String.fromCodePoint(97, '98', 0x1F600));
+    assertEquals('\0\0\u0001\uDBFF\uDFFF', String.fromCodePoint(-0, null, true, 0x10FFFF));
+    [NaN, undefined, 'abc', 1.5, -1, 0x110000, Infinity, -Infinity, 1e10, 4294967393].forEach(
+        function (value) {
+            assertThrows(function () { String.fromCodePoint(value); }, RangeError);
+        });
+})();
+
 (function TestTrimStart() {
     assertEquals("abc ", " abc ".trimStart())
     assertEquals("abc ", " abc ".trimLeft())

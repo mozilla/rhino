@@ -1,0 +1,38 @@
+name: PR Review Trigger
+
+on:
+  pull_request_review:
+    types:
+      - submitted
+
+permissions:
+  contents: read
+
+jobs:
+  record-review:
+    runs-on: ubuntu-latest
+    name: Record PR Review
+    steps:
+      - name: Save review event data
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const pr = context.payload.pull_request;
+            const review = context.payload.review;
+            const data = {
+              prNumber: pr.number,
+              reviewState: (review.state || '').toLowerCase(),
+              reviewer: review.user ? review.user.login : null,
+              reviewerAssociation: review.author_association,
+              draft: Boolean(pr.draft),
+              action: context.payload.action
+            };
+            fs.mkdirSync('./pr-review', { recursive: true });
+            fs.writeFileSync('./pr-review/review.json', JSON.stringify(data, null, 2));
+      - name: Upload review data
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: pr-review-data
+          path: pr-review/review.json
+          retention-days: 1
