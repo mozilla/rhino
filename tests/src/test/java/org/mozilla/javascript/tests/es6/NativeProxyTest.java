@@ -1723,4 +1723,97 @@ public class NativeProxyTest {
                         + "JSON.stringify(rest) + ' ' + rest[s] + ' ' + a";
         Utils.assertWithAllModes_ES6("{\"0\":\"x\"} 2 1", js);
     }
+
+    private static final String PROXY_WITH_OTHER_PROTOTYPE =
+            "var s = Symbol('s'), log = [];\n"
+                    + "function proxy(handler) {\n"
+                    + "  var proto = { inherited: 'target', 0: 'target' };\n"
+                    + "  proto[s] = 'target';\n"
+                    + "  var other = { inherited: 'other', 0: 'other' };\n"
+                    + "  other[s] = 'other';\n"
+                    + "  handler.getPrototypeOf = function () { log.push('getPrototypeOf'); return other; };\n"
+                    + "  return new Proxy(Object.create(proto), handler);\n"
+                    + "}\n";
+
+    @Test
+    public void getWithoutTrapUsesPrototypeChainOfTarget() {
+        String js =
+                PROXY_WITH_OTHER_PROTOTYPE
+                        + "var p = proxy({});\n"
+                        + "[p.inherited, p[0], p[s], String(p.missing), Reflect.get(p, 'inherited'),"
+                        + " log.length].join()";
+        Utils.assertWithAllModes_ES6("target,target,target,undefined,target,0", js);
+    }
+
+    @Test
+    public void getTrapUndefinedOrNullUsesPrototypeChainOfTarget() {
+        String js =
+                PROXY_WITH_OTHER_PROTOTYPE
+                        + "[proxy({ get: undefined }).inherited, proxy({ get: null }).inherited,"
+                        + " log.length].join()";
+        Utils.assertWithAllModes_ES6("target,target,0", js);
+    }
+
+    @Test
+    public void getWithoutTrapProxyAsPrototype() {
+        String js =
+                PROXY_WITH_OTHER_PROTOTYPE
+                        + "var o = Object.create(proxy({}));\n"
+                        + "[o.inherited, o[0], o[s], log.length].join()";
+        Utils.assertWithAllModes_ES6("target,target,target,0", js);
+    }
+
+    @Test
+    public void getWithoutTrapPassesReceiverToGetter() {
+        String js =
+                "var proto = { get me() { return this; } };\n"
+                        + "var p = new Proxy(Object.create(proto), {});\n"
+                        + "var o = Object.create(p), r = {};\n"
+                        + "[p.me === p, o.me === o, Reflect.get(p, 'me', r) === r,"
+                        + " p.__proto__ === proto].join()";
+        Utils.assertWithAllModes_ES6("true,true,true,true", js);
+    }
+
+    @Test
+    public void getWithoutTrapNestedProxies() {
+        String js =
+                "var log = [];\n"
+                        + "var inner = new Proxy(Object.create({ x: 1 }),"
+                        + " { getPrototypeOf: function () { log.push('inner'); return { x: 2 }; } });\n"
+                        + "var outer = new Proxy(inner,"
+                        + " { getPrototypeOf: function () { log.push('outer'); return { x: 3 }; } });\n"
+                        + "outer.x + ' ' + log.length";
+        Utils.assertWithAllModes_ES6("1 0", js);
+    }
+
+    @Test
+    public void getWithoutTrapIncrementWritesToTarget() {
+        String js =
+                "var proto = { n: 1 }, target = Object.create(proto);\n"
+                        + "var p = new Proxy(target, { getPrototypeOf: function () { return { n: 100 }; } });\n"
+                        + "p.n++;\n"
+                        + "[p.n, target.n, target.hasOwnProperty('n'), proto.n].join()";
+        Utils.assertWithAllModes_ES6("2,2,true,1", js);
+    }
+
+    @Test
+    public void getWithoutTrapIgnoresKeysOnlyOnTrapPrototype() {
+        String js =
+                "var sym = Symbol('s'), calls = 0;\n"
+                        + "var fake = { b: 'onlyFake', 1: 'onlyFake1' };\n"
+                        + "fake[sym] = 'fakeSym';\n"
+                        + "var p = new Proxy({}, { getPrototypeOf: function () { calls++; return fake; } });\n"
+                        + "[String(p.b), String(p[1]), String(p[sym]), String(Reflect.get(p, 'b')), calls]"
+                        + ".join()";
+        Utils.assertWithAllModes_ES6("undefined,undefined,undefined,undefined,0", js);
+    }
+
+    @Test
+    public void regExpFromProxyDoesNotCallGetPrototypeOf() {
+        String js =
+                "var p = new Proxy({}, { getPrototypeOf: function () {"
+                        + " throw new RangeError('getPrototypeOf called'); } });\n"
+                        + "String(new RegExp(p))";
+        Utils.assertWithAllModes_ES6("/[object Object]/", js);
+    }
 }
