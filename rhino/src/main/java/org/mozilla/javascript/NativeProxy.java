@@ -1249,20 +1249,19 @@ class NativeProxy extends ScriptableObject {
         if (trap != null) {
             Object handlerProto = callTrap(trap, new Object[] {target});
 
-            Scriptable handlerProtoScriptable = Undefined.SCRIPTABLE_UNDEFINED;
-            if (handlerProtoScriptable == null
-                    || Undefined.isUndefined(handlerProto)
-                    || ScriptRuntime.isSymbol(handlerProto)) {
-                throw ScriptRuntime.typeErrorById(
-                        "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
+            Scriptable handlerProtoScriptable = null;
+            if (handlerProto != null) {
+                if (Undefined.isUndefined(handlerProto) || ScriptRuntime.isSymbol(handlerProto)) {
+                    throw ScriptRuntime.typeErrorById(
+                            "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
+                }
+                handlerProtoScriptable = ensureScriptable(handlerProto);
             }
-
-            handlerProtoScriptable = ensureScriptable(handlerProto);
 
             if (target.isExtensible()) {
                 return handlerProtoScriptable;
             }
-            if (handlerProto != target.getPrototype()) {
+            if (handlerProtoScriptable != target.getPrototype()) {
                 throw ScriptRuntime.typeError(
                         "getPrototypeOf trap has to return the original prototype");
             }

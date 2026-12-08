@@ -1014,6 +1014,32 @@ public class NativeProxyTest {
     }
 
     @Test
+    public void getPrototypeOfTrapReturningNull() {
+        String js =
+                "function Ctor() {}\n"
+                        + "var ext = new Proxy({},\n"
+                        + "  { getPrototypeOf: function() { return null; } });\n"
+                        + "var nonExt = new Proxy(Object.preventExtensions(Object.create(null)),\n"
+                        + "  { getPrototypeOf: function() { return null; } });\n"
+                        + "var result = '' + Object.getPrototypeOf(ext);\n"
+                        + "result += ' ' + Reflect.getPrototypeOf(ext);\n"
+                        + "result += ' ' + Object.getPrototypeOf(nonExt);\n"
+                        + "result += ' ' + (ext instanceof Ctor);\n"
+                        + "result += ' ' + Object.prototype.isPrototypeOf(ext);\n";
+        Utils.assertWithAllModes_ES6("null null null false false", js);
+    }
+
+    @Test
+    public void getPrototypeOfTrapReturningNullNonExtensibleTarget() {
+        String js =
+                "var p = new Proxy(Object.preventExtensions({}),\n"
+                        + "  { getPrototypeOf: function() { return null; } });\n"
+                        + "try { Object.getPrototypeOf(p); } catch(e) { '' + e }";
+        Utils.assertWithAllModes_ES6(
+                "TypeError: getPrototypeOf trap has to return the original prototype", js);
+    }
+
+    @Test
     public void setPrototypeOfWithoutHandler() {
         String js =
                 "var o1 = {};\n"
