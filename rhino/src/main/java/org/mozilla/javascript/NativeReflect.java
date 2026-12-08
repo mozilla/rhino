@@ -86,19 +86,14 @@ final class NativeReflect extends ScriptableObject {
 
         Scriptable callable = ScriptableObject.ensureScriptable(args[0]);
 
-        if (args[1] instanceof Scriptable) {
-            thisObj = (Scriptable) args[1];
-        } else if (ScriptRuntime.isPrimitive(args[1])) {
-            thisObj = cx.newObject(s, "Object", new Object[] {args[1]});
-        }
-
         if (ScriptRuntime.isSymbol(args[2])) {
             throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(args[2]));
         }
         Scriptable argumentsList = ScriptableObject.ensureScriptable(args[2]);
 
+        // thisArgument is passed as it is, like Function.prototype.apply does
         return ScriptRuntime.applyOrCall(
-                true, cx, s, callable, new Object[] {thisObj, argumentsList});
+                true, cx, s, callable, new Object[] {args[1], argumentsList});
     }
 
     /**
