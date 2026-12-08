@@ -1516,6 +1516,27 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @param props a map of property ids to property descriptors
      */
     public void defineOwnProperties(Context cx, ScriptableObject props) {
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(props)) {
+            // ObjectDefineProperties: [[GetOwnProperty]], [[Get]] and ToPropertyDescriptor key by
+            // key; the properties are defined after all descriptors are read
+            List<Object> keys = new ArrayList<>();
+            List<DescriptorInfo> descs = new ArrayList<>();
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    props,
+                    true,
+                    null,
+                    (id, descObj) -> {
+                        var desc = new DescriptorInfo(ensureScriptableObject(descObj));
+                        checkPropertyDefinition(desc);
+                        keys.add(id);
+                        descs.add(desc);
+                    });
+            for (int i = 0; i < keys.size(); i++) {
+                defineOwnProperty(cx, keys.get(i), descs.get(i));
+            }
+            return;
+        }
         Object[] ids;
         try (var map = props.startCompoundOp(false)) {
             ids = props.getIds(map, false, true);

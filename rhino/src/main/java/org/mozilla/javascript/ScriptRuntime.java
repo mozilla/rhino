@@ -978,7 +978,26 @@ public class ScriptRuntime {
             }
         }
 
-        if (sourceObj instanceof ScriptableObject) {
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(sourceObj)) {
+            // CopyDataProperties: excluded keys are skipped before [[GetOwnProperty]],
+            // the others are checked and read key by key
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    sourceObj,
+                    true,
+                    id ->
+                            shouldExcludeProperty(
+                                    id, excludeStrings, excludeIntegers, excludeSymbols),
+                    (id, value) -> {
+                        if (id instanceof Integer) {
+                            result.put((Integer) id, result, value);
+                        } else if (id instanceof Symbol) {
+                            ((ScriptableObject) result).put((Symbol) id, result, value);
+                        } else {
+                            result.put((String) id, result, value);
+                        }
+                    });
+        } else if (sourceObj instanceof ScriptableObject) {
             ScriptableObject so = (ScriptableObject) sourceObj;
             try (var map = so.startCompoundOp(false)) {
                 // Get all enumerable properties (regular + symbols) in one call
