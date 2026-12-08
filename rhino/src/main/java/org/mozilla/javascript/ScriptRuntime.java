@@ -970,9 +970,7 @@ public class ScriptRuntime {
         java.util.Set<Symbol> excludeSymbols = new java.util.HashSet<>();
 
         for (Object key : excludeKeys) {
-            if (key == null) {
-                continue;
-            }
+            // null is a computed key here (ToPropertyKey(null) is "null"), not an empty slot
             if (key instanceof Integer) {
                 excludeIntegers.add((Integer) key);
                 continue;
