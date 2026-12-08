@@ -694,6 +694,17 @@ class RestParametersDestructuringTest {
 
             Utils.assertWithAllModes_ES6("xy {\"a\":1}", code);
         }
+
+        @Test
+        void objectRestExcludesComputedNullAndUndefinedKeys() {
+            String code =
+                    "var k = null;\n"
+                            + "var {[null]: n, [k]: m, [undefined]: u, ...rest} =\n"
+                            + "    {'null': 'x', 'undefined': 'y', a: 1};\n"
+                            + "n + m + u + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("xxy {\"a\":1}", code);
+        }
     }
 
     @Nested
