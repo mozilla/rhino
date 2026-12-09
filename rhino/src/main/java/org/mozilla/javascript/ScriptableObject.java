@@ -678,7 +678,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     void addNonEnumerableIds(Set<Object> ids) {
         try (var map = startCompoundOp(false)) {
             for (var slot : map) {
-                if ((slot.getAttributes() & DONTENUM) != 0 && !(slot.getName() instanceof Symbol)) {
+                if ((slot.getAttributes() & DONTENUM) != 0
+                        && !ScriptRuntime.isSymbol(slot.getName())) {
                     ids.add(slot.getKey());
                 }
             }
@@ -1586,7 +1587,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
         Object key = null;
         int index = 0;
-        if (id instanceof Symbol) {
+        if (ScriptRuntime.isSymbol(id) || id instanceof NativeSymbol) {
             key = id;
         } else {
             StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);
@@ -3020,7 +3021,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         int c = externalLen;
         for (var slot : map) {
             if ((getNonEnumerable || (slot.getAttributes() & DONTENUM) == 0)
-                    && (getSymbols || !(slot.getName() instanceof Symbol))) {
+                    && (getSymbols || !ScriptRuntime.isSymbol(slot.getName()))) {
                 if (c == externalLen) {
                     // Special handling to combine external array with additional properties
                     Object[] oldA = a;
@@ -3124,7 +3125,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     protected final Slot<Scriptable> querySlot(Context cx, Object id) {
-        if (id instanceof Symbol) {
+        if (ScriptRuntime.isSymbol(id) || id instanceof NativeSymbol) {
             return getMap().query(id, 0);
         }
         StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);

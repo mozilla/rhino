@@ -628,7 +628,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
         ArrayList<Object> syms = new ArrayList<>();
         for (Object o : ids) {
-            if (o instanceof Symbol) {
+            if (ScriptRuntime.isSymbol(o)) {
                 syms.add(o);
             }
         }
@@ -663,7 +663,7 @@ public class NativeObject extends ScriptableObject implements Map {
         for (Object key : ids) {
             var desc = obj.getOwnPropertyDescriptor(cx, key);
             if (desc != null) {
-                if (key instanceof Symbol) {
+                if (ScriptRuntime.isSymbol(key)) {
                     descs.put((Symbol) key, descs, desc.toObject(s));
                 } else if (key instanceof Integer) {
                     descs.put((Integer) key, descs, desc.toObject(s));
@@ -862,7 +862,7 @@ public class NativeObject extends ScriptableObject implements Map {
             // copied over after string properties
             if (sourceObj instanceof ScriptableObject) {
                 for (Object key : ids) {
-                    if (key instanceof Symbol) {
+                    if (ScriptRuntime.isSymbol(key)) {
                         Symbol sym = (Symbol) key;
                         if (((ScriptableObject) sourceObj).has(sym, sourceObj)
                                 && isEnumerable(sym, sourceObj)) {

@@ -850,7 +850,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
 
         for (var slot : map) {
             if ((getNonEnumerable || (slot.getAttributes() & DONTENUM) == 0)
-                    && (getSymbols || !(slot.getName() instanceof Symbol))) {
+                    && (getSymbols || !ScriptRuntime.isSymbol(slot.getName()))) {
                 a[c++] = slot.getKey();
             }
         }

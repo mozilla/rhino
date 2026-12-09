@@ -53,10 +53,13 @@ public abstract class NewLiteralStorage {
     }
 
     public void pushKey(Object key) {
-        if (key instanceof Symbol) {
+        if (key instanceof String || ScriptRuntime.isSymbol(key)) {
             keys[index] = key;
-        } else {
+        } else if (key instanceof Number) {
             keys[index] = ScriptRuntime.toString(key);
+        } else {
+            // objects (e.g. Object(Symbol())) may convert to a symbol
+            keys[index] = ScriptRuntime.toPropertyKey(key);
         }
     }
 

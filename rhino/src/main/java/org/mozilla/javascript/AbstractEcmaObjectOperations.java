@@ -51,9 +51,9 @@ public class AbstractEcmaObjectOperations {
     static boolean hasOwnProperty(Context cx, Object o, Object property) {
         Scriptable obj = ScriptableObject.ensureScriptable(o);
 
-        // using instanceof is correct here
+        // symbol wrapper objects are accepted as keys as well
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
-        if (property instanceof Symbol) {
+        if (ScriptRuntime.isSymbol(property) || property instanceof NativeSymbol) {
             return ScriptableObject.ensureSymbolScriptable(o).has((Symbol) property, obj);
         }
         ScriptRuntime.StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(property);
