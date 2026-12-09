@@ -104,10 +104,10 @@ final class NativeError extends ScriptableObject {
                 0);
     }
 
-    static NativeError makeProto(VarScope scope, Function ctorObj) {
+    static ScriptableObject makeProto(VarScope scope, Function ctorObj) {
         Scriptable proto = (Scriptable) ctorObj.get("prototype", ctorObj);
 
-        NativeError obj = new NativeError();
+        ScriptableObject obj = new NativeObject();
         obj.setPrototype(proto);
         obj.setParentScope(scope);
         return obj;
