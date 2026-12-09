@@ -19,7 +19,7 @@ import java.util.WeakHashMap;
  * properties. One of them is that some objects can have an "internal data slot" that makes them a
  * Symbol and others cannot.
  */
-public class NativeSymbol extends ScriptableObject implements Symbol {
+public final class NativeSymbol extends ScriptableObject implements Symbol {
     @Serial private static final long serialVersionUID = -589539749749830003L;
 
     public static final String CLASS_NAME = "Symbol";
