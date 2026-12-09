@@ -2342,7 +2342,7 @@ public class NativeArray extends ScriptableObject implements List {
 
         for (int k = 0; k < len; ++k) {
             Object fromValue = getElem(cx, source, k);
-            setElem(cx, result, k, fromValue);
+            ArrayLikeAbstractOperations.defineElem(cx, result, k, fromValue);
         }
 
         sort(cx, result, comparator);
@@ -2363,7 +2363,7 @@ public class NativeArray extends ScriptableObject implements List {
         for (int k = 0; k < len; ++k) {
             int from = (int) len - k - 1;
             Object fromValue = getElem(cx, source, from);
-            setElem(cx, result, k, fromValue);
+            ArrayLikeAbstractOperations.defineElem(cx, result, k, fromValue);
         }
 
         return result;
@@ -2408,18 +2408,18 @@ public class NativeArray extends ScriptableObject implements List {
 
         while (i < actualStart) {
             Object e = getElem(cx, source, i);
-            setElem(cx, result, i, e);
+            ArrayLikeAbstractOperations.defineElem(cx, result, i, e);
             i++;
         }
 
         for (int j = 2; j < args.length; j++) {
-            setElem(cx, result, i, args[j]);
+            ArrayLikeAbstractOperations.defineElem(cx, result, i, args[j]);
             i++;
         }
 
         while (i < newLen) {
             Object e = getElem(cx, source, r);
-            setElem(cx, result, i, e);
+            ArrayLikeAbstractOperations.defineElem(cx, result, i, e);
             i++;
             r++;
         }
@@ -2451,7 +2451,7 @@ public class NativeArray extends ScriptableObject implements List {
             } else {
                 value = getElem(cx, source, k);
             }
-            setElem(cx, result, k, value);
+            ArrayLikeAbstractOperations.defineElem(cx, result, k, value);
         }
 
         return result;
