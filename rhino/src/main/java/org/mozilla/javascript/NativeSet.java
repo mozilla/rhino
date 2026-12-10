@@ -438,19 +438,12 @@ public class NativeSet extends ScriptableObject {
                 Double.isInfinite(otherSizeDouble)
                         ? Integer.MAX_VALUE
                         : (int) Math.floor(otherSizeDouble);
-        int thisSize = entries.size();
+        for (Hashtable.Entry entry : entries) {
+            result.js_add(entry.key);
+        }
 
-        // According to the spec and test converts-negative-zero.js:
-        // When this.size > other.size, we should iterate through other.keys()
-        // and remove matching elements, NOT call other.has()
-        if (thisSize > otherSize) {
-
-            // First, add all elements from this set
-            for (Hashtable.Entry entry : entries) {
-                result.js_add(entry.key);
-            }
-
-            // Then iterate through other and remove matching elements
+        // Iterate through other.keys() when the receiver is larger.
+        if (result.entries.size() > otherSize) {
             Object iterator =
                     ScriptRuntime.callIterator(
                             keysMethod.call(
@@ -472,13 +465,12 @@ public class NativeSet extends ScriptableObject {
                 }
             }
         } else {
-            // When this.size <= other.size, iterate through this and check with has()
-
-            for (Hashtable.Entry entry : entries) {
+            // other.has() can mutate the receiver, so visit the copied entries.
+            for (Hashtable.Entry entry : result.entries) {
                 Object key = entry.key;
                 Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
-                if (!ScriptRuntime.toBoolean(inOther)) {
-                    result.js_add(key);
+                if (ScriptRuntime.toBoolean(inOther)) {
+                    result.js_delete(key);
                 }
             }
         }
