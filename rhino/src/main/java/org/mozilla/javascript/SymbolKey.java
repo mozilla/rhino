@@ -11,7 +11,7 @@ import java.lang.invoke.MethodHandles;
  * pre-defined symbols as keys in native code. A SymbolKey has the special property that two
  * NativeSymbol objects with the same key are equal.
  */
-public class SymbolKey implements Symbol, Serializable {
+public final class SymbolKey implements Symbol, Serializable {
     @Serial private static final long serialVersionUID = -6019782713330994754L;
 
     // These are common SymbolKeys that are equivalent to well-known symbols

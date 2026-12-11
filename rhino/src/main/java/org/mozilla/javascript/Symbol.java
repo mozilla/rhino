@@ -12,7 +12,7 @@ package org.mozilla.javascript;
  *
  * @since 1.7.8
  */
-public interface Symbol {
+public sealed interface Symbol permits SymbolKey, NativeSymbol {
 
     /** Represents the kind of the symbol, built in, registered, or normal. */
     enum Kind {
