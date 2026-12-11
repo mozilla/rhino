@@ -1,3 +1,16 @@
+# Rhino 1.9.3
+## Decmber 10, 2026
+
+This release includes fixes which make it more difficult to access arbitrary
+classes on the underlying JVM from JavaScript code when the embedder did not
+intend that to happen.
+
+It includes a few other changes as well:
+
+  * Fix ClassCastException when reading "stack" of an error with a changed prototype
+  * Fix generator functions having a null prototype without a TopLevel scope
+  * Backport Bazel build capability from master
+
 # Rhino 1.9.2
 ## October 27, 2026
 
