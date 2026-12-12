@@ -54,7 +54,11 @@ public final class NativeArrayIterator extends ES6Iterator {
                 throw ScriptRuntime.typeErrorById("msg.typed.array.out.of.bounds");
             }
         }
-        return index >= NativeArray.getLengthProperty(cx, arrayLike);
+        // The length getter can call next(); keep the index this step read first.
+        int currentIndex = index;
+        long length = NativeArray.getLengthProperty(cx, arrayLike);
+        index = currentIndex;
+        return currentIndex >= length;
     }
 
     @Override

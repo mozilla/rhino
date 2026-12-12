@@ -78,7 +78,8 @@ public abstract class ES6Iterator extends ScriptableObject {
 
     protected Object next(Context cx, VarScope scope) {
         Object value = Undefined.instance;
-        boolean done = isDone(cx, scope) || this.exhausted;
+        // Check exhausted before isDone, which can run user code that calls next().
+        boolean done = this.exhausted || isDone(cx, scope);
         if (!done) {
             value = nextValue(cx, scope);
         } else {
