@@ -249,60 +249,18 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_intersection(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
         NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
         result.instanceOfSet = true;
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        return js_intersectionSetLike(cx, scope, otherObj, result, sizeVal, hasVal, keysVal);
-    }
-
-    private Object js_intersectionSetLike(
-            Context cx,
-            VarScope scope,
-            Object otherObj,
-            NativeSet result,
-            Object sizeVal,
-            Object hasVal,
-            Object keysVal) {
-        // Validate has and keys are callable
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        Callable hasMethod = (Callable) hasVal;
-        Callable keysMethod = (Callable) keysVal;
-
-        // ES2025: Compare sizes to determine iteration strategy
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-        int otherSize =
-                Double.isInfinite(otherSizeDouble)
-                        ? Integer.MAX_VALUE
-                        : (int) Math.floor(otherSizeDouble);
         int thisSize = entries.size();
 
-        if (thisSize <= otherSize) {
+        if (thisSize <= other.size) {
             // When this.size <= other.size: iterate through this, call other.has()
             for (Hashtable.Entry entry : entries) {
                 Object key = entry.key;
-                Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
+                Object inOther = other.has.call(cx, scope, other.object, new Object[] {key});
                 if (ScriptRuntime.toBoolean(inOther)) {
                     result.js_add(key);
                 }
@@ -311,11 +269,7 @@ public class NativeSet extends ScriptableObject {
             // When this.size > other.size: iterate through other.keys(), call this.has()
             Object iterator =
                     ScriptRuntime.callIterator(
-                            keysMethod.call(
-                                    cx,
-                                    scope,
-                                    ScriptableObject.ensureScriptable(otherObj),
-                                    ScriptRuntime.emptyArgs),
+                            other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
                             cx,
                             scope);
             try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
@@ -336,47 +290,20 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_union(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
         NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
         result.instanceOfSet = true;
 
-        // Add all elements from this set
         for (Hashtable.Entry entry : entries) {
             result.js_add(entry.key);
         }
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        // Validate size is a number (required by GetSetRecord)
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-
-        // Validate has and keys are callable (GetSetRecord requires both even if union only uses
-        // keys)
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        // Set-like object - use keys method
-        Callable keysMethod = (Callable) keysVal;
         Object iterator =
                 ScriptRuntime.callIterator(
-                        keysMethod.call(cx, scope, scriptable, ScriptRuntime.emptyArgs), cx, scope);
+                        other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
+                        cx,
+                        scope);
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
             for (Object key : it) {
                 result.js_add(key);
@@ -392,58 +319,17 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_difference(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
         NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
         result.instanceOfSet = true;
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        return js_differenceSetLike(cx, scope, otherObj, result, sizeVal, hasVal, keysVal);
-    }
-
-    private Object js_differenceSetLike(
-            Context cx,
-            VarScope scope,
-            Object otherObj,
-            NativeSet result,
-            Object sizeVal,
-            Object hasVal,
-            Object keysVal) {
-        // Validate has and keys are callable
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        Callable hasMethod = (Callable) hasVal;
-        Callable keysMethod = (Callable) keysVal;
-
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-        int otherSize =
-                Double.isInfinite(otherSizeDouble)
-                        ? Integer.MAX_VALUE
-                        : (int) Math.floor(otherSizeDouble);
         int thisSize = entries.size();
 
         // According to the spec and test converts-negative-zero.js:
         // When this.size > other.size, we should iterate through other.keys()
         // and remove matching elements, NOT call other.has()
-        if (thisSize > otherSize) {
+        if (thisSize > other.size) {
 
             // First, add all elements from this set
             for (Hashtable.Entry entry : entries) {
@@ -453,11 +339,7 @@ public class NativeSet extends ScriptableObject {
             // Then iterate through other and remove matching elements
             Object iterator =
                     ScriptRuntime.callIterator(
-                            keysMethod.call(
-                                    cx,
-                                    scope,
-                                    ScriptableObject.ensureScriptable(otherObj),
-                                    ScriptRuntime.emptyArgs),
+                            other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
                             cx,
                             scope);
             try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
@@ -476,7 +358,7 @@ public class NativeSet extends ScriptableObject {
 
             for (Hashtable.Entry entry : entries) {
                 Object key = entry.key;
-                Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
+                Object inOther = other.has.call(cx, scope, other.object, new Object[] {key});
                 if (!ScriptRuntime.toBoolean(inOther)) {
                     result.js_add(key);
                 }
@@ -492,44 +374,15 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_symmetricDifference(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
         NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
         result.instanceOfSet = true;
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        // Validate size is a number (required by GetSetRecord)
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-
-        // Validate has and keys are callable
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        // Set-like object path
-        Callable hasMethod = (Callable) hasVal;
-        Callable keysMethod = (Callable) keysVal;
-
         // Add elements from this that are not in other
         for (Hashtable.Entry entry : entries) {
             Object key = entry.key;
-            Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
+            Object inOther = other.has.call(cx, scope, other.object, new Object[] {key});
             if (!ScriptRuntime.toBoolean(inOther)) {
                 result.js_add(key);
             }
@@ -538,7 +391,9 @@ public class NativeSet extends ScriptableObject {
         // Add elements from other that are not in this
         Object iterator =
                 ScriptRuntime.callIterator(
-                        keysMethod.call(cx, scope, scriptable, ScriptRuntime.emptyArgs), cx, scope);
+                        other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
+                        cx,
+                        scope);
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
             for (Object key : it) {
                 if (js_has(key) != Boolean.TRUE) {
@@ -556,50 +411,19 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_isSubsetOf(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        // Validate has and keys are callable (even though isSubsetOf only uses has)
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        // Set-like object - use has method for efficiency
-        Callable hasMethod = (Callable) hasVal;
-
-        // Check size optimization
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-        int otherSize =
-                Double.isInfinite(otherSizeDouble)
-                        ? Integer.MAX_VALUE
-                        : (int) Math.floor(otherSizeDouble);
         int thisSize = entries.size();
 
         // If this set is larger than other, it cannot be a subset
-        if (thisSize > otherSize) {
+        if (thisSize > other.size) {
             return Boolean.FALSE;
         }
 
         // Check if all elements of this are in other
         for (Hashtable.Entry entry : entries) {
             Object key = entry.key;
-            Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
+            Object inOther = other.has.call(cx, scope, other.object, new Object[] {key});
             if (!ScriptRuntime.toBoolean(inOther)) {
                 return Boolean.FALSE;
             }
@@ -614,39 +438,13 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_isSupersetOf(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        // Validate size is a number (required by GetSetRecord)
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-
-        // Validate has and keys are callable (GetSetRecord requires both even if isSupersetOf only
-        // uses keys)
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        // Iterate through other.keys() and check if all elements are in this
-        Callable keysMethod = (Callable) keysVal;
         Object iterator =
                 ScriptRuntime.callIterator(
-                        keysMethod.call(cx, scope, scriptable, ScriptRuntime.emptyArgs), cx, scope);
+                        other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
+                        cx,
+                        scope);
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
             for (Object value : it) {
                 if (js_has(value) != Boolean.TRUE) {
@@ -663,46 +461,15 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_isDisjointFrom(Context cx, VarScope scope, Object[] args) {
-        Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
+        SetRecord other = getSetRecord(args.length > 0 ? args[0] : Undefined.instance);
 
-        // ES2025: GetSetRecord requires size, has, and keys properties
-        Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
-        Object sizeVal = ScriptableObject.getProperty(scriptable, "size");
-        Object hasVal = ScriptableObject.getProperty(scriptable, "has");
-        Object keysVal = ScriptableObject.getProperty(scriptable, "keys");
-
-        // Validate all required properties exist
-        validateSetLike(sizeVal, hasVal, keysVal);
-
-        // Validate has and keys are callable
-        if (!(hasVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasVal));
-        }
-        if (!(keysVal instanceof Callable)) {
-            throw ScriptRuntime.typeErrorById(
-                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysVal));
-        }
-
-        // Set-like object with size optimization
-        Callable hasMethod = (Callable) hasVal;
-        Callable keysMethod = (Callable) keysVal;
-
-        double otherSizeDouble = ScriptRuntime.toNumber(sizeVal);
-        if (Double.isNaN(otherSizeDouble)) {
-            throw ScriptRuntime.typeError("size is not a number");
-        }
-        int otherSize =
-                Double.isInfinite(otherSizeDouble)
-                        ? Integer.MAX_VALUE
-                        : (int) Math.floor(otherSizeDouble);
         int thisSize = entries.size();
 
-        if (thisSize <= otherSize) {
+        if (thisSize <= other.size) {
             // Iterate through this set
             for (Hashtable.Entry entry : entries) {
                 Object key = entry.key;
-                Object inOther = callHas(cx, scope, otherObj, hasMethod, key);
+                Object inOther = other.has.call(cx, scope, other.object, new Object[] {key});
                 if (ScriptRuntime.toBoolean(inOther)) {
                     return Boolean.FALSE;
                 }
@@ -711,7 +478,7 @@ public class NativeSet extends ScriptableObject {
             // Iterate through other
             Object iterator =
                     ScriptRuntime.callIterator(
-                            keysMethod.call(cx, scope, scriptable, ScriptRuntime.emptyArgs),
+                            other.keys.call(cx, scope, other.object, ScriptRuntime.emptyArgs),
                             cx,
                             scope);
             try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
@@ -726,23 +493,55 @@ public class NativeSet extends ScriptableObject {
         return Boolean.TRUE;
     }
 
-    // Helper methods for Set operations
+    private static final class SetRecord {
+        final Scriptable object;
+        final double size;
+        final Callable has;
+        final Callable keys;
 
-    private static Object callHas(
-            Context cx, VarScope scope, Object obj, Object hasMethod, Object key) {
-        return ((Callable) hasMethod)
-                .call(cx, scope, ScriptableObject.ensureScriptable(obj), new Object[] {key});
+        SetRecord(Scriptable object, double size, Callable has, Callable keys) {
+            this.object = object;
+            this.size = size;
+            this.has = has;
+            this.keys = keys;
+        }
     }
 
-    private static void validateSetLike(Object sizeVal, Object hasVal, Object keysVal) {
-        if (sizeVal == Scriptable.NOT_FOUND) {
+    private static SetRecord getSetRecord(Object value) {
+        if (Undefined.isUndefined(value) || ScriptRuntime.isSymbol(value)) {
+            throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(value));
+        }
+        Scriptable object = ScriptableObject.ensureScriptable(value);
+        Object sizeValue = ScriptableObject.getProperty(object, "size");
+        if (sizeValue == Scriptable.NOT_FOUND) {
             throw ScriptRuntime.typeError("Set-like object must have a 'size' property");
         }
-        if (hasVal == Scriptable.NOT_FOUND) {
+        double number = ScriptRuntime.toNumber(sizeValue);
+        if (Double.isNaN(number)) {
+            throw ScriptRuntime.typeError("size is not a number");
+        }
+        double size = ScriptRuntime.toIntegerOrInfinity(number);
+        if (size < 0) {
+            throw ScriptRuntime.rangeError("Set-like size must be non-negative");
+        }
+
+        Object hasValue = ScriptableObject.getProperty(object, "has");
+        if (hasValue == Scriptable.NOT_FOUND) {
             throw ScriptRuntime.typeError("Set-like object must have a 'has' method");
         }
-        if (keysVal == Scriptable.NOT_FOUND) {
+        if (!(hasValue instanceof Callable has)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg.isnt.function", "has", ScriptRuntime.typeof(hasValue));
+        }
+
+        Object keysValue = ScriptableObject.getProperty(object, "keys");
+        if (keysValue == Scriptable.NOT_FOUND) {
             throw ScriptRuntime.typeError("Set-like object must have a 'keys' method");
         }
+        if (!(keysValue instanceof Callable keys)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg.isnt.function", "keys", ScriptRuntime.typeof(keysValue));
+        }
+        return new SetRecord(object, size, has, keys);
     }
 }
