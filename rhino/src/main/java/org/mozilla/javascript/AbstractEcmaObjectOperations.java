@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
 
@@ -50,9 +51,9 @@ public class AbstractEcmaObjectOperations {
     static boolean hasOwnProperty(Context cx, Object o, Object property) {
         Scriptable obj = ScriptableObject.ensureScriptable(o);
 
-        // using instanceof is correct here
+        // symbol wrapper objects are accepted as keys as well
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
-        if (property instanceof Symbol) {
+        if (ScriptRuntime.isSymbol(property) || property instanceof NativeSymbol) {
             return ScriptableObject.ensureSymbolScriptable(o).has((Symbol) property, obj);
         }
         ScriptRuntime.StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(property);
@@ -427,6 +428,128 @@ public class AbstractEcmaObjectOperations {
             }
             throw e;
         }
+    }
+
+    /**
+     * Whether {@link #forEachEnumerableOwnProperty} handles this object. For other objects the
+     * callers keep their previous code: their keys may come from overrides of get/has/getIds that
+     * the slot map does not know about.
+     */
+    static boolean canEnumerateOwnPropertiesPerKey(Scriptable o) {
+        return o instanceof NativeProxy
+                || (o.getClass() == NativeObject.class
+                        && ((NativeObject) o).getExternalArrayData() == null);
+    }
+
+    /**
+     * The loop of EnumerableOwnProperties and CopyDataProperties: for each key of
+     * [[OwnPropertyKeys]], checks with [[GetOwnProperty]] whether the property is still there and
+     * enumerable, then reads it with [[Get]] and passes key and value to the action. The check is
+     * done when the key is reached, so a getter that adds, removes or changes the enumerability of
+     * a later property is seen, and a proxy's getOwnPropertyDescriptor and get traps are called key
+     * by key.
+     *
+     * <p>For a NativeObject all own properties are in the slot map, so a single slot lookup gives
+     * both the attributes and the value; this costs the same as the plain get it replaces.
+     *
+     * @param o an object for which {@link #canEnumerateOwnPropertiesPerKey} is true
+     * @param includeSymbols whether symbol keys are included (after the string keys)
+     * @param excluded keys skipped before [[GetOwnProperty]] is called (object rest), or null
+     * @param action gets the key (String, Integer or Symbol) and the value
+     */
+    static void forEachEnumerableOwnProperty(
+            Context cx,
+            Scriptable o,
+            boolean includeSymbols,
+            Predicate<Object> excluded,
+            BiConsumer<Object, Object> action) {
+        if (o instanceof NativeProxy) {
+            forEachEnumerableOwnPropertyOfProxy(
+                    cx, (NativeProxy) o, includeSymbols, excluded, action);
+            return;
+        }
+
+        ScriptableObject so = (ScriptableObject) o;
+        Object[] ids;
+        try (var map = so.startCompoundOp(false)) {
+            // all keys, also the non-enumerable ones: a getter may make them enumerable
+            ids = so.getIds(map, true, includeSymbols);
+        }
+        // OrdinaryOwnPropertyKeys: integer keys, then strings, then symbols
+        if (includeSymbols) {
+            ids = symbolsLast(ids);
+        }
+        var slotMap = so.getMap();
+        for (Object id : ids) {
+            if (excluded != null && excluded.test(id)) {
+                continue;
+            }
+            // one lookup gives both [[GetOwnProperty]] and the value
+            var slot =
+                    id instanceof Integer
+                            ? slotMap.query(null, (Integer) id)
+                            : slotMap.query(id, 0);
+            if (slot == null || (slot.getAttributes() & ScriptableObject.DONTENUM) != 0) {
+                continue;
+            }
+            action.accept(id, slot.getValue(so));
+        }
+    }
+
+    /** [[OwnPropertyKeys]] of a proxy keeps the order of its ownKeys trap. */
+    private static void forEachEnumerableOwnPropertyOfProxy(
+            Context cx,
+            NativeProxy proxy,
+            boolean includeSymbols,
+            Predicate<Object> excluded,
+            BiConsumer<Object, Object> action) {
+        Object[] ids;
+        try (var map = proxy.startCompoundOp(false)) {
+            ids = proxy.getIds(map, true, includeSymbols);
+        }
+        for (Object id : ids) {
+            if (excluded != null && excluded.test(id)) {
+                continue;
+            }
+            DescriptorInfo desc = proxy.getOwnPropertyDescriptor(cx, id);
+            if (desc == null || !desc.isEnumerable()) {
+                continue;
+            }
+            Object value;
+            if (id instanceof Integer) {
+                value = proxy.get((Integer) id, proxy);
+            } else if (id instanceof Symbol) {
+                value = proxy.get((Symbol) id, proxy);
+            } else {
+                value = proxy.get((String) id, proxy);
+            }
+            action.accept(id, value == NOT_FOUND ? Undefined.instance : value);
+        }
+    }
+
+    private static Object[] symbolsLast(Object[] ids) {
+        // ids are Strings, Integers or Symbols; String and Integer are classes, so these checks
+        // are much cheaper than "instanceof Symbol", which is an interface
+        int symbols = 0;
+        for (Object id : ids) {
+            if (!(id instanceof String) && !(id instanceof Integer)) {
+                symbols++;
+            }
+        }
+        if (symbols == 0) {
+            return ids;
+        }
+        Object[] result = new Object[ids.length];
+        int other = 0;
+        int sym = ids.length - symbols;
+        for (Object id : ids) {
+            if (!(id instanceof String) && !(id instanceof Integer)) {
+                result[sym++] = id;
+            } else {
+                result[other++] = id;
+            }
+        }
+        return result;
     }
 
     /**

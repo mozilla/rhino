@@ -983,7 +983,26 @@ public class ScriptRuntime {
             }
         }
 
-        if (sourceObj instanceof ScriptableObject) {
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(sourceObj)) {
+            // CopyDataProperties: excluded keys are skipped before [[GetOwnProperty]],
+            // the others are checked and read key by key
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    sourceObj,
+                    true,
+                    id ->
+                            shouldExcludeProperty(
+                                    id, excludeStrings, excludeIntegers, excludeSymbols),
+                    (id, value) -> {
+                        if (id instanceof Integer) {
+                            result.put((Integer) id, result, value);
+                        } else if (id instanceof Symbol) {
+                            ((ScriptableObject) result).put((Symbol) id, result, value);
+                        } else {
+                            result.put((String) id, result, value);
+                        }
+                    });
+        } else if (sourceObj instanceof ScriptableObject) {
             ScriptableObject so = (ScriptableObject) sourceObj;
             try (var map = so.startCompoundOp(false)) {
                 // Get all enumerable properties (regular + symbols) in one call
@@ -1608,6 +1627,9 @@ public class ScriptRuntime {
      * <p>See ECMA 7.1.21 (v11.0).
      */
     public static Object toPropertyKey(Object arg) {
+        if (arg instanceof String || isSymbol(arg)) {
+            return arg;
+        }
         Object key = toPrimitive(arg, StringClass);
         if (isSymbol(key)) {
             return key;
@@ -2915,7 +2937,7 @@ public class ScriptRuntime {
             if (x.used != null && x.used.contains(id)) {
                 continue;
             }
-            if (id instanceof Symbol) {
+            if (isSymbol(id)) {
                 continue;
             } else if (id instanceof String) {
                 String strId = (String) id;
@@ -5735,7 +5757,7 @@ public class ScriptRuntime {
             Object value = propertyValues[i];
 
             if (getterSetter == 0) {
-                if (id instanceof Symbol) {
+                if (isSymbol(id)) {
                     Symbol sym = (Symbol) id;
                     SymbolScriptable so = (SymbolScriptable) object;
                     so.put(sym, object, value);

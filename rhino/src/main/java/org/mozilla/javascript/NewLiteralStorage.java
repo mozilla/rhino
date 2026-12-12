@@ -53,10 +53,13 @@ public abstract class NewLiteralStorage {
     }
 
     public void pushKey(Object key) {
-        if (key instanceof Symbol) {
+        if (key instanceof String || ScriptRuntime.isSymbol(key)) {
             keys[index] = key;
-        } else {
+        } else if (key instanceof Number) {
             keys[index] = ScriptRuntime.toString(key);
+        } else {
+            // objects (e.g. Object(Symbol())) may convert to a symbol
+            keys[index] = ScriptRuntime.toPropertyKey(key);
         }
     }
 
@@ -124,6 +127,34 @@ public abstract class NewLiteralStorage {
         // See ECMAScript 13.2.5.5 (Object Spread)
         if (source != null && !Undefined.isUndefined(source)) {
             Scriptable src = ScriptRuntime.toObject(cx, scope, source);
+            if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(src)) {
+                // CopyDataProperties: [[GetOwnProperty]] and [[Get]] key by key. The number of
+                // copied properties is only known at the end, so the arrays grow as needed while
+                // keeping room for the literal's properties after the spread.
+                int reserved = values.length - index;
+                AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                        cx,
+                        src,
+                        true,
+                        null,
+                        (id, value) -> {
+                            if (index + reserved >= values.length) {
+                                int newLen = values.length + Math.max(8, values.length >> 1);
+                                keys = Arrays.copyOf(keys, newLen);
+                                getterSetters = Arrays.copyOf(getterSetters, newLen);
+                                values = Arrays.copyOf(values, newLen);
+                            }
+                            pushKey(id);
+                            pushValue(value);
+                        });
+                int newLen = index + reserved;
+                if (newLen != values.length) {
+                    keys = Arrays.copyOf(keys, newLen);
+                    getterSetters = Arrays.copyOf(getterSetters, newLen);
+                    values = Arrays.copyOf(values, newLen);
+                }
+                return;
+            }
             Object[] ids;
             if (src instanceof ScriptableObject) {
                 var scriptable = (ScriptableObject) src;

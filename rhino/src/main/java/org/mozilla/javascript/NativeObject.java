@@ -500,6 +500,19 @@ public class NativeObject extends ScriptableObject implements Map {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         Object arg = args.length < 1 ? Undefined.instance : args[0];
         Scriptable obj = getCompatibleObject(cx, s, arg);
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(obj)) {
+            List<Object> entries = new ArrayList<>();
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    obj,
+                    false,
+                    null,
+                    (id, value) ->
+                            entries.add(
+                                    cx.newArray(
+                                            s, new Object[] {ScriptRuntime.toString(id), value})));
+            return cx.newArray(s, entries.toArray());
+        }
         Object[] ids = obj.getIds();
         int j = 0;
         for (int i = 0; i < ids.length; i++) {
@@ -553,6 +566,12 @@ public class NativeObject extends ScriptableObject implements Map {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         Object arg = args.length < 1 ? Undefined.instance : args[0];
         Scriptable obj = getCompatibleObject(cx, s, arg);
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(obj)) {
+            List<Object> values = new ArrayList<>();
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx, obj, false, null, (id, value) -> values.add(value));
+            return cx.newArray(s, values.toArray());
+        }
         Object[] ids = obj.getIds();
         int j = 0;
         for (int i = 0; i < ids.length; i++) {
@@ -609,7 +628,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
         ArrayList<Object> syms = new ArrayList<>();
         for (Object o : ids) {
-            if (o instanceof Symbol) {
+            if (ScriptRuntime.isSymbol(o)) {
                 syms.add(o);
             }
         }
@@ -644,7 +663,7 @@ public class NativeObject extends ScriptableObject implements Map {
         for (Object key : ids) {
             var desc = obj.getOwnPropertyDescriptor(cx, key);
             if (desc != null) {
-                if (key instanceof Symbol) {
+                if (ScriptRuntime.isSymbol(key)) {
                     descs.put((Symbol) key, descs, desc.toObject(s));
                 } else if (key instanceof Integer) {
                     descs.put((Integer) key, descs, desc.toObject(s));
@@ -788,6 +807,17 @@ public class NativeObject extends ScriptableObject implements Map {
                 continue;
             }
             Scriptable sourceObj = ScriptRuntime.toObject(cx, s, args[i]);
+            if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(sourceObj)) {
+                // [[GetOwnProperty]], [[Get]] and Set key by key
+                Scriptable target = targetObj;
+                AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                        cx,
+                        sourceObj,
+                        true,
+                        null,
+                        (key, value) -> assignValue(cx, target, key, value));
+                continue;
+            }
             Object[] ids;
             if (sourceObj instanceof ScriptableObject) {
                 var scriptable = (ScriptableObject) sourceObj;
@@ -832,7 +862,7 @@ public class NativeObject extends ScriptableObject implements Map {
             // copied over after string properties
             if (sourceObj instanceof ScriptableObject) {
                 for (Object key : ids) {
-                    if (key instanceof Symbol) {
+                    if (ScriptRuntime.isSymbol(key)) {
                         Symbol sym = (Symbol) key;
                         if (((ScriptableObject) sourceObj).has(sym, sourceObj)
                                 && isEnumerable(sym, sourceObj)) {
@@ -844,6 +874,25 @@ public class NativeObject extends ScriptableObject implements Map {
             }
         }
         return targetObj;
+    }
+
+    /** Set(target, key, value, true) as Object.assign does it, for an id from getIds. */
+    private static void assignValue(Context cx, Scriptable targetObj, Object key, Object value) {
+        // Issue #2126: see js_assign
+        boolean targetIsArray = targetObj instanceof NativeArray;
+        if (key instanceof Integer) {
+            if (targetIsArray) {
+                targetObj.put((Integer) key, targetObj, value);
+            } else {
+                AbstractEcmaObjectOperations.put(cx, targetObj, (Integer) key, value, true);
+            }
+        } else if (key instanceof Symbol) {
+            AbstractEcmaObjectOperations.put(cx, targetObj, (Symbol) key, value, true);
+        } else if (targetIsArray) {
+            targetObj.put((String) key, targetObj, value);
+        } else {
+            AbstractEcmaObjectOperations.put(cx, targetObj, (String) key, value, true);
+        }
     }
 
     private static Object js_is(
