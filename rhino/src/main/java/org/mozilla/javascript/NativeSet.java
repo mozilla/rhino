@@ -493,7 +493,19 @@ public class NativeSet extends ScriptableObject {
         return Boolean.TRUE;
     }
 
-    private record SetRecord(Scriptable object, double size, Callable has, Callable keys) {}
+    private static final class SetRecord {
+        final Scriptable object;
+        final double size;
+        final Callable has;
+        final Callable keys;
+
+        SetRecord(Scriptable object, double size, Callable has, Callable keys) {
+            this.object = object;
+            this.size = size;
+            this.has = has;
+            this.keys = keys;
+        }
+    }
 
     private static SetRecord getSetRecord(Object value) {
         if (Undefined.isUndefined(value) || ScriptRuntime.isSymbol(value)) {
