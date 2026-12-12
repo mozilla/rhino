@@ -36,6 +36,7 @@ import java.util.function.UnaryOperator;
 import org.mozilla.classfile.ClassFileWriter.ClassSizeException;
 import org.mozilla.javascript.ast.AstRoot;
 import org.mozilla.javascript.ast.ScriptNode;
+import org.mozilla.javascript.config.RhinoConfig;
 import org.mozilla.javascript.debug.DebuggableScript;
 import org.mozilla.javascript.debug.Debugger;
 import org.mozilla.javascript.lc.type.TypeInfo;
@@ -2868,12 +2869,17 @@ public class Context implements Closeable {
     private static final Class<? extends Evaluator> InterpreterClass =
             (Class<? extends Evaluator>) Kit.classOrNull("org.mozilla.javascript.Interpreter");
 
+    @SuppressWarnings("unchecked")
+    private static final Class<? extends Evaluator> InterpreterV2Class =
+            (Class<? extends Evaluator>) Kit.classOrNull("org.mozilla.javascript.InterpreterV2");
+
     private Evaluator createCompiler() {
         return evaluationMethod.createEvaluator();
     }
 
     static Evaluator createInterpreter() {
-        return EvaluationMethod.Interpreter.createEvaluator();
+        return (NEW_INTERPRETER ? EvaluationMethod.InterpreterV2 : EvaluationMethod.Interpreter)
+                .createEvaluator();
     }
 
     /**
@@ -3049,6 +3055,8 @@ public class Context implements Closeable {
     public enum EvaluationMethod {
         /** Original bytecode-based interpreter. */
         Interpreter(-1, true, InterpreterClass),
+        /** New instruction & operand-based interpreter. */
+        InterpreterV2(-2, true, InterpreterV2Class),
         /** JVM bytecode compiler. */
         Compiler(9, false, CodegenClass);
 
@@ -3106,6 +3114,13 @@ public class Context implements Closeable {
             throw new IllegalStateException("Unknown optimization level.");
         }
     }
+
+    /**
+     * Controls whether interpreter v2 is picked as the default for things like eval calls, of the
+     * code passed to function constructors. Controlled by the boolean value of the
+     * `rhino.interpreter.v2default`.
+     */
+    public static final boolean NEW_INTERPRETER = RhinoConfig.get("interpreter.v2default", false);
 
     private SecurityController securityController;
     private boolean hasClassShutter;
