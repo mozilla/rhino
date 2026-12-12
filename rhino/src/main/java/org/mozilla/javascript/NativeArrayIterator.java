@@ -59,20 +59,20 @@ public final class NativeArrayIterator extends ES6Iterator {
 
     @Override
     protected Object nextValue(Context cx, VarScope scope) {
+        int currentIndex = index++;
         if (type == ARRAY_ITERATOR_TYPE.KEYS) {
-            return Integer.valueOf(index++);
+            return Integer.valueOf(currentIndex);
         }
 
-        Object value = arrayLike.get(index, arrayLike);
+        Object value = ScriptableObject.getProperty(arrayLike, currentIndex);
         if (value == Scriptable.NOT_FOUND) {
             value = Undefined.instance;
         }
 
         if (type == ARRAY_ITERATOR_TYPE.ENTRIES) {
-            value = cx.newArray(scope, new Object[] {Integer.valueOf(index), value});
+            value = cx.newArray(scope, new Object[] {Integer.valueOf(currentIndex), value});
         }
 
-        index++;
         return value;
     }
 
