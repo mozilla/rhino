@@ -2145,7 +2145,7 @@ public class ScriptRuntime {
             if (s.stringId == null) {
                 ScriptableObject.putProperty(obj, s.index, value);
             } else {
-                ScriptableObject.putProperty(obj, s.stringId, value);
+                ScriptableObject.putProperty(obj, s.stringId, value, cx);
             }
         }
 
@@ -2208,7 +2208,7 @@ public class ScriptRuntime {
     }
 
     public static Object setObjectProp(Scriptable obj, String property, Object value, Context cx) {
-        ScriptableObject.putProperty(obj, property, value);
+        ScriptableObject.putProperty(obj, property, value, cx);
         return value;
     }
 
