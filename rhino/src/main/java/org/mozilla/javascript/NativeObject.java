@@ -15,6 +15,7 @@ import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import org.mozilla.javascript.ScriptRuntime.StringIdOrIndex;
 
 /**
@@ -901,7 +903,7 @@ public class NativeObject extends ScriptableObject implements Map {
             try (var map = so.startCompoundOp(false)) {
                 ids = so.getIds(map, true, getSymbols);
             }
-            if (!OVERRIDES_PUBLIC_GET_IDS.get(so.getClass())) {
+            if (!overridesPublicGetIds(so.getClass())) {
                 return ids;
             }
             // Typed arrays and embedders' host objects can list keys through an override of
@@ -923,18 +925,24 @@ public class NativeObject extends ScriptableObject implements Map {
         return obj.getIds();
     }
 
-    /** Whether a class overrides the public {@link Scriptable#getIds()} of {@link SlotMapOwner}. */
-    private static final ClassValue<Boolean> OVERRIDES_PUBLIC_GET_IDS =
-            new ClassValue<Boolean>() {
-                @Override
-                protected Boolean computeValue(Class<?> type) {
+    /**
+     * Whether a class overrides the public {@link Scriptable#getIds()} of {@link SlotMapOwner}. Not
+     * a {@link ClassValue}: Android only has it from API 34. Weak keys let classes unload.
+     */
+    private static final Map<Class<?>, Boolean> OVERRIDES_PUBLIC_GET_IDS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static boolean overridesPublicGetIds(Class<?> type) {
+        return OVERRIDES_PUBLIC_GET_IDS.computeIfAbsent(
+                type,
+                t -> {
                     try {
-                        return type.getMethod("getIds").getDeclaringClass() != SlotMapOwner.class;
+                        return t.getMethod("getIds").getDeclaringClass() != SlotMapOwner.class;
                     } catch (NoSuchMethodException e) {
                         return Boolean.FALSE;
                     }
-                }
-            };
+                });
+    }
 
     /**
      * Returns {@code true} if {@code key} is currently an own enumerable property of {@code obj}.
