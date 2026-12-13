@@ -2426,7 +2426,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         Object result;
         do {
             result = obj.get(name, start);
-            if (result != Scriptable.NOT_FOUND) break;
+
+            // A Proxy's [[Get]] already covers the prototype chain of its target, so the walk stops
+            // there instead of asking the Proxy for its prototype (the getPrototypeOf trap).
+            if (result != Scriptable.NOT_FOUND || obj instanceof NativeProxy) break;
+
             obj = obj.getPrototype();
         } while (obj != null);
         return result;
@@ -2447,7 +2451,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         Object result;
         do {
             result = ensureSymbolScriptable(obj).get(key, start);
-            if (result != Scriptable.NOT_FOUND) break;
+
+            // A Proxy's [[Get]] already covers the prototype chain of its target, so the walk stops
+            // there instead of asking the Proxy for its prototype (the getPrototypeOf trap).
+            if (result != Scriptable.NOT_FOUND || obj instanceof NativeProxy) break;
+
             obj = obj.getPrototype();
         } while (obj != null);
         return result;
@@ -2507,7 +2515,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         Object result;
         do {
             result = obj.get(index, start);
-            if (result != Scriptable.NOT_FOUND) break;
+
+            // A Proxy's [[Get]] already covers the prototype chain of its target, so the walk stops
+            // there instead of asking the Proxy for its prototype (the getPrototypeOf trap).
+            if (result != Scriptable.NOT_FOUND || obj instanceof NativeProxy) break;
+
             obj = obj.getPrototype();
         } while (obj != null);
         return result;

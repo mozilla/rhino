@@ -287,4 +287,31 @@ public class NativeString2Test {
                 "TypeError: replaceAll must be called with a global RegExp",
                 "try { 'hello'.replaceAll(/he/i, 'x'); } catch (e) { '' + e }");
     }
+
+    @Test
+    public void symbolMethodsAreNotLookedUpOnPrimitives() {
+        String js =
+                "['match', 'matchAll', 'replace', 'search', 'split'].forEach(function(name) {\n"
+                        + "  var desc = { get: function() { throw new Error(name); } };\n"
+                        + "  Object.defineProperty(String.prototype, Symbol[name], desc);\n"
+                        + "  Object.defineProperty(Number.prototype, Symbol[name], desc);\n"
+                        + "  Object.defineProperty(Boolean.prototype, Symbol[name], desc);\n"
+                        + "});\n"
+                        + "var res = 'a1b1c'.match(1)[0];\n"
+                        + "res += ' ' + Array.from('a1b1c'.matchAll(1)).length;\n"
+                        + "res += ' ' + 'a1b1c'.replace(1, 'x');\n"
+                        + "res += ' ' + 'a1b1c'.replaceAll('1', 'x');\n"
+                        + "res += ' ' + 'atrueb'.search(true);\n"
+                        + "res += ' ' + 'a1b1c'.split('1');\n"
+                        + "res;";
+        Utils.assertWithAllModes_ES6("1 2 axb1c axbxc 1 a,b,c", js);
+    }
+
+    @Test
+    public void symbolMethodsAreLookedUpOnObjects() {
+        String js =
+                "String.prototype[Symbol.split] = function(s, limit) { return 'custom split'; };\n"
+                        + "'a1b1c'.split(new String('1'));";
+        Utils.assertWithAllModes_ES6("custom split", js);
+    }
 }

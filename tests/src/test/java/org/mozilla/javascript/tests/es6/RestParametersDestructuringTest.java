@@ -621,6 +621,90 @@ class RestParametersDestructuringTest {
             String code = "var {a, ...rest} = {a: 1, b: 2, c: 3}; a + '|' + rest.b + '|' + rest.c;";
             Utils.assertWithAllModes_ES6("1|2|3", code);
         }
+
+        @Test
+        void objectRestExcludesNumericLiteralKey() {
+            String code =
+                    "var {0: z, ...rest} = {0: 'x', 1: 'y', a: 1};\n"
+                            + "z + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("x {\"1\":\"y\",\"a\":1}", code);
+        }
+
+        @Test
+        void objectRestExcludesMultipleNumericLiteralKeys() {
+            String code =
+                    "var {0: x, 1: y, ...rest} = {0: 'x', 1: 'y', 2: 'z', a: 1};\n"
+                            + "x + y + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("xy {\"2\":\"z\",\"a\":1}", code);
+        }
+
+        @Test
+        void objectRestExcludesNonIntegerNumericLiteralKeys() {
+            String code =
+                    "var {1.5: h, 1e21: e, 4294967295: big, ...rest} =\n"
+                            + "    {1: 'one', 1.5: 'h', '1e+21': 'e', 4294967295: 'big', 2147483647: 'max'};\n"
+                            + "h + ' ' + e + ' ' + big + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("h e big {\"1\":\"one\",\"2147483647\":\"max\"}", code);
+        }
+
+        @Test
+        void objectRestNumericLiteralKeyOnArrayAndString() {
+            String code =
+                    "var {0: a, ...restA} = ['x', 'y'];\n"
+                            + "var {0: s, ...restS} = 'ab';\n"
+                            + "a + s + ' ' + JSON.stringify(restA) + ' ' + JSON.stringify(restS);";
+
+            Utils.assertWithAllModes_ES6("xa {\"1\":\"y\"} {\"1\":\"b\"}", code);
+        }
+
+        @Test
+        void objectRestNumericLiteralKeyInAssignmentAndParameter() {
+            String code =
+                    "var z, rest;\n"
+                            + "({0: z, ...rest} = {0: 'x', 1: 'y'});\n"
+                            + "var r = JSON.stringify(rest);\n"
+                            + "r += ' ' + (function ({0: p, ...q}) { return JSON.stringify(q); })"
+                            + "({0: 'x', 1: 'y'});\n"
+                            + "for (var {0: f, ...g} of [{0: 'x', 1: 'y'}]) r += ' ' + JSON.stringify(g);\n"
+                            + "r;";
+
+            Utils.assertWithAllModes_ES6("{\"1\":\"y\"} {\"1\":\"y\"} {\"1\":\"y\"}", code);
+        }
+
+        @Test
+        void objectRestExcludesComputedSymbolKey() {
+            String code =
+                    "var s = Symbol('s'), o = {a: 1};\n"
+                            + "o[s] = 2;\n"
+                            + "var {[s]: z, ...rest} = o;\n"
+                            + "z + ' ' + Object.getOwnPropertySymbols(rest).length + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("2 0 {\"a\":1}", code);
+        }
+
+        @Test
+        void objectRestExcludesComputedKeyConvertedToString() {
+            String code =
+                    "var k = {toString: function () { return '0'; }};\n"
+                            + "var {[k]: z, [1]: y, ...rest} = {0: 'x', 1: 'y', a: 1};\n"
+                            + "z + y + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("xy {\"a\":1}", code);
+        }
+
+        @Test
+        void objectRestExcludesComputedNullAndUndefinedKeys() {
+            String code =
+                    "var k = null;\n"
+                            + "var {[null]: n, [k]: m, [undefined]: u, ...rest} =\n"
+                            + "    {'null': 'x', 'undefined': 'y', a: 1};\n"
+                            + "n + m + u + ' ' + JSON.stringify(rest);";
+
+            Utils.assertWithAllModes_ES6("xxy {\"a\":1}", code);
+        }
     }
 
     @Nested

@@ -84,7 +84,7 @@ public class NativeJavaClass extends NativeJavaObject implements Function {
 
         // experimental:  look for nested classes by appending $name to
         // current class' name.
-        Class<?> nestedClass = findNestedClass(getClassObject(), name);
+        Class<?> nestedClass = findNestedClass(cx, getClassObject(), name);
         if (nestedClass != null) {
             Scriptable nestedValue = wrapFactory.wrapJavaClass(cx, scope, nestedClass);
             nestedValue.setParentScope(parent);
@@ -220,8 +220,12 @@ public class NativeJavaClass extends NativeJavaObject implements Function {
         return false;
     }
 
-    private static Class<?> findNestedClass(Class<?> parentClass, String name) {
+    private static Class<?> findNestedClass(Context cx, Class<?> parentClass, String name) {
         String nestedClassName = parentClass.getName() + '$' + name;
+        ClassShutter shutter = cx.getClassShutter();
+        if (shutter != null && !shutter.visibleToScripts(nestedClassName)) {
+            return null;
+        }
         ClassLoader loader = parentClass.getClassLoader();
         if (loader == null) {
             // ALERT: if loader is null, nested class should be loaded

@@ -92,7 +92,7 @@ public class NativeJavaTopPackage extends NativeJavaPackage implements Function,
         String[] topNames = ScriptRuntime.getTopPackageNames();
         NativeJavaPackage[] topPackages = new NativeJavaPackage[topNames.length];
         for (int i = 0; i < topNames.length; i++) {
-            topPackages[i] = (NativeJavaPackage) top.get(topNames[i], top);
+            topPackages[i] = top.forcePackage(topNames[i], scope);
         }
 
         // It's safe to downcast here since initStandardObjects takes

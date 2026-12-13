@@ -1,0 +1,187 @@
+package org.mozilla.javascript.tests;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.ContextFactory;
+import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.testutils.Utils;
+
+/**
+ * Scopes initialized with {@link Context#initSafeStandardObjects()} must not expose the underlying
+ * Java exception on caught error objects, while scopes initialized with {@link
+ * Context#initStandardObjects()} still do.
+ */
+class SafeScopeErrorTest {
+
+    private static final boolean[] MODES = {true, false};
+
+    private static final String PROBE =
+            "(function () {"
+                    + "var out = {};"
+                    + "try {"
+                    + "null.foo;"
+                    + "} catch (e) {"
+                    + "out.rhinoException = ('rhinoException' in e);"
+                    + "out.javaException = ('javaException' in e);"
+                    + "out.name = e.name;"
+                    + "out.lineNumber = e.lineNumber;"
+                    + "}"
+                    + "return out;"
+                    + "})();";
+
+    private static final String REFLECTION_CHAIN =
+            "(function () {"
+                    + "var out = {ok: false};"
+                    + "try {"
+                    + "try {"
+                    + "null.foo;"
+                    + "} catch (e) {"
+                    + "var cls = e.rhinoException.getClass();"
+                    + "var R = cls.forName('java.lang.Runtime');"
+                    + "var rt = R.getMethod('getRuntime', null).invoke(null, null);"
+                    + "out.free = '' + rt.freeMemory();"
+                    + "out.ok = true;"
+                    + "}"
+                    + "} catch (err) {"
+                    + "out.ok = false;"
+                    + "}"
+                    + "return out;"
+                    + "})();";
+
+    private static final String HOST_PROBE =
+            "(function () {"
+                    + "var out = {};"
+                    + "try {"
+                    + "boomer.boom();"
+                    + "} catch (e) {"
+                    + "out.rhinoException = ('rhinoException' in e);"
+                    + "out.javaException = ('javaException' in e);"
+                    + "out.name = e.name;"
+                    + "}"
+                    + "return out;"
+                    + "})();";
+
+    private static final String EXCEPTION_PROBE =
+            "(function () {"
+                    + "var out = {};"
+                    + "try {"
+                    + "null.foo;"
+                    + "} catch (e) {"
+                    + "out.exc = typeof __exception__;"
+                    + "}"
+                    + "return out;"
+                    + "})();";
+
+    @Test
+    void safeScopeDoesNotExposeJavaException() {
+        for (boolean interpreted : MODES) {
+            try (Context cx = Context.enter()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initSafeStandardObjects();
+                var out = (Scriptable) cx.evaluateString(scope, PROBE, "probe", 1, null);
+                assertFalse(asBool(out, "rhinoException"), "interpreted=" + interpreted);
+                assertFalse(asBool(out, "javaException"), "interpreted=" + interpreted);
+                assertEquals("TypeError", asString(out, "name"), "interpreted=" + interpreted);
+                assertEquals(1, asInt(out, "lineNumber"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    @Test
+    void safeScopeBlocksReflectionChainToRuntime() {
+        for (boolean interpreted : MODES) {
+            try (Context cx = Context.enter()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initSafeStandardObjects();
+                var out = (Scriptable) cx.evaluateString(scope, REFLECTION_CHAIN, "poc", 1, null);
+                assertFalse(asBool(out, "ok"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    @Test
+    void safeScopeDoesNotExposeHostException() {
+        for (boolean interpreted : MODES) {
+            try (Context cx = Context.enter()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initSafeStandardObjects();
+                scope.put("boomer", scope, new Boomer());
+                var out = (Scriptable) cx.evaluateString(scope, HOST_PROBE, "host", 1, null);
+                assertFalse(asBool(out, "rhinoException"), "interpreted=" + interpreted);
+                assertFalse(asBool(out, "javaException"), "interpreted=" + interpreted);
+                assertEquals("JavaException", asString(out, "name"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    @Test
+    void safeScopeHidesEnhancedJavaAccessException() {
+        ContextFactory factory =
+                Utils.contextFactoryWithFeatures(Context.FEATURE_ENHANCED_JAVA_ACCESS);
+        for (boolean interpreted : MODES) {
+            try (Context cx = factory.enterContext()) {
+                cx.setInterpretedMode(interpreted);
+                var safeScope = cx.initSafeStandardObjects();
+                var safeOut =
+                        (Scriptable) cx.evaluateString(safeScope, EXCEPTION_PROBE, "exc", 1, null);
+                assertEquals("undefined", asString(safeOut, "exc"), "interpreted=" + interpreted);
+
+                var standardScope = cx.initStandardObjects();
+                var standardOut =
+                        (Scriptable)
+                                cx.evaluateString(standardScope, EXCEPTION_PROBE, "exc", 1, null);
+                assertEquals("object", asString(standardOut, "exc"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    @Test
+    void standardScopeStillExposesRhinoException() {
+        for (boolean interpreted : MODES) {
+            try (Context cx = Context.enter()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initStandardObjects();
+                var out = (Scriptable) cx.evaluateString(scope, PROBE, "probe", 1, null);
+                assertTrue(asBool(out, "rhinoException"), "interpreted=" + interpreted);
+                assertFalse(asBool(out, "javaException"), "interpreted=" + interpreted);
+                assertEquals("TypeError", asString(out, "name"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    @Test
+    void scopeUpgradedToStandardExposesRhinoException() {
+        for (boolean interpreted : MODES) {
+            try (Context cx = Context.enter()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initSafeStandardObjects();
+                cx.initStandardObjects(scope);
+                var out = (Scriptable) cx.evaluateString(scope, PROBE, "probe", 1, null);
+                assertTrue(asBool(out, "rhinoException"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    private static boolean asBool(Scriptable o, String key) {
+        return (Boolean) ScriptableObject.getProperty(o, key);
+    }
+
+    private static String asString(Scriptable o, String key) {
+        return (String) ScriptableObject.getProperty(o, key);
+    }
+
+    private static int asInt(Scriptable o, String key) {
+        return ((Number) ScriptableObject.getProperty(o, key)).intValue();
+    }
+
+    public static class Boomer {
+        public void boom() {
+            throw new RuntimeException("boom");
+        }
+    }
+}

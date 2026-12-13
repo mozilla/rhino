@@ -9,7 +9,9 @@ package org.mozilla.javascript;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -79,7 +81,7 @@ public class NativeJavaPackage extends ScriptableObject {
 
     @Override
     public Object get(String id, Scriptable start) {
-        return getPkgProperty(id, start, true);
+        return getPkgProperty(id, true);
     }
 
     @Override
@@ -89,61 +91,98 @@ public class NativeJavaPackage extends ScriptableObject {
 
     // set up a name which is known to be a package so we don't
     // need to look for a class by that name
-    NativeJavaPackage forcePackage(String name, VarScope scope) {
-        Object cached = super.get(name, this);
-        if (cached != null && cached instanceof NativeJavaPackage) {
+    synchronized NativeJavaPackage forcePackage(String name, VarScope scope) {
+        Scriptable cached = cache == null ? null : cache.get(name);
+        if (cached instanceof NativeJavaPackage) {
             return (NativeJavaPackage) cached;
         }
-        String newPackage = packageName.length() == 0 ? name : packageName + "." + name;
-        NativeJavaPackage pkg = new NativeJavaPackage(true, newPackage, classLoader);
-        ScriptRuntime.setObjectProtoAndParent(pkg, scope);
-        super.put(name, this, pkg);
+        NativeJavaPackage pkg = unverifiedPackages == null ? null : unverifiedPackages.remove(name);
+        if (pkg == null) {
+            String newPackage = packageName.isEmpty() ? name : packageName + "." + name;
+            pkg = new NativeJavaPackage(true, newPackage, classLoader);
+            ScriptRuntime.setObjectProtoAndParent(pkg, scope);
+        }
+        if (cache == null) {
+            cache = new HashMap<>();
+        }
+        cache.put(name, pkg);
         return pkg;
     }
 
-    synchronized Object getPkgProperty(String name, Scriptable start, boolean createPkg) {
-        Object cached = super.get(name, start);
-        if (cached != NOT_FOUND) return cached;
+    synchronized Object getPkgProperty(String name, boolean createPkg) {
+        Scriptable cached = cache == null ? null : cache.get(name);
+        if (cached != null) {
+            if (cached instanceof NativeJavaPackage) {
+                return cached;
+            }
+            Context cx = Context.getContext();
+            ClassShutter shutter = cx.getClassShutter();
+            if (shutter == null) {
+                return cached;
+            }
+            String className = packageName.isEmpty() ? name : packageName + '.' + name;
+            if (shutter.visibleToScripts(className)) {
+                return cached;
+            }
+            return createPkg ? getOrCreateUnverifiedPackage(name, className) : null;
+        }
         if (negativeCache != null && negativeCache.contains(name)) {
             // Performance optimization: see bug 421071
             return null;
         }
 
-        String className = (packageName.length() == 0) ? name : packageName + '.' + name;
+        String className = packageName.isEmpty() ? name : packageName + '.' + name;
         Context cx = Context.getContext();
         ClassShutter shutter = cx.getClassShutter();
-        Scriptable newValue = null;
-        if (shutter == null || shutter.visibleToScripts(className)) {
-            Class<?> cl = null;
-            if (classLoader != null) {
-                cl = Kit.classOrNull(classLoader, className);
-            } else {
-                cl = Kit.classOrNull(className);
-            }
-            if (cl != null) {
-                WrapFactory wrapFactory = cx.getWrapFactory();
-                newValue = wrapFactory.wrapJavaClass(cx, getTopLevelScope(getParentScope()), cl);
-                newValue.setPrototype(getPrototype());
-            }
+        if (shutter != null && !shutter.visibleToScripts(className)) {
+            return createPkg ? getOrCreateUnverifiedPackage(name, className) : null;
         }
-        if (newValue == null) {
-            if (createPkg) {
-                NativeJavaPackage pkg;
-                pkg = new NativeJavaPackage(true, className, classLoader);
-                ScriptRuntime.setObjectProtoAndParent(pkg, getParentScope());
-                newValue = pkg;
-            } else {
-                // add to negative cache
-                if (negativeCache == null) negativeCache = new HashSet<>();
-                negativeCache.add(name);
+
+        Scriptable newValue = null;
+        Class<?> cl;
+        if (classLoader != null) {
+            cl = Kit.classOrNull(classLoader, className);
+        } else {
+            cl = Kit.classOrNull(className);
+        }
+        if (cl != null) {
+            WrapFactory wrapFactory = cx.getWrapFactory();
+            newValue = wrapFactory.wrapJavaClass(cx, getTopLevelScope(getParentScope()), cl);
+            newValue.setPrototype(getPrototype());
+            if (unverifiedPackages != null) {
+                unverifiedPackages.remove(name);
             }
+        } else if (createPkg) {
+            NativeJavaPackage pkg =
+                    unverifiedPackages == null ? null : unverifiedPackages.remove(name);
+            newValue = pkg != null ? pkg : newSubPackage(className);
+        } else {
+            // add to negative cache
+            if (negativeCache == null) negativeCache = new HashSet<>();
+            negativeCache.add(name);
         }
         if (newValue != null) {
             // Make it available for fast lookup and sharing of
             // lazily-reflected constructors and static members.
-            super.put(name, start, newValue);
+            if (cache == null) {
+                cache = new HashMap<>();
+            }
+            cache.put(name, newValue);
         }
         return newValue;
+    }
+
+    private NativeJavaPackage getOrCreateUnverifiedPackage(String name, String className) {
+        if (unverifiedPackages == null) {
+            unverifiedPackages = new HashMap<>();
+        }
+        return unverifiedPackages.computeIfAbsent(name, k -> newSubPackage(className));
+    }
+
+    private NativeJavaPackage newSubPackage(String className) {
+        NativeJavaPackage pkg = new NativeJavaPackage(true, className, classLoader);
+        ScriptRuntime.setObjectProtoAndParent(pkg, getParentScope());
+        return pkg;
     }
 
     @Override
@@ -151,6 +190,7 @@ public class NativeJavaPackage extends ScriptableObject {
         return toString();
     }
 
+    @Serial
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
         this.classLoader = Context.getCurrentContext().getApplicationClassLoader();
@@ -163,8 +203,7 @@ public class NativeJavaPackage extends ScriptableObject {
 
     @Override
     public boolean equals(Object obj) {
-        if (obj instanceof NativeJavaPackage) {
-            NativeJavaPackage njp = (NativeJavaPackage) obj;
+        if (obj instanceof NativeJavaPackage njp) {
             return packageName.equals(njp.packageName) && classLoader == njp.classLoader;
         }
         return false;
@@ -175,7 +214,9 @@ public class NativeJavaPackage extends ScriptableObject {
         return packageName.hashCode() ^ (classLoader == null ? 0 : classLoader.hashCode());
     }
 
-    private String packageName;
+    private final String packageName;
     private transient ClassLoader classLoader;
+    private Map<String, Scriptable> cache = null;
+    private transient Map<String, NativeJavaPackage> unverifiedPackages = null;
     private Set<String> negativeCache = null;
 }

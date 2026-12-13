@@ -99,7 +99,7 @@ public class ImporterTopLevel extends TopLevel {
             }
             for (Object element : elements) {
                 NativeJavaPackage p = (NativeJavaPackage) element;
-                Object v = p.getPkgProperty(name, start, false);
+                Object v = p.getPkgProperty(name, false);
                 if (v != null && !(v instanceof NativeJavaPackage)) {
                     if (result == NOT_FOUND) {
                         result = v;

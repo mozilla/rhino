@@ -2043,8 +2043,10 @@ public class NativeArray extends ScriptableObject implements List {
         }
 
         for (; count > 0; count--) {
+            // fromPresent = HasProperty(O, fromKey): getRawElem returns NOT_FOUND only for a
+            // missing property; a present property may have the value undefined
             final Object temp = getRawElem(o, from);
-            if ((temp == Scriptable.NOT_FOUND) || Undefined.isUndefined(temp)) {
+            if (temp == Scriptable.NOT_FOUND) {
                 deleteElem(o, to);
             } else {
                 setElem(cx, o, to, temp);

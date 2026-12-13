@@ -471,31 +471,36 @@ class NativeProxy extends ScriptableObject {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_GET);
-        if (trap != null) {
-            Object trapResult = callTrap(trap, new Object[] {target, name, start});
+        // 7. If trap is undefined: getTrap returns null for a missing, undefined or null trap
+        if (trap == null) {
+            // 7.a. Return ? target.[[Get]](P, Receiver): the whole prototype chain of the
+            // target, with the receiver (this proxy or an object inheriting from it) as this
+            return ScriptableObject.getSuperProperty(target, start, name);
+        }
 
-            DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), name);
-            if (targetDesc != null && targetDesc.isConfigurable(false)) {
-                if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
-                    if (!Objects.equals(trapResult, targetDesc.value)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
-                }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
-                    if (!Undefined.isUndefined(trapResult)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
+        // 8. Let trapResult be ? Call(trap, handler, « target, P, Receiver »).
+        Object trapResult = callTrap(trap, new Object[] {target, name, start});
+
+        // 9. Let targetDesc be ? target.[[GetOwnProperty]](P).
+        DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), name);
+
+        // 10. If targetDesc is not undefined (null here) and targetDesc.[[Configurable]] is false
+        if (targetDesc != null && targetDesc.isConfigurable(false)) {
+            if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
+                if (!Objects.equals(trapResult, targetDesc.value)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
                 }
             }
-            return trapResult;
+            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+                if (!Undefined.isUndefined(trapResult)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
+                }
+            }
         }
 
-        if (start == this) {
-            start = target;
-        }
-        return target.get(name, start);
+        return trapResult;
     }
 
     /**
@@ -526,35 +531,37 @@ class NativeProxy extends ScriptableObject {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_GET);
-        if (trap != null) {
-            Object trapResult =
-                    callTrap(trap, new Object[] {target, ScriptRuntime.toString(index), start});
+        // 7. If trap is undefined: getTrap returns null for a missing, undefined or null trap
+        if (trap == null) {
+            // 7.a. Return ? target.[[Get]](P, Receiver): the whole prototype chain of the
+            // target, with the receiver (this proxy or an object inheriting from it) as this
+            return ScriptableObject.getSuperProperty(target, start, index);
+        }
 
-            DescriptorInfo targetDesc =
-                    target.getOwnPropertyDescriptor(Context.getContext(), index);
-            if (targetDesc != null
-                    && !Undefined.isUndefined(targetDesc)
-                    && targetDesc.isConfigurable(false)) {
-                if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
-                    if (!Objects.equals(trapResult, targetDesc.value)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
-                }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
-                    if (!Undefined.isUndefined(trapResult)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
+        // 8. Let trapResult be ? Call(trap, handler, « target, P, Receiver »).
+        Object trapResult =
+                callTrap(trap, new Object[] {target, ScriptRuntime.toString(index), start});
+
+        // 9. Let targetDesc be ? target.[[GetOwnProperty]](P).
+        DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), index);
+
+        // 10. If targetDesc is not undefined (null here) and targetDesc.[[Configurable]] is false
+        if (targetDesc != null && targetDesc.isConfigurable(false)) {
+            if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
+                if (!Objects.equals(trapResult, targetDesc.value)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
                 }
             }
-            return trapResult;
+            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+                if (!Undefined.isUndefined(trapResult)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
+                }
+            }
         }
 
-        if (start == this) {
-            start = target;
-        }
-        return target.get(index, start);
+        return trapResult;
     }
 
     /**
@@ -585,34 +592,36 @@ class NativeProxy extends ScriptableObject {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_GET);
-        if (trap != null) {
-            Object trapResult = callTrap(trap, new Object[] {target, key, start});
+        // 7. If trap is undefined: getTrap returns null for a missing, undefined or null trap
+        if (trap == null) {
+            // 7.a. Return ? target.[[Get]](P, Receiver): the whole prototype chain of the
+            // target, with the receiver (this proxy or an object inheriting from it) as this
+            return ScriptableObject.getSuperProperty(target, start, key);
+        }
 
-            DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), key);
-            if (targetDesc != null
-                    && !Undefined.isUndefined(targetDesc)
-                    && targetDesc.isConfigurable(false)) {
-                if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
-                    if (!Objects.equals(trapResult, targetDesc.value)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
-                }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
-                    if (!Undefined.isUndefined(trapResult)) {
-                        throw ScriptRuntime.typeError(
-                                "proxy get has to return the same value as the plain call");
-                    }
+        // 8. Let trapResult be ? Call(trap, handler, « target, P, Receiver »).
+        Object trapResult = callTrap(trap, new Object[] {target, key, start});
+
+        // 9. Let targetDesc be ? target.[[GetOwnProperty]](P).
+        DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), key);
+
+        // 10. If targetDesc is not undefined (null here) and targetDesc.[[Configurable]] is false
+        if (targetDesc != null && targetDesc.isConfigurable(false)) {
+            if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
+                if (!Objects.equals(trapResult, targetDesc.value)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
                 }
             }
-            return trapResult;
+            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+                if (!Undefined.isUndefined(trapResult)) {
+                    throw ScriptRuntime.typeError(
+                            "proxy get has to return the same value as the plain call");
+                }
+            }
         }
 
-        if (start == this) {
-            start = target;
-        }
-        SymbolScriptable symbolScriptableTarget = ensureSymbolScriptable(target);
-        return symbolScriptableTarget.get(key, start);
+        return trapResult;
     }
 
     /**
@@ -1255,20 +1264,19 @@ class NativeProxy extends ScriptableObject {
         if (trap != null) {
             Object handlerProto = callTrap(trap, new Object[] {target});
 
-            Scriptable handlerProtoScriptable = Undefined.SCRIPTABLE_UNDEFINED;
-            if (handlerProtoScriptable == null
-                    || Undefined.isUndefined(handlerProto)
-                    || ScriptRuntime.isSymbol(handlerProto)) {
-                throw ScriptRuntime.typeErrorById(
-                        "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
+            Scriptable handlerProtoScriptable = null;
+            if (handlerProto != null) {
+                if (Undefined.isUndefined(handlerProto) || ScriptRuntime.isSymbol(handlerProto)) {
+                    throw ScriptRuntime.typeErrorById(
+                            "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
+                }
+                handlerProtoScriptable = ensureScriptable(handlerProto);
             }
-
-            handlerProtoScriptable = ensureScriptable(handlerProto);
 
             if (target.isExtensible()) {
                 return handlerProtoScriptable;
             }
-            if (handlerProto != target.getPrototype()) {
+            if (handlerProtoScriptable != target.getPrototype()) {
                 throw ScriptRuntime.typeError(
                         "getPrototypeOf trap has to return the original prototype");
             }

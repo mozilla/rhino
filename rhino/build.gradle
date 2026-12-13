@@ -8,6 +8,12 @@ dependencies {
 }
 
 tasks.withType(Test).configureEach {
+    // Required for reflection-based tests (e.g., FEATURE_ENHANCED_JAVA_ACCESS),
+    // mirroring the flags used by the tests module
+    jvmArgs += ['--add-opens', 'java.desktop/javax.swing.table=ALL-UNNAMED']
+    jvmArgs += ['--add-opens', 'java.base/java.util=ALL-UNNAMED']
+    jvmArgs += ['--add-opens', 'java.base/java.lang=ALL-UNNAMED']
+
     if (project.hasProperty('jfrTestRecording')) {
         def jfrDir = layout.buildDirectory.dir("jfr/${name}").get().asFile
         doFirst {

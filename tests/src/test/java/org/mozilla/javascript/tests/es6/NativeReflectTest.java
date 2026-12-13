@@ -108,6 +108,64 @@ public class NativeReflectTest {
                 "TypeError: Expected argument of type object, but instead had type symbol", js);
     }
 
+    @Test
+    public void applyNullOrUndefinedThisStrict() {
+        String js =
+                "function kind() {\n"
+                        + "  'use strict';\n"
+                        + "  return this === null ? 'null' : this === undefined ? 'undefined' : typeof this;\n"
+                        + "}\n"
+                        + "Reflect.apply(kind, null, []) + ' ' + Reflect.apply(kind, undefined, [])";
+        Utils.assertWithAllModes_ES6("null undefined", js);
+    }
+
+    @Test
+    public void applyNullOrUndefinedThisSloppyIsGlobal() {
+        String js =
+                "function isGlobal() { return this === globalThis; }\n"
+                        + "Reflect.apply(isGlobal, null, []) + ' ' + Reflect.apply(isGlobal, undefined, [])";
+        Utils.assertWithAllModes_ES6("true true", js);
+    }
+
+    @Test
+    public void applyNullThisBuiltInThrows() {
+        String js =
+                "var r = [];\n"
+                        + "[Array.prototype.lastIndexOf, String.prototype.trim].forEach(function (fn) {\n"
+                        + "  try { Reflect.apply(fn, null, [1]); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(' ')";
+        Utils.assertWithAllModes_ES6("TypeError TypeError", js);
+    }
+
+    @Test
+    public void applyConsStringThis() {
+        String js =
+                "var a = '  hello ', b = 'world  ';\n"
+                        + "'[' + Reflect.apply(String.prototype.trim, a + b, []) + ']'";
+        Utils.assertWithAllModes_ES6("[hello world]", js);
+    }
+
+    @Test
+    public void applySymbolThis() {
+        String js =
+                "var sym = Symbol('s');\n"
+                        + "Reflect.apply(Object.prototype.toString, sym, []) + ' '"
+                        + " + (Reflect.apply(Symbol.prototype.valueOf, sym, []) === sym)";
+        Utils.assertWithAllModes_ES6("[object Symbol] true", js);
+    }
+
+    @Test
+    public void applyIgnoresItsOwnThis() {
+        String js =
+                "var custom = {}, detached = Reflect.apply;\n"
+                        + "var r = detached.call(custom, function () { 'use strict'; return this === custom; },"
+                        + " Symbol('s'), []);\n"
+                        + "r + ' ' + detached.call(custom, Object.prototype.toString, 'x', [])";
+        Utils.assertWithAllModes_ES6("false [object String]", js);
+    }
+
     // Reflect.construct
 
     @Test

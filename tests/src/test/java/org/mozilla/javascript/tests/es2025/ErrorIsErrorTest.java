@@ -69,6 +69,27 @@ public class ErrorIsErrorTest {
     }
 
     @Test
+    public void testErrorPrototypes() {
+        final String[] names = {
+            "Error",
+            "EvalError",
+            "RangeError",
+            "ReferenceError",
+            "SyntaxError",
+            "TypeError",
+            "URIError",
+            "AggregateError",
+            "InternalError",
+            "JavaException"
+        };
+        for (String name : names) {
+            Utils.assertWithAllModes_ES6(false, "Error.isError(" + name + ".prototype)");
+            Utils.assertWithAllModes_ES6(
+                    "[object Object]", "Object.prototype.toString.call(" + name + ".prototype)");
+        }
+    }
+
+    @Test
     public void testNoArguments() {
         Utils.assertWithAllModes_ES6(false, "Error.isError()");
     }
