@@ -2629,6 +2629,50 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         base.put(name, obj, value);
     }
 
+    /**
+     * Same as {@link #putProperty(Scriptable, String, Object)}, for callers that have the Context.
+     * For a plain {@link NativeObject}, which overrides neither has() nor put(), this avoids {@link
+     * Context#isCurrentContextStrict()} (a ThreadLocal lookup), and for an own property also the
+     * second slot lookup of getBase() and put().
+     *
+     * <p>The assumptions this relies on (NativeObject overrides nothing involved, and has(), put()
+     * and putOwnProperty() of ScriptableObject only delegate) are checked by
+     * org.mozilla.archunit.ArchitectureTest in the tests module.
+     */
+    static void putProperty(Scriptable obj, String name, Object value, Context cx) {
+        Scriptable base;
+        if (obj.getClass() == NativeObject.class) {
+            ScriptableObject so = (ScriptableObject) obj;
+            Slot<Scriptable> slot = so.getMap().query(name, 0);
+            if (slot != null) {
+                if (so.isExtensible && !so.isSealed) {
+                    // own property: what getBase(), put() and putImpl() do for this == start
+                    slot.setValue(value, so, so, cx.isStrictMode());
+                    return;
+                }
+                base = so;
+            } else {
+                // not an own property: continue getBase() with the prototype
+                base = so.getPrototype();
+                while (base != null && !base.has(name, obj)) {
+                    base = base.getPrototype();
+                }
+                if (base == null) base = so;
+            }
+        } else {
+            base = getBase(obj, name);
+            if (base == null) base = obj;
+        }
+        if (base.getClass() == NativeObject.class) {
+            // put() without the ThreadLocal lookup; NativeObject doesn't override putOwnProperty()
+            if (((ScriptableObject) base).putImpl(name, 0, obj, value, cx.isStrictMode())) return;
+            if (obj == base) throw Kit.codeBug();
+            obj.put(name, obj, value);
+            return;
+        }
+        base.put(name, obj, value);
+    }
+
     public static void putProperty(VarScope obj, String name, Object value) {
         obj.put(name, obj, value);
     }
