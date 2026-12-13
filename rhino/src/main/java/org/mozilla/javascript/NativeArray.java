@@ -586,7 +586,7 @@ public class NativeArray extends ScriptableObject implements List {
             boolean isThrow) {
         double d = ScriptRuntime.toNumber(value);
         try (var map = builtIn.startCompoundOp(true)) {
-            builtIn.setLength(map, d);
+            builtIn.setLength(map, d, isThrow);
         }
         return true;
     }
@@ -899,6 +899,11 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     private boolean setLength(CompoundOperationMap<Scriptable> compoundOp, double d) {
+        return setLength(compoundOp, d, false);
+    }
+
+    private boolean setLength(
+            CompoundOperationMap<Scriptable> compoundOp, double d, boolean isThrow) {
         /* XXX do we satisfy this?
          * 15.4.5.1 [[Put]](P, V):
          * 1. Call the [[CanPut]] method of A with name P.
@@ -937,37 +942,52 @@ public class NativeArray extends ScriptableObject implements List {
                 denseOnly = false;
             }
         }
-        boolean res = true;
+        long failedIndex = -1;
         if (longVal < length) {
-            // remove all properties between longVal and length
+            // remove all properties between longVal and length, in descending order, stopping at
+            // the first one which cannot be deleted
             if (length - longVal > 0x1000) {
                 // assume that the representation is sparse
                 Object[] e = getIds(compoundOp, false, false); // will only find in object itself
+                long[] indices = new long[e.length];
+                int count = 0;
                 for (Object id : e) {
-                    if (id instanceof String) {
-                        // > MAXINT will appear as string
-                        String strId = (String) id;
-                        long index = toArrayIndex(strId);
-                        if (index >= longVal) deleteInternal(compoundOp, strId);
-                    } else {
-                        int index = ((Integer) id).intValue();
-                        if (index >= longVal) deleteInternal(compoundOp, index);
+                    long index = toArrayIndex(id);
+                    if (index >= longVal) {
+                        indices[count++] = index;
+                    }
+                }
+                // Sort the indices we found which need to be removed.
+                Arrays.sort(indices, 0, count);
+                for (int i = count - 1; i >= 0; i--) {
+                    if (!deleteElem(compoundOp, this, indices[i])) {
+                        failedIndex = indices[i];
+                        break;
                     }
                 }
             } else {
                 // assume a dense representation
                 for (long i = length - 1; i >= longVal; i--) {
                     if (!deleteElem(compoundOp, this, i)) {
-                        longVal = i + 1;
-                        res = false;
+                        failedIndex = i;
                         break;
                     }
                 }
             }
         }
+        if (failedIndex >= 0) {
+            longVal = failedIndex + 1;
+        }
         length = longVal;
         modCount++;
-        return res;
+        if (failedIndex >= 0) {
+            if (isThrow) {
+                throw ScriptRuntime.typeErrorById(
+                        "msg.delete.property.with.configurable.false", Long.toString(failedIndex));
+            }
+            return false;
+        }
+        return true;
     }
 
     private static long checkLength(Object val) {
@@ -1037,12 +1057,21 @@ public class NativeArray extends ScriptableObject implements List {
      * be necessary to use the general ScriptRuntime.get/setElem
      * functions... though this is probably premature optimization.
      */
-    private static boolean deleteElem(Scriptable target, long index) {
+    /* Implements DeletePropertyOrThrow, which the array builtins use regardless of the caller's strictness. */
+    private static void deleteElem(Scriptable target, long index) {
         int i = (int) index;
+        boolean deleted;
+        String id = null;
         if (i == index) {
-            return target.delete(i);
+            deleted = target.delete(i);
         } else {
-            return target.delete(Long.toString(index));
+            id = Long.toString(index);
+            deleted = target.delete(id);
+        }
+        if (!deleted) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg.delete.property.with.configurable.false",
+                    id == null ? Integer.toString(i) : id);
         }
     }
 
@@ -1057,7 +1086,7 @@ public class NativeArray extends ScriptableObject implements List {
             var strIndex = Long.toString(index);
             checkNotSealed(target, strIndex, 0);
             return null
-                    != compoundOp.compute(target, strIndex, 0, ScriptableObject::checkSlotRemoval);
+                    == compoundOp.compute(target, strIndex, 0, ScriptableObject::checkSlotRemoval);
         }
     }
 

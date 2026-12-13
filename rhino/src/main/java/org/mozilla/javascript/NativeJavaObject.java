@@ -144,17 +144,17 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
 
     @Override
     public boolean delete(String name) {
-        return false;
+        return !has(name, this);
     }
 
     @Override
     public boolean delete(Symbol key) {
-        return false;
+        return !has(key, this);
     }
 
     @Override
     public boolean delete(int index) {
-        return false;
+        return !has(index, this);
     }
 
     @Override
