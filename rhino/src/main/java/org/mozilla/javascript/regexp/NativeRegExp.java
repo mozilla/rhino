@@ -17,6 +17,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1284,60 +1285,75 @@ public class NativeRegExp extends ScriptableObject {
     private static boolean parseDisjunction(CompilerState state, ParserParameters params) {
         if (!parseAlternative(state, params)) return false;
         char[] source = state.cpbegin;
-        int index = state.cp;
-        if (index != source.length && source[index] == '|') {
-            RENode result;
+        if (state.cp == source.length || source[state.cp] != '|') return true;
+
+        // a|b|c|... is the chain ALT(a, ALT(b, ALT(c, ...))). Parse the alternatives in a loop
+        // and build the chain from the end; a recursion per alternative overflows the stack
+        // for long alternations.
+        List<RENode> alternatives = new ArrayList<>();
+        alternatives.add(state.result);
+        do {
             ++state.cp;
-            result = new RENode(REOP_ALT);
-            result.kid = state.result;
-            if (!parseDisjunction(state, params)) return false;
-            result.kid2 = state.result;
-            state.result = result;
-            /*
-             * Look at both alternates to see if there's a FLAT or a CLASS at
-             * the start of each. If so, use a prerequisite match.
-             *
-             * TODO: Include FLAT with non-zero lowSurrogate for a
-             *  prerequisite match.
-             */
-            if (result.kid.op == REOP_FLAT
-                    && result.kid2.op == REOP_FLAT
-                    && result.kid.lowSurrogate == 0
-                    && result.kid2.lowSurrogate == 0) {
-                result.op = (state.flags & JSREG_FOLD) == 0 ? REOP_ALTPREREQ : REOP_ALTPREREQi;
-                result.chr = result.kid.chr;
-                result.index = result.kid2.chr;
-                /* ALTPREREQ, uch1, uch2, <next>, ...,
-                JUMP, <end> ... JUMP, <end> */
-                state.progLength += 13;
-            } else if (result.kid.op == REOP_CLASS
-                    && result.kid.index < 256
-                    && result.kid2.op == REOP_FLAT
-                    && result.kid2.lowSurrogate == 0
-                    && (state.flags & JSREG_FOLD) == 0) {
-                result.op = REOP_ALTPREREQ2;
-                result.chr = result.kid2.chr;
-                result.index = result.kid.index;
-                /* ALTPREREQ2, uch1, uch2, <next>, ...,
-                JUMP, <end> ... JUMP, <end> */
-                state.progLength += 13;
-            } else if (result.kid.op == REOP_FLAT
-                    && result.kid2.op == REOP_CLASS
-                    && result.kid2.index < 256
-                    && result.kid.lowSurrogate == 0
-                    && (state.flags & JSREG_FOLD) == 0) {
-                result.op = REOP_ALTPREREQ2;
-                result.chr = result.kid.chr;
-                result.index = result.kid2.index;
-                /* ALTPREREQ2, uch1, uch2, <next>, ...,
-                JUMP, <end> ... JUMP, <end> */
-                state.progLength += 13;
-            } else {
-                /* ALT, <next>, ..., JUMP, <end> ... JUMP, <end> */
-                state.progLength += 9;
-            }
+            if (!parseAlternative(state, params)) return false;
+            alternatives.add(state.result);
+        } while (state.cp != source.length && source[state.cp] == '|');
+
+        RENode result = alternatives.get(alternatives.size() - 1);
+        for (int i = alternatives.size() - 2; i >= 0; i--) {
+            result = newAlternative(state, alternatives.get(i), result);
         }
+        state.result = result;
         return true;
+    }
+
+    private static RENode newAlternative(CompilerState state, RENode kid, RENode kid2) {
+        RENode result = new RENode(REOP_ALT);
+        result.kid = kid;
+        result.kid2 = kid2;
+        /*
+         * Look at both alternates to see if there's a FLAT or a CLASS at
+         * the start of each. If so, use a prerequisite match.
+         *
+         * TODO: Include FLAT with non-zero lowSurrogate for a
+         *  prerequisite match.
+         */
+        if (result.kid.op == REOP_FLAT
+                && result.kid2.op == REOP_FLAT
+                && result.kid.lowSurrogate == 0
+                && result.kid2.lowSurrogate == 0) {
+            result.op = (state.flags & JSREG_FOLD) == 0 ? REOP_ALTPREREQ : REOP_ALTPREREQi;
+            result.chr = result.kid.chr;
+            result.index = result.kid2.chr;
+            /* ALTPREREQ, uch1, uch2, <next>, ...,
+            JUMP, <end> ... JUMP, <end> */
+            state.progLength += 13;
+        } else if (result.kid.op == REOP_CLASS
+                && result.kid.index < 256
+                && result.kid2.op == REOP_FLAT
+                && result.kid2.lowSurrogate == 0
+                && (state.flags & JSREG_FOLD) == 0) {
+            result.op = REOP_ALTPREREQ2;
+            result.chr = result.kid2.chr;
+            result.index = result.kid.index;
+            /* ALTPREREQ2, uch1, uch2, <next>, ...,
+            JUMP, <end> ... JUMP, <end> */
+            state.progLength += 13;
+        } else if (result.kid.op == REOP_FLAT
+                && result.kid2.op == REOP_CLASS
+                && result.kid2.index < 256
+                && result.kid.lowSurrogate == 0
+                && (state.flags & JSREG_FOLD) == 0) {
+            result.op = REOP_ALTPREREQ2;
+            result.chr = result.kid.chr;
+            result.index = result.kid2.index;
+            /* ALTPREREQ2, uch1, uch2, <next>, ...,
+            JUMP, <end> ... JUMP, <end> */
+            state.progLength += 13;
+        } else {
+            /* ALT, <next>, ..., JUMP, <end> ... JUMP, <end> */
+            state.progLength += 9;
+        }
+        return result;
     }
 
     /*
@@ -2511,8 +2527,74 @@ public class NativeRegExp extends ScriptableObject {
 
     private static final int INDEX_LEN = 2;
 
+    private static int emitAltPrereq(byte[] program, int pc, RENode t) {
+        boolean ignoreCase = t.op == REOP_ALTPREREQi;
+        addIndex(program, pc, ignoreCase ? upcase(t.chr) : t.chr);
+        pc += INDEX_LEN;
+        addIndex(program, pc, ignoreCase ? upcase((char) t.index) : t.index);
+        pc += INDEX_LEN;
+        return pc;
+    }
+
+    private static boolean isAlternative(RENode t) {
+        return t.op == REOP_ALT
+                || t.op == REOP_ALTPREREQ
+                || t.op == REOP_ALTPREREQi
+                || t.op == REOP_ALTPREREQ2;
+    }
+
+    /**
+     * Emits the ALT node t; its op and prereq chars are already emitted. Each ALT is
+     *
+     * <pre>
+     * &lt;next alternative&gt; kid JUMP &lt;end&gt; [next alternative] JUMP &lt;end&gt;
+     * </pre>
+     *
+     * a|b|c|... is a chain of ALT nodes nested in kid2. The chain is emitted in a loop, with the
+     * open jumps on an explicit stack, because a recursion per alternative overflows the stack for
+     * long alternations.
+     */
+    private static int emitAlternatives(CompilerState state, RECompiled re, int pc, RENode t) {
+        byte[] program = re.program;
+        int[] nextTermFixups = new int[8];
+        int count = 0;
+        while (true) {
+            int nextAltFixup = pc; /* address of next alternate */
+            pc += INDEX_LEN;
+            pc = emitREBytecode(state, re, pc, t.kid);
+            program[pc++] = REOP_JUMP;
+            if (count == nextTermFixups.length) {
+                nextTermFixups = Arrays.copyOf(nextTermFixups, count * 2);
+            }
+            nextTermFixups[count++] = pc; /* address of following term */
+            pc += INDEX_LEN;
+            resolveForwardJump(program, nextAltFixup, pc);
+
+            RENode nextAlt = t.kid2;
+            if (!isAlternative(nextAlt) || nextAlt.next != null) {
+                pc = emitREBytecode(state, re, pc, nextAlt);
+                break;
+            }
+            // the next alternative is an ALT itself: emit its op like emitREBytecode() does
+            program[pc++] = nextAlt.op;
+            if (nextAlt.op != REOP_ALT) {
+                pc = emitAltPrereq(program, pc, nextAlt);
+            }
+            t = nextAlt;
+        }
+
+        // close the ALTs, from the innermost to the outermost
+        while (count > 0) {
+            program[pc++] = REOP_JUMP;
+            int nextAltFixup = pc;
+            pc += INDEX_LEN;
+            resolveForwardJump(program, nextTermFixups[--count], pc);
+            resolveForwardJump(program, nextAltFixup, pc);
+        }
+        return pc;
+    }
+
     private static int emitREBytecode(CompilerState state, RECompiled re, int pc, RENode t) {
-        RENode nextAlt;
         int nextAltFixup, nextTermFixup;
         byte[] program = re.program;
 
@@ -2525,29 +2607,10 @@ public class NativeRegExp extends ScriptableObject {
                 case REOP_ALTPREREQ:
                 case REOP_ALTPREREQi:
                 case REOP_ALTPREREQ2:
-                    boolean ignoreCase = t.op == REOP_ALTPREREQi;
-                    addIndex(program, pc, ignoreCase ? upcase(t.chr) : t.chr);
-                    pc += INDEX_LEN;
-                    addIndex(program, pc, ignoreCase ? upcase((char) t.index) : t.index);
-                    pc += INDEX_LEN;
+                    pc = emitAltPrereq(program, pc, t);
                 // fall through to REOP_ALT
                 case REOP_ALT:
-                    nextAlt = t.kid2;
-                    nextAltFixup = pc; /* address of next alternate */
-                    pc += INDEX_LEN;
-                    pc = emitREBytecode(state, re, pc, t.kid);
-                    program[pc++] = REOP_JUMP;
-                    nextTermFixup = pc; /* address of following term */
-                    pc += INDEX_LEN;
-                    resolveForwardJump(program, nextAltFixup, pc);
-                    pc = emitREBytecode(state, re, pc, nextAlt);
-
-                    program[pc++] = REOP_JUMP;
-                    nextAltFixup = pc;
-                    pc += INDEX_LEN;
-
-                    resolveForwardJump(program, nextTermFixup, pc);
-                    resolveForwardJump(program, nextAltFixup, pc);
+                    pc = emitAlternatives(state, re, pc, t);
                     break;
                 case REOP_FLAT:
                     if ((t.flatIndex != -1) && (t.length > 1)) {
