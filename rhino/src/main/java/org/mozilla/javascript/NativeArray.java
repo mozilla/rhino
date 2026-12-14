@@ -1819,23 +1819,24 @@ public class NativeArray extends ScriptableObject implements List {
             }
             if (start > length - 1) return NEGATIVE_ONE;
         }
+        long i = start;
         if (o instanceof NativeArray) {
             NativeArray na = (NativeArray) o;
             if (na.denseOnly) {
-                Scriptable proto = na.getPrototype();
-                for (int i = (int) start; i < length; i++) {
-                    Object val = na.dense[i];
-                    if (val == NOT_FOUND && proto != null) {
-                        val = ScriptableObject.getProperty(proto, i);
+                // A hole is looked up on the prototype chain, where a getter can change the
+                // array, so stop at the first hole and let the generic loop do the rest.
+                for (; i < length; i++) {
+                    Object val = na.dense[(int) i];
+                    if (val == NOT_FOUND) {
+                        break;
                     }
-                    if (val != NOT_FOUND && ScriptRuntime.shallowEq(val, compareTo)) {
+                    if (ScriptRuntime.shallowEq(val, compareTo)) {
                         return Long.valueOf(i);
                     }
                 }
-                return NEGATIVE_ONE;
             }
         }
-        for (long i = start; i < length; i++) {
+        for (; i < length; i++) {
             Object val = getRawElem(o, i);
             if (val != NOT_FOUND && ScriptRuntime.shallowEq(val, compareTo)) {
                 return Long.valueOf(i);
@@ -1871,23 +1872,23 @@ public class NativeArray extends ScriptableObject implements List {
             else if (start < 0) start += length;
             if (start < 0) return NEGATIVE_ONE;
         }
+        long i = start;
         if (o instanceof NativeArray) {
             NativeArray na = (NativeArray) o;
             if (na.denseOnly) {
-                Scriptable proto = na.getPrototype();
-                for (int i = (int) start; i >= 0; i--) {
-                    Object val = na.dense[i];
-                    if (val == NOT_FOUND && proto != null) {
-                        val = ScriptableObject.getProperty(proto, i);
+                // see js_indexOf
+                for (; i >= 0; i--) {
+                    Object val = na.dense[(int) i];
+                    if (val == NOT_FOUND) {
+                        break;
                     }
-                    if (val != NOT_FOUND && ScriptRuntime.shallowEq(val, compareTo)) {
+                    if (ScriptRuntime.shallowEq(val, compareTo)) {
                         return Long.valueOf(i);
                     }
                 }
-                return NEGATIVE_ONE;
             }
         }
-        for (long i = start; i >= 0; i--) {
+        for (; i >= 0; i--) {
             Object val = getRawElem(o, i);
             if (val != NOT_FOUND && ScriptRuntime.shallowEq(val, compareTo)) {
                 return Long.valueOf(i);
@@ -1922,20 +1923,16 @@ public class NativeArray extends ScriptableObject implements List {
         if (o instanceof NativeArray) {
             NativeArray na = (NativeArray) o;
             if (na.denseOnly) {
-                Scriptable proto = na.getPrototype();
-                for (int i = (int) k; i < len; i++) {
-                    Object elementK = na.dense[i];
-                    if (elementK == NOT_FOUND && proto != null) {
-                        elementK = ScriptableObject.getProperty(proto, i);
-                    }
+                // see js_indexOf
+                for (; k < len; k++) {
+                    Object elementK = na.dense[(int) k];
                     if (elementK == NOT_FOUND) {
-                        elementK = Undefined.instance;
+                        break;
                     }
                     if (ScriptRuntime.sameZero(elementK, compareTo)) {
                         return Boolean.TRUE;
                     }
                 }
-                return Boolean.FALSE;
             }
         }
         for (; k < len; k++) {
