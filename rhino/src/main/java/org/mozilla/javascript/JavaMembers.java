@@ -332,12 +332,15 @@ class JavaMembers {
                                 int mods = method.getModifiers();
 
                                 if (isPublic(mods) || isProtected(mods) || includePrivate) {
-                                    Method registered = registerMethod(map, method);
-                                    // We don't want to replace the deprecated method here
-                                    // because it is not available on Android.
-                                    if (includePrivate && !registered.isAccessible()) {
-                                        registered.setAccessible(true);
+                                    if (includePrivate
+                                            && !method.isAccessible()
+                                            && !trySetAccessible(method)) {
+                                        // Skip methods that cannot be made accessible, e.g.
+                                        // because they belong to a class in a package that is
+                                        // not open for reflective access (Java 9+).
+                                        continue;
                                     }
+                                    registerMethod(map, method);
                                 }
                             }
                             Class<?>[] interfaces = clazz.getInterfaces();
@@ -401,6 +404,31 @@ class JavaMembers {
             return newValue; // more concrete return type. Replace method
         } else {
             return oldValue;
+        }
+    }
+
+    /**
+     * Attempts to suppress Java language access checks for the given reflective member. Returns
+     * {@code true} if the member is accessible afterwards, and {@code false} if the module system
+     * denies the access, as indicated by {@code java.lang.reflect.InaccessibleObjectException}
+     * (Java 9+). Other exceptions, such as {@link SecurityException}, are re-thrown to the caller.
+     *
+     * <p>Note that we cannot simply use {@code AccessibleObject.trySetAccessible()} because that
+     * API is not available on Android. For the same reason we cannot reference the exception type
+     * directly: an {@code instanceof} test or catch clause would embed a hard reference to {@code
+     * InaccessibleObjectException}, which Android does not provide (it has no module system), so
+     * resolving it would fail with {@code NoClassDefFoundError}. Matching the class name as a
+     * string avoids referencing the type at all; hence the class name check.
+     */
+    static boolean trySetAccessible(AccessibleObject member) {
+        try {
+            member.setAccessible(true);
+            return true;
+        } catch (RuntimeException e) {
+            if ("java.lang.reflect.InaccessibleObjectException".equals(e.getClass().getName())) {
+                return false;
+            }
+            throw e;
         }
     }
 
@@ -667,10 +695,18 @@ class JavaMembers {
         // constructors, so don't try
         if (includePrivate && cl != ScriptRuntime.ClassClass) {
             try {
-                Constructor<?>[] cons = cl.getDeclaredConstructors();
-                AccessibleObject.setAccessible(cons, true);
-
-                return cons;
+                List<Constructor<?>> accessible = new ArrayList<>();
+                for (Constructor<?> ctor : cl.getDeclaredConstructors()) {
+                    // Skip constructors that cannot be made accessible, e.g.
+                    // because they belong to a class in a package that is not
+                    // open for reflective access (Java 9+).
+                    if (trySetAccessible(ctor)) {
+                        accessible.add(ctor);
+                    }
+                }
+                if (!accessible.isEmpty()) {
+                    return accessible.toArray(new Constructor<?>[0]);
+                }
             } catch (SecurityException e) {
                 // Fall through to !includePrivate case
                 Context.reportWarning(
@@ -697,7 +733,12 @@ class JavaMembers {
                     for (Field field : c.getDeclaredFields()) {
                         int mod = field.getModifiers();
                         if (includePrivate || isPublic(mod) || isProtected(mod)) {
-                            if (!field.isAccessible()) field.setAccessible(true);
+                            if (!field.isAccessible() && !trySetAccessible(field)) {
+                                // Skip fields that cannot be made accessible, e.g.
+                                // because they belong to a class in a package that
+                                // is not open for reflective access (Java 9+).
+                                continue;
+                            }
                             fieldsList.add(field);
                         }
                     }
