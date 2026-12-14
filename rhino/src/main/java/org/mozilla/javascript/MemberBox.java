@@ -408,10 +408,10 @@ final class MemberBox implements Serializable {
 
     @SuppressWarnings("deprecation")
     private static boolean tryToMakeAccessible(AccessibleObject accessible) {
-        if (!accessible.isAccessible()) {
-            accessible.setAccessible(true);
+        if (accessible.isAccessible()) {
+            return true;
         }
-        return true;
+        return JavaMembers.trySetAccessible(accessible);
     }
 
     private static Method searchAccessibleMethod(Method method, Class<?>[] params) {
