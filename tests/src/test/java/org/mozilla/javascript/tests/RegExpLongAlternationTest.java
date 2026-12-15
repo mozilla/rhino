@@ -16,7 +16,7 @@ import org.mozilla.javascript.testutils.Utils;
  */
 public class RegExpLongAlternationTest {
 
-    private static final long STACK_SIZE = 512 * 1024;
+    private static final long STACK_SIZE = 256 * 1024;
 
     /** w0|w1|w2|...|w1999 */
     private static final String WORDS =
@@ -82,6 +82,52 @@ public class RegExpLongAlternationTest {
                 WORDS
                         + "var re = new RegExp('\\\\b(?:' + alternation + ')\\\\b', 'g');\n"
                         + "'w5 w1999 x'.replace(re, function(m) { return '<' + m + '>'; })");
+    }
+
+    @Test
+    public void manyNamedGroups() {
+        assertOnSmallStack(
+                "w0,w1999,true",
+                "var parts = [];\n"
+                        + "for (var i = 0; i < 2000; i++) {\n"
+                        + "  parts.push('(?<g' + i + '>w' + i + ')');\n"
+                        + "}\n"
+                        + "var re = new RegExp('^(?:' + parts.join('|') + ')$');\n"
+                        + "var m1 = re.exec('w0'), m2 = re.exec('w1999');\n"
+                        + "[m1.groups.g0, m2.groups.g1999, m2.groups.g0 === undefined].join()");
+    }
+
+    @Test
+    public void manyAlternativesWithSameGroupName() {
+        // the same name may be used in different alternatives
+        assertOnSmallStack(
+                "w0,w1500,w1999",
+                "var parts = [];\n"
+                        + "for (var i = 0; i < 2000; i++) parts.push('(?<word>w' + i + ')');\n"
+                        + "var re = new RegExp('^(?:' + parts.join('|') + ')$');\n"
+                        + "[re.exec('w0').groups.word, re.exec('w1500').groups.word,"
+                        + " re.exec('w1999').groups.word].join()");
+    }
+
+    @Test
+    public void manyAlternativesWithSameGroupNameInReplace() {
+        assertOnSmallStack(
+                "[w3] [w1999] x",
+                "var parts = [];\n"
+                        + "for (var i = 0; i < 2000; i++) parts.push('(?<word>w' + i + ')');\n"
+                        + "var re = new RegExp('\\\\b(?:' + parts.join('|') + ')\\\\b', 'g');\n"
+                        + "'w3 w1999 x'.replace(re, '[$<word>]')");
+    }
+
+    @Test
+    public void duplicateGroupNameInOneOfManyAlternatives() {
+        // a name used twice in the same alternative is still an error
+        assertOnSmallStack(
+                "SyntaxError",
+                "var parts = [];\n"
+                        + "for (var i = 0; i < 2000; i++) parts.push('(?<word>w' + i + ')');\n"
+                        + "parts.push('(?<word>x)(?<word>y)');\n"
+                        + "try { new RegExp(parts.join('|')); 'no error'; } catch (e) { e.name; }");
     }
 
     /** Runs Utils.assertWithAllModes_ES6() on a thread with a small stack. */
