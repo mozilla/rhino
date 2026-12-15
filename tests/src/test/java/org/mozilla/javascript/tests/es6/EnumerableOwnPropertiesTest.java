@@ -30,6 +30,22 @@ public class EnumerableOwnPropertiesTest {
                     + "  return o;\n"
                     + "}\n";
 
+    private static final String GROWING_SOURCE =
+            "function source(change) {\n"
+                    + "  var o = {};\n"
+                    + "  Object.defineProperty(o, 'a', { enumerable: true, configurable: true,\n"
+                    + "    get: function() {\n"
+                    + "      // more than LARGE_HASH_SIZE (1536) slots: the object gets a new map\n"
+                    + "      for (var i = 0; i < 2000; i++) o['p' + i] = i;\n"
+                    + "      change(o);\n"
+                    + "      return 1;\n"
+                    + "    } });\n"
+                    + "  o.b = 2;\n"
+                    + "  return o;\n"
+                    + "}\n"
+                    + "function del(o) { delete o.b; }\n"
+                    + "function hide(o) { Object.defineProperty(o, 'b', { enumerable: false }); }\n";
+
     @Test
     public void entriesAndValuesSeeEnumerabilityChanges() {
         Utils.assertWithAllModes_ES6(
@@ -148,5 +164,42 @@ public class EnumerableOwnPropertiesTest {
                 "JSON.stringify({ ...[1, 2] }) + ' ' + JSON.stringify(Object.values([1, 2])) + ' '"
                         + " + JSON.stringify(Object.assign({}, 'xy')) + ' '"
                         + " + JSON.stringify(Object.values(new String('xy')))");
+    }
+
+    @Test
+    public void entriesGetterGrowsObjectAndDeletesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "[[\"a\",1]]", GROWING_SOURCE + "JSON.stringify(Object.entries(source(del)))");
+    }
+
+    @Test
+    public void valuesGetterGrowsObjectAndDeletesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "[1]", GROWING_SOURCE + "JSON.stringify(Object.values(source(del)))");
+    }
+
+    @Test
+    public void assignGetterGrowsObjectAndDeletesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "{\"a\":1}", GROWING_SOURCE + "JSON.stringify(Object.assign({}, source(del)))");
+    }
+
+    @Test
+    public void spreadGetterGrowsObjectAndDeletesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "{\"a\":1}", GROWING_SOURCE + "JSON.stringify({ ...source(del) })");
+    }
+
+    @Test
+    public void restGetterGrowsObjectAndDeletesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "{\"a\":1}",
+                GROWING_SOURCE + "var { x, ...rest } = source(del);\n" + "JSON.stringify(rest)");
+    }
+
+    @Test
+    public void entriesGetterGrowsObjectAndHidesLaterKey() {
+        Utils.assertWithAllModes_ES6(
+                "[[\"a\",1]]", GROWING_SOURCE + "JSON.stringify(Object.entries(source(hide)))");
     }
 }
