@@ -479,11 +479,15 @@ public class AbstractEcmaObjectOperations {
         if (includeSymbols) {
             ids = symbolsLast(ids);
         }
-        var slotMap = so.getMap();
+
         for (Object id : ids) {
             if (excluded != null && excluded.test(id)) {
                 continue;
             }
+
+            // a getter may have replaced the map (it grows into a new one), so read it each time
+            var slotMap = so.getMap();
+
             // one lookup gives both [[GetOwnProperty]] and the value
             var slot =
                     id instanceof Integer
