@@ -4610,12 +4610,12 @@ public class NativeRegExp extends ScriptableObject {
             if ((regexp.lastIndexAttr & READONLY) == 0
                     && exec instanceof JSFunction
                     && ((JSFunction) exec).getDescriptor() == EXEC_DESCRIPTOR)
-                return regexp.js_SymbolReplaceFast(cx, scope, (NativeRegExp) thisObj, args);
+                return regexp.symbolReplaceFast(cx, scope, (NativeRegExp) thisObj, args);
         }
-        return js_SymbolReplaceSlow(cx, scope, (Scriptable) thisObj, args);
+        return symbolReplaceSlow(cx, scope, (Scriptable) thisObj, args);
     }
 
-    private Object js_SymbolReplaceFast(
+    private Object symbolReplaceFast(
             Context cx, VarScope scope, NativeRegExp thisObj, Object[] args) {
         String s = ScriptRuntime.toString(args.length > 0 ? args[0] : Undefined.instance);
         int lengthS = s.length();
@@ -4643,8 +4643,13 @@ public class NativeRegExp extends ScriptableObject {
         boolean global = (re.flags & JSREG_GLOB) != 0;
 
         int[] indexp = {0};
-        if (sticky) {
-            indexp[0] = (int) getLastIndex(cx, thisObj);
+        if (!global) {
+            // RegExpBuiltinExec reads lastIndex once, but uses it only for a sticky regexp;
+            // a global replace starts at 0 (it sets lastIndex to 0 before the first exec)
+            long lastIndex = getLastIndex(cx, thisObj);
+            if (sticky) {
+                indexp[0] = (int) Math.min(lastIndex, lengthS + 1L);
+            }
         }
         while (!done) {
             ExecResult result;
@@ -4671,7 +4676,10 @@ public class NativeRegExp extends ScriptableObject {
                 }
             }
         }
-        setLastIndexOrThrow(thisObj, indexp[0]);
+        // without g and y, lastIndex is left unchanged
+        if (global || sticky) {
+            setLastIndexOrThrow(thisObj, indexp[0]);
+        }
 
         StringBuilder accumulatedResult = new StringBuilder();
         int nextSourcePosition = 0;
@@ -4732,7 +4740,7 @@ public class NativeRegExp extends ScriptableObject {
         }
     }
 
-    private static Object js_SymbolReplaceSlow(
+    private static Object symbolReplaceSlow(
             Context cx, VarScope scope, Scriptable thisObj, Object[] args) {
         // See ECMAScript spec 22.2.6.11
         if (!ScriptRuntime.isObject(thisObj)) {
