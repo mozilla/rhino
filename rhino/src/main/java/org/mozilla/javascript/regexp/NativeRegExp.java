@@ -837,41 +837,75 @@ public class NativeRegExp extends ScriptableObject {
                     extractNamedCaptureGroups(src, node.kid, namedCaptureGroups);
                 }
             } else if (node.op == REOP_ALT) {
-                // handle duplicate capture group names between kid1 and kid2
-                // by storing all the parenIndex values in a list
-                Map<String, List<Integer>> groupCaptures1 = new HashMap<>();
-                Map<String, List<Integer>> groupCaptures2;
-                extractNamedCaptureGroups(src, node.kid, groupCaptures1);
-
-                if (groupCaptures1
-                        .isEmpty()) { // then no duplicate group names are possible between kid1 and
-                    // kid2
-                    extractNamedCaptureGroups(src, node.kid2, namedCaptureGroups);
-                } else {
-                    groupCaptures2 = new HashMap<>();
-                    extractNamedCaptureGroups(src, node.kid2, groupCaptures2);
-
-                    for (Map.Entry<String, List<Integer>> entry : groupCaptures2.entrySet()) {
-                        groupCaptures1.merge(
-                                entry.getKey(),
-                                entry.getValue(),
-                                (v1, v2) -> {
-                                    v1.addAll(v2);
-                                    return v1;
-                                });
-                    }
-
-                    for (Map.Entry<String, List<Integer>> entry : groupCaptures1.entrySet()) {
-                        if (namedCaptureGroups.putIfAbsent(entry.getKey(), entry.getValue())
-                                != null) {
-                            reportError("msg.duplicate.group.name", entry.getKey());
-                        }
-                    }
-                }
+                extractNamedCaptureGroupsOfAlternatives(src, node, namedCaptureGroups);
             } else {
                 extractNamedCaptureGroups(src, node.kid, namedCaptureGroups);
             }
             node = node.next;
+        }
+    }
+
+    /**
+     * Named capture groups of the ALT node alt. The same name may be used in different
+     * alternatives; all its parenIndex values are collected in one list.
+     *
+     * <p>a|b|c|... is a chain of ALT nodes nested in kid2. The chain is walked in two loops instead
+     * of a recursion per alternative, which overflows the stack for long alternations: the first
+     * loop extracts the groups of each alternative (the descent of the recursion), the second one
+     * merges them from the innermost to the outermost ALT (its unwinding). The order of the
+     * operations, and therefore a reported duplicate name, is the same.
+     */
+    private static void extractNamedCaptureGroupsOfAlternatives(
+            char[] src, RENode alt, Map<String, List<Integer>> namedCaptureGroups) {
+        // groups of the first alternative (kid) of each ALT
+        List<Map<String, List<Integer>>> kidGroups = new ArrayList<>();
+        // where each ALT puts its groups; the last entry is for the groups of the last alternative
+        List<Map<String, List<Integer>>> targets = new ArrayList<>();
+        targets.add(namedCaptureGroups);
+
+        RENode node = alt;
+        while (true) {
+            Map<String, List<Integer>> groupCaptures1 = new HashMap<>();
+            extractNamedCaptureGroups(src, node.kid, groupCaptures1);
+            kidGroups.add(groupCaptures1);
+
+            Map<String, List<Integer>> target = targets.get(targets.size() - 1);
+            // if kid has no groups, no duplicate group names are possible between kid and kid2,
+            // and the groups of kid2 go directly to the target of this ALT
+            targets.add(groupCaptures1.isEmpty() ? target : new HashMap<>());
+
+            RENode nextAlt = node.kid2;
+            if (nextAlt.op != REOP_ALT || nextAlt.next != null) {
+                extractNamedCaptureGroups(src, nextAlt, targets.get(targets.size() - 1));
+                break;
+            }
+            node = nextAlt;
+        }
+
+        for (int i = kidGroups.size() - 1; i >= 0; i--) {
+            Map<String, List<Integer>> groupCaptures1 = kidGroups.get(i);
+            if (groupCaptures1.isEmpty()) {
+                continue;
+            }
+            // handle duplicate capture group names between kid and kid2
+            // by storing all the parenIndex values in a list
+            Map<String, List<Integer>> groupCaptures2 = targets.get(i + 1);
+            for (Map.Entry<String, List<Integer>> entry : groupCaptures2.entrySet()) {
+                groupCaptures1.merge(
+                        entry.getKey(),
+                        entry.getValue(),
+                        (v1, v2) -> {
+                            v1.addAll(v2);
+                            return v1;
+                        });
+            }
+
+            Map<String, List<Integer>> target = targets.get(i);
+            for (Map.Entry<String, List<Integer>> entry : groupCaptures1.entrySet()) {
+                if (target.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+                    reportError("msg.duplicate.group.name", entry.getKey());
+                }
+            }
         }
     }
 
