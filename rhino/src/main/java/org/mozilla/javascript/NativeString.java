@@ -370,14 +370,7 @@ final class NativeString extends ScriptableObject {
                             separator, splitter, SymbolKey.SPLIT.getName());
                 }
                 return ((Callable) splitter)
-                        .call(
-                                cx,
-                                s,
-                                ScriptRuntime.toObject(s, separator),
-                                new Object[] {
-                                    o instanceof NativeString ? ((NativeString) o).string : o,
-                                    limit,
-                                });
+                        .call(cx, s, ScriptRuntime.toObject(s, separator), new Object[] {o, limit});
             }
         }
 
@@ -883,10 +876,7 @@ final class NativeString extends ScriptableObject {
                                 cx,
                                 s,
                                 ScriptRuntime.toObject(s, searchValue),
-                                new Object[] {
-                                    o instanceof NativeString ? ((NativeString) o).string : o,
-                                    replaceValue
-                                });
+                                new Object[] {o, replaceValue});
             }
         }
 
