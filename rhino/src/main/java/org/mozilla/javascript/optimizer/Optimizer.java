@@ -406,6 +406,23 @@ class Optimizer {
                     }
                     return NoType;
                 }
+            case Token.OBJECTLIT:
+                {
+                    // computed keys are not children but in OBJECT_IDS_PROP; like the
+                    // values they must be objects. Spread entries are there as well, but
+                    // they are also children and therefore rewritten below.
+                    Object[] ids = (Object[]) n.getProp(Node.OBJECT_IDS_PROP);
+                    if (ids != null) {
+                        for (Object id : ids) {
+                            if (id instanceof Node node
+                                    && node.getType() == Token.COMPUTED_PROPERTY) {
+                                rewriteAsObjectChildren(node, node.getFirstChild());
+                            }
+                        }
+                    }
+                    rewriteAsObjectChildren(n, n.getFirstChild());
+                    return NoType;
+                }
             default:
                 {
                     rewriteAsObjectChildren(n, n.getFirstChild());
