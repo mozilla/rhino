@@ -1842,4 +1842,92 @@ public class NativeProxyTest {
                         + "String(new RegExp(p))";
         Utils.assertWithAllModes_ES6("/[object Object]/", js);
     }
+
+    private static final String OWN_KEYS_PROXY =
+            "function desc(e) {\n"
+                    + "  return { value: 'v', enumerable: e, configurable: true, writable: true };\n"
+                    + "}\n"
+                    + "var log = [];\n"
+                    + "var p = new Proxy({}, {\n"
+                    + "  ownKeys: function() { return ['a', 'b', '1']; },\n"
+                    + "  getOwnPropertyDescriptor: function(t, k) {\n"
+                    + "    log.push('gopd:' + k);\n"
+                    + "    return k === 'b' ? desc(false) : desc(true);\n"
+                    + "  },\n"
+                    + "  get: function(t, k) { log.push('get:' + k); return 'v' + k; },\n"
+                    + "  has: function() { throw new Error('has called'); }\n"
+                    + "});\n";
+
+    @Test
+    public void assignUsesGetOwnPropertyDescriptorTrap() {
+        String js = OWN_KEYS_PROXY + "JSON.stringify(Object.assign({}, p)) + ' ' + log.join()";
+        Utils.assertWithAllModes_ES6(
+                "{\"1\":\"v1\",\"a\":\"va\"} gopd:a,get:a,gopd:b,gopd:1,get:1", js);
+    }
+
+    @Test
+    public void entriesUsesGetOwnPropertyDescriptorTrap() {
+        String js = OWN_KEYS_PROXY + "JSON.stringify(Object.entries(p))";
+        Utils.assertWithAllModes_ES6("[[\"a\",\"va\"],[\"1\",\"v1\"]]", js);
+    }
+
+    @Test
+    public void valuesUsesGetOwnPropertyDescriptorTrap() {
+        String js = OWN_KEYS_PROXY + "JSON.stringify(Object.values(p))";
+        Utils.assertWithAllModes_ES6("[\"va\",\"v1\"]", js);
+    }
+
+    @Test
+    public void assignSymbolUsesGetOwnPropertyDescriptorTrap() {
+        String js =
+                "var sym = Symbol('s');\n"
+                        + "var p = new Proxy({}, {\n"
+                        + "  ownKeys: function() { return [sym]; },\n"
+                        + "  getOwnPropertyDescriptor: function() {"
+                        + " return { value: 1, enumerable: true, configurable: true }; },\n"
+                        + "  get: function() { return 'sv'; }\n"
+                        + "});\n"
+                        + "Object.assign({}, p)[sym]";
+        Utils.assertWithAllModes_ES6("sv", js);
+    }
+
+    @Test
+    public void assignSkipsKeysWithoutDescriptor() {
+        String js =
+                "var p = new Proxy({}, {\n"
+                        + "  ownKeys: function() { return ['x']; },\n"
+                        + "  getOwnPropertyDescriptor: function() { return undefined; },\n"
+                        + "  get: function() { return 1; }\n"
+                        + "});\n"
+                        + "JSON.stringify(Object.assign({}, p))";
+        Utils.assertWithAllModes_ES6("{}", js);
+    }
+
+    @Test
+    public void assignWithoutTrapsUsesTarget() {
+        String js =
+                "var target = { a: 1 };\n"
+                        + "Object.defineProperty(target, 'b', { value: 2, enumerable: false });\n"
+                        + "JSON.stringify(Object.assign({}, new Proxy(target, {})))";
+        Utils.assertWithAllModes_ES6("{\"a\":1}", js);
+    }
+
+    @Test
+    public void assignProcessesKeysInOwnKeysOrder() {
+        String js =
+                "var sym = Symbol('s'), log = [];\n"
+                        + "var p = new Proxy({}, {\n"
+                        + "  ownKeys: function() { return [sym, 'foo', '0']; },\n"
+                        + "  getOwnPropertyDescriptor: function(t, k) { log.push(String(k)); }\n"
+                        + "});\n"
+                        + "Object.assign({}, p);\n"
+                        + "log.join()";
+        Utils.assertWithAllModes_ES6("Symbol(s),foo,0", js);
+    }
+
+    @Test
+    public void entriesCallsGetOwnPropertyDescriptorOncePerKey() {
+        String js = OWN_KEYS_PROXY + "Object.entries(p);\n" + "log.join()";
+        Utils.assertWithAllModes_ES6("gopd:a,get:a,gopd:b,gopd:1,get:1", js);
+    }
 }
