@@ -14,6 +14,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -381,9 +382,14 @@ class NativeProxy extends ScriptableObject {
             return filterIds(cx, trapResult, getNonEnumerable, getSymbols);
         }
 
+        // No ownKeys trap: the keys come from the target, but enumerability is still
+        // decided by the proxy's [[GetOwnProperty]] (getOwnPropertyDescriptor trap).
+        Object[] targetIds;
         try (var targetMap = target.startCompoundOp(false)) {
-            return target.getIds(targetMap, getNonEnumerable, getSymbols);
+            targetIds = target.getIds(targetMap, true, getSymbols);
         }
+        return filterIds(
+                Context.getContext(), Arrays.asList(targetIds), getNonEnumerable, getSymbols);
     }
 
     /**
