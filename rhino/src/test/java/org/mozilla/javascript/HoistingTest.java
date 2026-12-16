@@ -12,7 +12,7 @@ public class HoistingTest {
                 """
             var result = test();
             function test() {
-               var r;\s
+               var r;
                try {
                    r = _add(2, 3);
                    function _add(a, b) { return a + b; }
@@ -148,7 +148,7 @@ public class HoistingTest {
             function test() {
                var r; var i = 0;\s
                switch(i) {
-                   case 0:\
+                   case 0:
                      r = _add(2, 3);
                    default:
                      function _add(a, b) { return a + b; }

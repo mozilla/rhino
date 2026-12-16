@@ -12,9 +12,11 @@ import org.mozilla.javascript.testutils.Utils;
 class SpecializedNewTest {
 
     private static final String CTOR =
-            "var log = '';\n"
-                    + "function id(x) { log += x; return x; }\n"
-                    + "function C() { for (var i = 0; i < arguments.length; i++) this[i] = arguments[i]; }\n";
+            """
+        var log = '';
+        function id(x) { log += x; return x; }
+        function C() { for (var i = 0; i < arguments.length; i++) this[i] = arguments[i]; }
+        """;
 
     @Test
     void zeroArgs() {
@@ -44,8 +46,9 @@ class SpecializedNewTest {
         Utils.assertWithAllModes_ES6(
                 "abcd:abcd",
                 CTOR
-                        + "var o = new C(id('a'), id('b'), id('c'), id('d'));"
-                        + " o[0] + o[1] + o[2] + o[3] + ':' + log;");
+                        + """
+                     var o = new C(id('a'), id('b'), id('c'), id('d'));
+                     o[0] + o[1] + o[2] + o[3] + ':' + log;""");
     }
 
     @Test
