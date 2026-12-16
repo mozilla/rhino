@@ -338,14 +338,15 @@ public class NativeArrayBuffer extends ScriptableObject {
 
     private NativeArrayBuffer sliceImpl(Context cx, VarScope s, Object[] args) {
         checkDetached();
+        int length = getLength();
         double start = isArg(args, 0) ? ScriptRuntime.toNumber(args[0]) : 0;
-        double end = isArg(args, 1) ? ScriptRuntime.toNumber(args[1]) : getLength();
+        double end = isArg(args, 1) ? ScriptRuntime.toNumber(args[1]) : length;
         int endI =
                 ScriptRuntime.toInt32(
-                        Math.max(0, Math.min(getLength(), (end < 0 ? getLength() + end : end))));
+                        Math.max(0, Math.min(length, (end < 0 ? length + end : end))));
         int startI =
                 ScriptRuntime.toInt32(
-                        Math.min(endI, Math.max(0, (start < 0 ? getLength() + start : start))));
+                        Math.min(endI, Math.max(0, (start < 0 ? length + start : start))));
         int len = endI - startI;
 
         var species = shared ? TopLevel.Builtins.SharedArrayBuffer : TopLevel.Builtins.ArrayBuffer;
@@ -359,6 +360,10 @@ public class NativeArrayBuffer extends ScriptableObject {
             throw ScriptRuntime.typeErrorById("msg.species.invalid.ctor");
         }
         NativeArrayBuffer buf = (NativeArrayBuffer) newBuf;
+        if (buf.shared != shared) {
+            throw ScriptRuntime.typeErrorById("msg.species.invalid.ctor");
+        }
+        buf.checkDetached();
 
         if (buf == this) {
             throw ScriptRuntime.typeErrorById("msg.arraybuf.same");
@@ -369,11 +374,16 @@ public class NativeArrayBuffer extends ScriptableObject {
             throw ScriptRuntime.typeErrorById("msg.arraybuf.smaller.len", len, actualLength);
         }
 
-        var tmp = buffer.duplicate();
-        tmp.position(startI);
-        tmp.limit(startI + len);
-        buf.buffer.put(tmp);
-        buf.buffer.rewind();
+        // The argument conversions and the species constructor may have detached or resized
+        // this buffer
+        checkDetached();
+        int count = Math.min(len, getLength() - startI);
+        if (count > 0) {
+            var tmp = buffer.duplicate();
+            tmp.limit(startI + count);
+            tmp.position(startI);
+            buf.buffer.duplicate().put(tmp);
+        }
         return buf;
     }
 
