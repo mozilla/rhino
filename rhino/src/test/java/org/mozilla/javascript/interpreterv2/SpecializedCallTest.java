@@ -35,8 +35,9 @@ class SpecializedCallTest {
         Utils.assertWithAllModes_ES6(
                 "abc:abc",
                 ID
-                        + "function f(a, b, c) { return a + b + c; }\n"
-                        + "f(id('a'), id('b'), id('c')) + ':' + log;");
+                        + """
+                    function f(a, b, c) { return a + b + c; }
+                    f(id('a'), id('b'), id('c')) + ':' + log;""");
     }
 
     @Test
@@ -44,8 +45,9 @@ class SpecializedCallTest {
         Utils.assertWithAllModes_ES6(
                 "abcd:abcd",
                 ID
-                        + "function f(a, b, c, d) { return a + b + c + d; }\n"
-                        + "f(id('a'), id('b'), id('c'), id('d')) + ':' + log;");
+                        + """
+                        function f(a, b, c, d) { return a + b + c + d; }
+                        f(id('a'), id('b'), id('c'), id('d')) + ':' + log;""");
     }
 
     @Test

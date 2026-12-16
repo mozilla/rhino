@@ -12,10 +12,11 @@ class ConditionalStringAddTest {
     @Test
     void testConditionalStringAdd() {
         String script =
-                "var args = \"\";\n"
-                        + "var i = 2;\n"
-                        + "args += ( i == 2 ) ? i : i + ', ';\n"
-                        + "args;";
+                """
+            var args = "";
+            var i = 2;
+            args += ( i == 2 ) ? i : i + ', ';
+            args;""";
 
         Utils.assertWithAllModes_ES6("2", script);
     }
@@ -23,10 +24,11 @@ class ConditionalStringAddTest {
     @Test
     void testConditionalStringAddWithElse() {
         String script =
-                "var args = \"\";\n"
-                        + "var i = 3;\n"
-                        + "args += ( i == 2 ) ? i : i + ', ';\n"
-                        + "args;";
+                """
+            var args = "";
+            var i = 3;
+            args += ( i == 2 ) ? i : i + ', ';
+            args;""";
 
         Utils.assertWithAllModes_ES6("3, ", script);
     }
@@ -34,11 +36,12 @@ class ConditionalStringAddTest {
     @Test
     void testConditionalStringAddChained() {
         String script =
-                "var args = \"start\";\n"
-                        + "for (var i = 1; i <= 3; i++) {\n"
-                        + "    args += ( i == 1 ) ? i : ', ' + i;\n"
-                        + "}\n"
-                        + "args;";
+                """
+            var args = "start";
+            for (var i = 1; i <= 3; i++) {
+                args += ( i == 1 ) ? i : ', ' + i;
+            }
+            args;""";
 
         Utils.assertWithAllModes_ES6("start1, 2, 3", script);
     }
@@ -46,10 +49,11 @@ class ConditionalStringAddTest {
     @Test
     void testConditionalStringAddWithComplexExpression() {
         String script =
-                "var result = \"\";\n"
-                        + "var x = 5;\n"
-                        + "result += (x > 3) ? \"big: \" + x : \"small: \" + x;\n"
-                        + "result;";
+                """
+            var result = "";
+            var x = 5;
+            result += (x > 3) ? "big: " + x : "small: " + x;
+            result;""";
 
         Utils.assertWithAllModes_ES6("big: 5", script);
     }

@@ -3118,7 +3118,7 @@ public class Context implements Closeable {
     /**
      * Controls whether interpreter v2 is picked as the default for things like eval calls, of the
      * code passed to function constructors. Controlled by the boolean value of the
-     * `rhino.interpreter.v2default`.
+     * `rhino.newInterpreter`.
      */
     public static final boolean NEW_INTERPRETER = RhinoConfig.get("rhino.newInterpreter", false);
 
