@@ -1192,49 +1192,32 @@ public class NativeArray extends ScriptableObject implements List {
                 (args.length < 1 || args[0] == Undefined.instance)
                         ? ","
                         : ScriptRuntime.toString(args[0]);
+        StringBuilder sb = new StringBuilder();
+        int i = 0;
         if (o instanceof NativeArray) {
             NativeArray na = (NativeArray) o;
-            if (na.denseOnly) {
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < length; i++) {
-                    if (i != 0) {
-                        sb.append(separator);
-                    }
-                    if (i < na.dense.length) {
-                        Object temp = na.dense[i];
-                        if (temp != null
-                                && temp != Undefined.instance
-                                && temp != Scriptable.NOT_FOUND) {
-                            sb.append(ScriptRuntime.toString(temp));
-                        }
-                    }
+            // A hole is looked up on the prototype chain, and toString of an element can change
+            // the array, so stop at either and let the generic loop do the rest.
+            for (; i < length && na.denseOnly && i < na.dense.length; i++) {
+                Object temp = na.dense[i];
+                if (temp == NOT_FOUND) {
+                    break;
                 }
-                return sb.toString();
+                if (i != 0) {
+                    sb.append(separator);
+                }
+                if (temp != null && temp != Undefined.instance) {
+                    sb.append(ScriptRuntime.toString(temp));
+                }
             }
         }
-        if (length == 0) {
-            return "";
-        }
-        String[] buf = new String[length];
-        int total_size = 0;
-        for (int i = 0; i != length; i++) {
-            Object temp = getElem(cx, o, i);
-            if (temp != null && temp != Undefined.instance) {
-                String str = ScriptRuntime.toString(temp);
-                total_size += str.length();
-                buf[i] = str;
-            }
-        }
-        total_size += (length - 1) * separator.length();
-        StringBuilder sb = new StringBuilder(total_size);
-        for (int i = 0; i != length; i++) {
+        for (; i < length; i++) {
             if (i != 0) {
                 sb.append(separator);
             }
-            String str = buf[i];
-            if (str != null) {
-                // str == null for undefined or null
-                sb.append(str);
+            Object temp = getElem(cx, o, i);
+            if (temp != null && temp != Undefined.instance) {
+                sb.append(ScriptRuntime.toString(temp));
             }
         }
         return sb.toString();
