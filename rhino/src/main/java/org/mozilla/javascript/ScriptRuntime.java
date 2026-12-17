@@ -6071,6 +6071,15 @@ public class ScriptRuntime {
     }
 
     public static RuntimeException undefWriteError(Object object, Object id, Object value) {
+        if (object == null || Undefined.isUndefined(object)) {
+            // Formatting the TypeError must not invoke conversions or property getters.
+            if (id instanceof Scriptable && !Undefined.isUndefined(id)) {
+                id = "[object]";
+            }
+            if (value instanceof Scriptable && !Undefined.isUndefined(value)) {
+                value = "[object]";
+            }
+        }
         return typeErrorById(
                 "msg.undef.prop.write", toString(object), toString(id), toString(value));
     }
