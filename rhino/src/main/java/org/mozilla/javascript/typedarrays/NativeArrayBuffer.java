@@ -350,15 +350,12 @@ public class NativeArrayBuffer extends ScriptableObject {
         // Step 5: the length is read once, before start and end are converted. Converting them
         // can run code that detaches or resizes this buffer.
         int length = getLength();
-        double start = isArg(args, 0) ? ScriptRuntime.toNumber(args[0]) : 0;
-        double end = isArg(args, 1) ? ScriptRuntime.toNumber(args[1]) : length;
-        int endI =
-                ScriptRuntime.toInt32(
-                        Math.max(0, Math.min(length, (end < 0 ? length + end : end))));
-        int startI =
-                ScriptRuntime.toInt32(
-                        Math.min(endI, Math.max(0, (start < 0 ? length + start : start))));
-        int len = endI - startI;
+        double relativeStart = isArg(args, 0) ? ScriptRuntime.toIntegerOrInfinity(args[0]) : 0;
+        boolean hasEnd = isArg(args, 1);
+        double relativeEnd = hasEnd ? ScriptRuntime.toIntegerOrInfinity(args[1]) : 0;
+        int startI = relativeIndex(relativeStart, length);
+        int endI = hasEnd ? relativeIndex(relativeEnd, length) : length;
+        int len = Math.max(endI - startI, 0);
 
         var species = shared ? TopLevel.Builtins.SharedArrayBuffer : TopLevel.Builtins.ArrayBuffer;
         Constructable constructor =
@@ -399,6 +396,13 @@ public class NativeArrayBuffer extends ScriptableObject {
             buf.buffer.duplicate().put(tmp);
         }
         return buf;
+    }
+
+    private static int relativeIndex(double relative, int length) {
+        if (relative < 0) {
+            return (int) Math.max(length + relative, 0);
+        }
+        return (int) Math.min(relative, length);
     }
 
     private static Object js_byteLength(Scriptable thisObj) {
