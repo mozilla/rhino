@@ -2160,10 +2160,16 @@ public class Parser {
                 Scope catchScope = new Scope(catchPos);
                 CatchClause catchNode = new CatchClause(catchPos);
                 catchNode.setLineColumnNumber(catchLine, catchColumn);
+                boolean savedInSingleStatementContext = inSingleStatementContext;
+                boolean savedInSingleStatementDeclContext = inSingleStatementDeclContext;
+                inSingleStatementContext = false;
+                inSingleStatementDeclContext = false;
                 pushScope(catchScope);
                 try {
                     statements(catchScope);
                 } finally {
+                    inSingleStatementContext = savedInSingleStatementContext;
+                    inSingleStatementDeclContext = savedInSingleStatementDeclContext;
                     hasUndefinedBeenRedefined = previous;
                     popScope();
                 }
@@ -4964,6 +4970,8 @@ public class Parser {
         private Scope savedCurrentScope;
         private int savedEndFlags;
         private boolean savedInForInit;
+        private boolean savedInSingleStatementContext;
+        private boolean savedInSingleStatementDeclContext;
         private Map<String, LabeledStatement> savedLabelSet;
         private List<Loop> savedLoopSet;
         private List<Jump> savedLoopAndSwitchSet;
@@ -4991,6 +4999,11 @@ public class Parser {
             savedInForInit = Parser.this.inForInit;
             Parser.this.inForInit = false;
 
+            savedInSingleStatementContext = Parser.this.inSingleStatementContext;
+            savedInSingleStatementDeclContext = Parser.this.inSingleStatementDeclContext;
+            Parser.this.inSingleStatementContext = false;
+            Parser.this.inSingleStatementDeclContext = false;
+
             savedHasUndefinedBeenRedefined = Parser.this.hasUndefinedBeenRedefined;
             // we want to inherit the current value
         }
@@ -5003,6 +5016,8 @@ public class Parser {
             Parser.this.loopAndSwitchSet = savedLoopAndSwitchSet;
             Parser.this.endFlags = savedEndFlags;
             Parser.this.inForInit = savedInForInit;
+            Parser.this.inSingleStatementContext = savedInSingleStatementContext;
+            Parser.this.inSingleStatementDeclContext = savedInSingleStatementDeclContext;
             Parser.this.hasUndefinedBeenRedefined = savedHasUndefinedBeenRedefined;
         }
     }
