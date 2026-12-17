@@ -932,8 +932,9 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static void assignSymbol(
             Context cx, Scriptable targetObj, Scriptable sourceObj, Symbol sym) {
-        if (isOwnEnumerable(cx, sourceObj, sym)) {
-            Object val = ((ScriptableObject) sourceObj).get(sym, sourceObj);
+        final ScriptableObject scriptable = (ScriptableObject) sourceObj;
+        if (scriptable.has(sym, sourceObj) && isEnumerable(sym, sourceObj)) {
+            Object val = scriptable.get(sym, sourceObj);
             AbstractEcmaObjectOperations.put(cx, targetObj, sym, val, true);
         }
     }
@@ -944,10 +945,6 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static boolean isOwnEnumerable(Context cx, Scriptable obj, String key) {
         return obj.has(key, obj) && isEnumerable(key, obj);
-    }
-
-    private static boolean isOwnEnumerable(Context cx, Scriptable obj, Symbol sym) {
-        return ((ScriptableObject) obj).has(sym, obj) && isEnumerable(sym, obj);
     }
 
     private static boolean isEnumerable(int index, Object obj) {
