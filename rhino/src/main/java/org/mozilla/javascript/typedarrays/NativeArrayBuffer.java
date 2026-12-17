@@ -336,8 +336,19 @@ public class NativeArrayBuffer extends ScriptableObject {
         return self.sliceImpl(cx, s, args);
     }
 
+    /**
+     * Implements ArrayBuffer.prototype.slice and SharedArrayBuffer.prototype.slice. The step
+     * numbers in the comments below are those of the first section.
+     *
+     * @see <a href="https://tc39.es/ecma262/2025/#sec-arraybuffer.prototype.slice">ECMAScript 2025,
+     *     25.1.6.7 ArrayBuffer.prototype.slice</a>
+     * @see <a href="https://tc39.es/ecma262/2025/#sec-sharedarraybuffer.prototype.slice">ECMAScript
+     *     2025, 25.2.5.6 SharedArrayBuffer.prototype.slice</a>
+     */
     private NativeArrayBuffer sliceImpl(Context cx, VarScope s, Object[] args) {
         checkDetached();
+        // Step 5: the length is read once, before start and end are converted. Converting them
+        // can run code that detaches or resizes this buffer.
         int length = getLength();
         double start = isArg(args, 0) ? ScriptRuntime.toNumber(args[0]) : 0;
         double end = isArg(args, 1) ? ScriptRuntime.toNumber(args[1]) : length;
@@ -360,6 +371,8 @@ public class NativeArrayBuffer extends ScriptableObject {
             throw ScriptRuntime.typeErrorById("msg.species.invalid.ctor");
         }
         NativeArrayBuffer buf = (NativeArrayBuffer) newBuf;
+        // Steps 18 and 19, and step 17 of 25.2.5.6: the species constructor has to return a
+        // buffer of the same kind, and one that is not detached.
         if (buf.shared != shared) {
             throw ScriptRuntime.typeErrorById("msg.species.invalid.ctor");
         }
@@ -374,9 +387,10 @@ public class NativeArrayBuffer extends ScriptableObject {
             throw ScriptRuntime.typeErrorById("msg.arraybuf.smaller.len", len, actualLength);
         }
 
-        // The argument conversions and the species constructor may have detached or resized
-        // this buffer
+        // Steps 22 and 23: the argument conversions and the species constructor may have detached
+        // or resized this buffer.
         checkDetached();
+        // Steps 26 and 27: only the bytes this buffer still holds from start are copied.
         int count = Math.min(len, getLength() - startI);
         if (count > 0) {
             var tmp = buffer.duplicate();

@@ -7,6 +7,14 @@ package org.mozilla.javascript.tests.es2025;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.testutils.Utils;
 
+/**
+ * ArrayBuffer.prototype.slice runs user code while it works: the conversion of start and end, the
+ * lookup of the constructor and of its species, and the species constructor. Any of them can detach
+ * or resize the buffer being sliced, or return an unusable one.
+ *
+ * @see <a href="https://tc39.es/ecma262/2025/#sec-arraybuffer.prototype.slice">ECMAScript 2025,
+ *     25.1.6.7 ArrayBuffer.prototype.slice</a>, steps 5, 18, 19, 22, 23, 26 and 27
+ */
 public class ArrayBufferSliceTest {
 
     private static final String HELPERS =
