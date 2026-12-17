@@ -1,5 +1,7 @@
 package org.mozilla.javascript.interpreterv2;
 
+import org.mozilla.javascript.ES6Generator;
+
 public class GeneratorState {
     public GeneratorState(int operation, Object value) {
         this.operation = operation;
@@ -8,5 +10,5 @@ public class GeneratorState {
 
     public int operation;
     public Object value;
-    public RuntimeException returnedException;
+    public ES6Generator.GeneratorReturnResult generatorReturnResult;
 }

@@ -473,7 +473,7 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
 
         int operation;
         Object value;
-        RuntimeException returnedException;
+        ES6Generator.GeneratorReturnResult generatorReturnResult;
     }
 
     public static Object resumeGenerator(
@@ -484,7 +484,12 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
             GeneratorState generatorState = new GeneratorState(operation, value);
             if (operation == NativeGenerator.GENERATOR_CLOSE) {
                 try {
-                    return interpretLoop(cx, activeFrame, generatorState);
+                    Object result = interpretLoop(cx, activeFrame, generatorState);
+                    if (generatorState.generatorReturnResult != null) {
+                        // A "return" in a finally block takes precedence over the close
+                        return generatorState.generatorReturnResult;
+                    }
+                    return result;
                 } catch (NativeGenerator.GeneratorClosedException e) {
                     // Re-throw GeneratorClosedException so ES6Generator can catch and complete
                     throw e;
@@ -495,7 +500,9 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
                 return Undefined.instance;
             }
             Object result = interpretLoop(cx, activeFrame, generatorState);
-            if (generatorState.returnedException != null) throw generatorState.returnedException;
+            if (generatorState.generatorReturnResult != null) {
+                return generatorState.generatorReturnResult;
+            }
             return result;
         } finally {
             activeFrame.syncStateToFrame(frame);
@@ -1293,14 +1300,11 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
     private static class DoGeneratorEnd extends InstructionClass {
         @Override
         NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
-            // throw StopIteration
+            // Signal completion; the generator resume call site converts this into
+            // the appropriate completion protocol.
             frame.frozen = true;
-            int sourceLine = getIndex(frame.compilerData.itsICode, frame.pc);
-            state.generatorState.returnedException =
-                    new JavaScriptException(
-                            NativeIterator.getStopIterationObject(frame.scope),
-                            frame.fnOrScript.getDescriptor().getSourceName(),
-                            sourceLine);
+            state.generatorState.generatorReturnResult =
+                    ES6Generator.GeneratorReturnResult.forValue(Undefined.instance);
             return BREAK_LOOP;
         }
 
@@ -1315,21 +1319,17 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
     private static class DoGeneratorReturn extends InstructionClass {
         @Override
         NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
-            // throw StopIteration with the value of "return"
+            // Signal completion with the "return" value; the generator resume call
+            // site converts this into the appropriate completion protocol.
             frame.frozen = true;
             frame.result = frame.stack[frame.stackTop];
             frame.resultDbl = frame.doubleStack[frame.stackTop--];
 
-            NativeIterator.StopIteration si =
-                    new NativeIterator.StopIteration(
+            state.generatorState.generatorReturnResult =
+                    ES6Generator.GeneratorReturnResult.forValue(
                             (frame.result == DOUBLE_MARK)
                                     ? Double.valueOf(frame.resultDbl)
                                     : frame.result);
-
-            int sourceLine = getIndex(frame.compilerData.itsICode, frame.pc);
-            state.generatorState.returnedException =
-                    new JavaScriptException(
-                            si, frame.fnOrScript.getDescriptor().getSourceName(), sourceLine);
             return BREAK_LOOP;
         }
 

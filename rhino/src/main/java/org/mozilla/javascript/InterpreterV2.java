@@ -472,7 +472,12 @@ public class InterpreterV2 extends AInterpreter<CallFrameV2, CompilerData<?>> {
             GeneratorState generatorState = new GeneratorState(operation, value);
             if (operation == NativeGenerator.GENERATOR_CLOSE) {
                 try {
-                    return interpret(cx, activeFrame, generatorState);
+                    Object result = interpret(cx, activeFrame, generatorState);
+                    if (generatorState.generatorReturnResult != null) {
+                        // A "return" in a finally block takes precedence over the close
+                        return generatorState.generatorReturnResult;
+                    }
+                    return result;
                 } catch (NativeGenerator.GeneratorClosedException e) {
                     // Re-throw GeneratorClosedException so ES6Generator can catch and complete
                     throw e;
@@ -483,7 +488,9 @@ public class InterpreterV2 extends AInterpreter<CallFrameV2, CompilerData<?>> {
                 return Undefined.instance;
             }
             Object result = interpret(cx, activeFrame, generatorState);
-            if (generatorState.returnedException != null) throw generatorState.returnedException;
+            if (generatorState.generatorReturnResult != null) {
+                return generatorState.generatorReturnResult;
+            }
             return result;
         } finally {
             activeFrame.syncStateToFrame(frame);
