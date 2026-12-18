@@ -2,6 +2,7 @@ package org.mozilla.javascript.tests.harmony;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -43,14 +44,18 @@ public class TypedArrayJavaTest {
         List<Byte> gl = new NativeInt8Array(new NativeArrayBuffer(2), 0, 2);
         gl.set(0, a);
         gl.set(1, b);
-        assertTrue(gl.equals(list));
-        assertEquals(gl.hashCode(), list.hashCode());
+        // Typed arrays are JavaScript objects, so like NativeArray they use identity equality
+        assertTrue(list.equals(list));
+        assertFalse(gl.equals(list));
         assertFalse(gl.equals(a));
+        assertTrue(new ArrayList<>(gl).equals(list));
+        assertEquals(new ArrayList<>(gl).hashCode(), new ArrayList<>(list).hashCode());
 
         List<Byte> bl = new NativeInt8Array(new NativeArrayBuffer(2), 0, 2);
         bl.set(0, b);
         bl.set(1, a);
         assertFalse(bl.equals(list));
+        assertFalse(new ArrayList<>(bl).equals(list));
 
         Byte[] ba = new Byte[2];
         ba[0] = a;
