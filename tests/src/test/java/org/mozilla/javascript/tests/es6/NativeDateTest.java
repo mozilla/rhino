@@ -578,6 +578,29 @@ public class NativeDateTest {
     }
 
     @Test
+    public void ctorFieldsOutOfRange() {
+        // issue #568
+        ctorDateTimeString("1939-12-31T00:00:00.000Z", "new Date(40, 0, 0).toISOString()");
+        ctorDateTimeString("Invalid Date", "String(new Date(40, 0, new Date(40, 0, 0)))");
+        ctorDateTimeString("Invalid Date", "String(new Date(-3e9, 0))");
+        ctorDateTimeString("Invalid Date", "String(new Date(1e308, 0))");
+        ctorDateTimeString("Invalid Date", "String(new Date(-1e308, 0))");
+        ctorDateTimeString("NaN", "String(new Date(1e308, 0).getTime())");
+    }
+
+    @Test
+    public void settersOutOfRange() {
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setDate(-1e12))");
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setMonth(-3e10))");
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setFullYear(-3e9))");
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setFullYear(-1e308))");
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setYear(-3e9))");
+        ctorDateTimeString("NaN", "String(new Date(2020, 0, 1).setHours(-1e16))");
+        ctorDateTimeString(
+                "Invalid Date", "var d = new Date(2020, 0, 1); d.setDate(-1e12); String(d)");
+    }
+
+    @Test
     public void parseLegacyMonthOutOfRange() {
         // 20 is not a valid month in month/day/year order (issue #2411)
         // Previously it used to roll over and give a number - needs NaN now.
