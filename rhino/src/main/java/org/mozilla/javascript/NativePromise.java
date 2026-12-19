@@ -1028,12 +1028,7 @@ public class NativePromise extends ScriptableObject {
                 if (!hasNext) {
                     if (--remainingElements == 0) {
                         Scriptable newArray = topCx.newArray(topScope, errors.toArray());
-                        NativeError error =
-                                (NativeError)
-                                        topCx.newObject(
-                                                topScope,
-                                                "AggregateError",
-                                                new Object[] {newArray});
+                        NativeError error = NativeError.makeAggregateError(topScope, newArray);
                         throw new JavaScriptException(error, null, 0);
                     }
                     return capability.promise;
@@ -1070,8 +1065,7 @@ public class NativePromise extends ScriptableObject {
 
         void finalRejection(Context cx, VarScope scope) {
             Scriptable newArray = cx.newArray(scope, errors.toArray());
-            NativeError error =
-                    (NativeError) cx.newObject(scope, "AggregateError", new Object[] {newArray});
+            NativeError error = NativeError.makeAggregateError(scope, newArray);
             capability.reject.call(cx, scope, Undefined.SCRIPTABLE_UNDEFINED, new Object[] {error});
         }
     }
