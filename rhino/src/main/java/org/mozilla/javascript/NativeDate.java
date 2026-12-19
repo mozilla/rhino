@@ -949,6 +949,11 @@ final class NativeDate extends ScriptableObject {
     }
 
     private static double DaylightSavingTA(Context cx, double t) {
+        // Times this far out of range become NaN in TimeClip() anyway,
+        // and the year math below can't handle them.
+        if (Math.abs(t) > HalfTimeDomain + msPerDay) {
+            return 0;
+        }
         // Another workaround!  The JRE doesn't seem to know about DST
         // before year 1 AD, so we map to equivalent dates for the
         // purposes of finding DST. To be safe, we do this for years
@@ -1660,9 +1665,7 @@ final class NativeDate extends ScriptableObject {
 
         double time = date_msecFromArgs(args);
 
-        if (!Double.isNaN(time) && !Double.isInfinite(time)) time = TimeClip(internalUTC(cx, time));
-
-        obj.date = time;
+        obj.date = TimeClip(internalUTC(cx, time));
 
         return obj;
     }
