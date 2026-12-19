@@ -438,11 +438,10 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
 
     private static NativeArrayBuffer makeArrayBuffer(
             Context cx, VarScope scope, int len, int bytesPerElement) {
-        return (NativeArrayBuffer)
-                cx.newObject(
-                        scope,
-                        NativeArrayBuffer.ARRAY_CLASS_NAME,
-                        new Object[] {(double) len * bytesPerElement});
+        int byteLength = NativeArrayBuffer.toIndexBounded((double) len * bytesPerElement);
+        NativeArrayBuffer buffer = new NativeArrayBuffer(byteLength);
+        ScriptRuntime.setBuiltinProtoAndParent(buffer, scope, TopLevel.Builtins.ArrayBuffer);
+        return buffer;
     }
 
     protected interface TypedArrayConstructable {

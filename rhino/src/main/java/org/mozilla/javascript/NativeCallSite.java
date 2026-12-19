@@ -45,11 +45,23 @@ public class NativeCallSite extends ScriptableObject {
                         .build();
     }
 
+    static final String CALL_SITE_TAG = "CallSite";
+
     static void init(Context cx, VarScope scope, boolean sealed) {
-        DESCRIPTOR.buildConstructor(cx, scope, new NativeCallSite(), sealed);
+        var ctor = DESCRIPTOR.buildConstructor(cx, scope, new NativeCallSite(), sealed);
+        TopLevel top = ScriptableObject.getTopLevelScope(scope);
+        top.associateValue(CALL_SITE_TAG, ctor.getPrototypeProperty());
     }
 
     private NativeCallSite() {}
+
+    static NativeCallSite create(VarScope scope, ScriptStackElement element) {
+        NativeCallSite site = new NativeCallSite();
+        site.setPrototype((Scriptable) ScriptableObject.getTopScopeValue(scope, CALL_SITE_TAG));
+        site.setParentScope(scope);
+        site.setElement(element);
+        return site;
+    }
 
     void setElement(ScriptStackElement elt) {
         this.element = elt;
