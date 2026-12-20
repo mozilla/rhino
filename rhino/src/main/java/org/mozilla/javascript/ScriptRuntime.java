@@ -2163,7 +2163,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, elem, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, elem, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, elem, value);
         return setSuperElem(superScriptable, thisScriptable, elem, value, cx);
     }
 
@@ -2226,7 +2226,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, property, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, property, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, property, value);
 
         return setSuperProp(superScriptable, thisScriptable, property, value, cx);
     }
@@ -2280,7 +2280,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, dblIndex, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, dblIndex, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, dblIndex, value);
 
         int index = (int) dblIndex;
         if (index == dblIndex && index >= 0) {
@@ -6023,6 +6023,15 @@ public class ScriptRuntime {
             throw undefWriteError(obj, elem, value);
         }
         return scriptable;
+    }
+
+    private static Scriptable asScriptableOrThrowUndefSuperWriteError(
+            Context cx, VarScope scope, Object obj, Object elem, Object value) {
+        if (obj == null || Undefined.isUndefined(obj)) {
+            // A super assignment converts the key before rejecting its receiver.
+            throw undefWriteError(obj, toPropertyKey(elem), value);
+        }
+        return toObjectOrNull(cx, obj, scope);
     }
 
     private static void verifyIsScriptableOrComplainWriteErrorInEs5Strict(
