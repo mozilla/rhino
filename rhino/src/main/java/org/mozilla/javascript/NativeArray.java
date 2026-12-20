@@ -1371,6 +1371,8 @@ public class NativeArray extends ScriptableObject implements List {
                 }
                 return ScriptRuntime.wrapNumber((double) na.length);
             }
+        } else if (o instanceof CustomIndexObject cio) {
+            return cio.push(args);
         }
         long length = getLengthProperty(cx, o);
         for (int i = 0; i < args.length; i++) {
@@ -1403,7 +1405,10 @@ public class NativeArray extends ScriptableObject implements List {
                 na.dense[(int) na.length] = NOT_FOUND;
                 return result == NOT_FOUND ? Undefined.instance : result;
             }
+        } else if (o instanceof CustomIndexObject cio) {
+            return cio.pop();
         }
+
         long length = getLengthProperty(cx, o);
         if (length > 0) {
             length--;
@@ -1449,6 +1454,8 @@ public class NativeArray extends ScriptableObject implements List {
                 na.dense[(int) na.length] = NOT_FOUND;
                 return result == NOT_FOUND ? Undefined.instance : result;
             }
+        } else if (o instanceof CustomIndexObject cio) {
+            return cio.shift();
         }
         Object result;
         long length = getLengthProperty(cx, o);
@@ -1509,6 +1516,8 @@ public class NativeArray extends ScriptableObject implements List {
                 na.modCount++;
                 return ScriptRuntime.wrapNumber((double) na.length);
             }
+        } else if (o instanceof CustomIndexObject cio) {
+            return cio.unshift(args);
         }
         long length = getLengthProperty(cx, o);
         int argc = args.length;
@@ -1599,6 +1608,16 @@ public class NativeArray extends ScriptableObject implements List {
         if (actualDeleteCount > Integer.MAX_VALUE) {
             String msg = ScriptRuntime.getMessageById("msg.arraylength.bad");
             throw ScriptRuntime.rangeError(msg);
+        }
+
+        if (o instanceof CustomIndexObject cio) {
+            var deleted =
+                    cio.splice((int) begin, (int) actualDeleteCount, args.length - argc, args);
+            for (int i = 0; i < deleted.size(); i++) {
+                ArrayLikeAbstractOperations.defineElem(
+                        cx, (ScriptableObject) result, i, deleted.get(i));
+            }
+            return result;
         }
 
         /* If there are elements to remove, put them into the return value. */

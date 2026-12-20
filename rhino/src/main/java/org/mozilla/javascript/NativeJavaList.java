@@ -7,6 +7,7 @@ package org.mozilla.javascript;
 
 import java.io.Serial;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.mozilla.javascript.lc.type.TypeInfo;
 import org.mozilla.javascript.lc.type.TypeInfoFactory;
@@ -42,7 +43,7 @@ import org.mozilla.javascript.lc.type.VariableTypeInfo;
  * java.util.List}. Also deleting entries will set entries to {@code null } instead to {@code
  * Undefined}
  */
-public class NativeJavaList extends NativeJavaObject {
+public class NativeJavaList extends NativeJavaObject implements CustomIndexObject {
 
     @Serial private static final long serialVersionUID = 660285467829047519L;
 
@@ -82,10 +83,11 @@ public class NativeJavaList extends NativeJavaObject {
 
     @Override
     public boolean delete(int index) {
-        if (isWithValidIndex(index)) {
-            list.set(index, null);
+        if (!isWithValidIndex(index)) {
+            return false;
         }
-        return list.size() < index;
+        list.remove(index);
+        return true;
     }
 
     @Override
@@ -203,5 +205,75 @@ public class NativeJavaList extends NativeJavaObject {
     interface ListTypeVariables {
         VariableTypeInfo E =
                 (VariableTypeInfo) TypeInfoFactory.GLOBAL.create(List.class.getTypeParameters()[0]);
+    }
+
+    @Override
+    public Object pop() {
+        if (list.size() == 0) {
+            return Undefined.instance;
+        }
+        return list.remove(list.size() - 1);
+    }
+
+    @Override
+    public Object push(Object... values) {
+        Object[] javaValues = new Object[values.length];
+        for (int i = 0; i < values.length; i++) {
+            javaValues[i] = Context.jsToJava(values[i], elementType);
+        }
+        list.addAll(Arrays.asList(javaValues));
+        return list.size();
+    }
+
+    @Override
+    public Object shift() {
+        if (list.size() == 0) {
+            return Undefined.instance;
+        }
+        return list.remove(0);
+    }
+
+    @Override
+    public Object unshift(Object... values) {
+        Object[] javaValues = new Object[values.length];
+        for (int i = 0; i < values.length; i++) {
+            javaValues[i] = Context.jsToJava(values[i], elementType);
+        }
+        list.addAll(0, Arrays.asList(javaValues));
+        return list.size();
+    }
+
+    @Override
+    public ArrayList<Object> splice(int offset, int deleteCount, int argsOffset, Object... args) {
+        int argsCount = args.length - argsOffset;
+        Object[] javaValues = new Object[argsCount];
+        var res = new ArrayList<Object>();
+        for (int i = argsOffset; i < args.length; i++) {
+            javaValues[i - argsOffset] = Context.jsToJava(args[i], elementType);
+        }
+        if (deleteCount == argsCount && offset + argsCount <= list.size()) {
+            for (int i = 0; i < javaValues.length; i++) {
+                res.add(list.set(offset + i, javaValues[i]));
+            }
+            return res;
+        } else {
+            for (int i = 0; i < deleteCount; i++) {
+                try {
+                    res.add(list.remove(offset));
+                } catch (IndexOutOfBoundsException e) {
+                    break;
+                }
+            }
+            if (list.size() > offset) {
+                for (int i = 0; i < javaValues.length; i++) {
+                    list.add(offset + i, javaValues[i]);
+                }
+            } else {
+                for (int i = 0; i < javaValues.length; i++) {
+                    list.add(javaValues[i]);
+                }
+            }
+        }
+        return res;
     }
 }

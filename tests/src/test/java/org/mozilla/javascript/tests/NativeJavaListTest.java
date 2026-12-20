@@ -181,9 +181,8 @@ public class NativeJavaListTest {
         list.add("b");
         list.add("c");
         //        Object list = runScript("['a','b','c']", null, Function.identity());
-        // TODO: should NativeJavaList distinguish between 'null' and 'undefined'?
-        assertEquals("false", runScriptAsString("delete value[1]", list));
-        assertEquals("a,,c", runScriptAsString("Array.prototype.join.call(value)", list));
+        assertEquals("true", runScriptAsString("delete value[1]", list));
+        assertEquals("a,c", runScriptAsString("Array.prototype.join.call(value)", list));
     }
 
     @Test
@@ -216,6 +215,144 @@ public class NativeJavaListTest {
         assertTrue(res.contains("0"));
         assertTrue(res.contains("1"));
         assertTrue(res.contains("2"));
+    }
+
+    @Test
+    public void genericPop() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals("c", runScriptAsString("Array.prototype.pop.call(value)", list));
+        assertEquals(List.of("a", "b"), list);
+
+        list.clear();
+        assertEquals("undefined", runScriptAsString("Array.prototype.pop.call(value)", list));
+        assertTrue(list.isEmpty());
+    }
+
+    @Test
+    public void genericPush() {
+        List<String> list = new ArrayList<>(List.of("a"));
+        assertEquals(3, runScriptAsInt("Array.prototype.push.call(value, 'b', 'c')", list));
+        assertEquals(List.of("a", "b", "c"), list);
+
+        assertEquals(3, runScriptAsInt("Array.prototype.push.call(value)", list));
+        assertEquals(List.of("a", "b", "c"), list);
+    }
+
+    @Test
+    public void genericShift() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals("a", runScriptAsString("Array.prototype.shift.call(value)", list));
+        assertEquals(List.of("b", "c"), list);
+
+        list.clear();
+        assertEquals("undefined", runScriptAsString("Array.prototype.shift.call(value)", list));
+        assertTrue(list.isEmpty());
+    }
+
+    @Test
+    public void genericUnshift() {
+        List<String> list = new ArrayList<>(List.of("c"));
+        assertEquals(3, runScriptAsInt("Array.prototype.unshift.call(value, 'a', 'b')", list));
+        assertEquals(List.of("a", "b", "c"), list);
+    }
+
+    @Test
+    public void genericMethodsOnLinkedList() {
+        List<String> list = new LinkedList<>(List.of("b"));
+        runScriptAsInt("Array.prototype.unshift.call(value, 'a')", list);
+        runScriptAsInt("Array.prototype.push.call(value, 'c')", list);
+        assertEquals(List.of("a", "b", "c"), list);
+        assertEquals("a", runScriptAsString("Array.prototype.shift.call(value)", list));
+        assertEquals("c", runScriptAsString("Array.prototype.pop.call(value)", list));
+        assertEquals(List.of("b"), list);
+    }
+
+    @Test
+    public void genericSpliceRemoves() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c", "d"));
+        assertEquals("b,c", runScriptAsString("Array.prototype.splice.call(value, 1, 2)", list));
+        assertEquals(List.of("a", "d"), list);
+    }
+
+    @Test
+    public void genericSpliceInserts() {
+        List<String> list = new ArrayList<>(List.of("a", "d"));
+        assertEquals(
+                "", runScriptAsString("Array.prototype.splice.call(value, 1, 0, 'b', 'c')", list));
+        assertEquals(List.of("a", "b", "c", "d"), list);
+    }
+
+    @Test
+    public void genericSpliceReplacesSameCount() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals(
+                "b,c",
+                runScriptAsString("Array.prototype.splice.call(value, 1, 2, 'x', 'y')", list));
+        assertEquals(List.of("a", "x", "y"), list);
+    }
+
+    @Test
+    public void genericSpliceReplacesFewerWithMore() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals(
+                "b", runScriptAsString("Array.prototype.splice.call(value, 1, 1, 'x', 'y')", list));
+        assertEquals(List.of("a", "x", "y", "c"), list);
+    }
+
+    @Test
+    public void genericSpliceReplacesMoreWithFewer() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c", "d"));
+        assertEquals(
+                "b,c", runScriptAsString("Array.prototype.splice.call(value, 1, 2, 'x')", list));
+        assertEquals(List.of("a", "x", "d"), list);
+    }
+
+    @Test
+    public void genericSpliceWithoutDeleteCountRemovesToEnd() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals("b,c", runScriptAsString("Array.prototype.splice.call(value, 1)", list));
+        assertEquals(List.of("a"), list);
+    }
+
+    @Test
+    public void genericSpliceNegativeStart() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals("c", runScriptAsString("Array.prototype.splice.call(value, -1, 1)", list));
+        assertEquals(List.of("a", "b"), list);
+    }
+
+    @Test
+    public void genericSpliceStartPastEndAppends() {
+        List<String> list = new ArrayList<>(List.of("a"));
+        assertEquals(
+                "", runScriptAsString("Array.prototype.splice.call(value, 10, 5, 'b', 'c')", list));
+        assertEquals(List.of("a", "b", "c"), list);
+    }
+
+    @Test
+    public void genericSpliceDeleteCountPastEnd() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals("b,c", runScriptAsString("Array.prototype.splice.call(value, 1, 10)", list));
+        assertEquals(List.of("a"), list);
+    }
+
+    @Test
+    public void genericSpliceReturnsArray() {
+        List<String> list = new ArrayList<>(List.of("a", "b", "c"));
+        assertEquals(
+                "true,2",
+                runScriptAsString(
+                        "var r = Array.prototype.splice.call(value, 0, 2);"
+                                + "Array.isArray(r) + ',' + r.length",
+                        list));
+    }
+
+    @Test
+    public void genericSpliceOnLinkedList() {
+        List<String> list = new LinkedList<>(List.of("a", "b", "c"));
+        assertEquals(
+                "b", runScriptAsString("Array.prototype.splice.call(value, 1, 1, 'x', 'y')", list));
+        assertEquals(List.of("a", "x", "y", "c"), list);
     }
 
     private int runScriptAsInt(String scriptSourceText, Object value) {
