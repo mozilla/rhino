@@ -211,6 +211,7 @@ class BodyCodegen {
         generatorStateLocal = -1;
         savedHomeObjectLocal = -1;
         parentStrictnessLocal = -1;
+        strictnessAreaStartLabel = -1;
     }
 
     /** Generate the prologue for a function or script. */
@@ -321,6 +322,8 @@ class BodyCodegen {
             addScriptRuntimeInvoke(
                     "enterFunctionStrictness", "(Lorg/mozilla/javascript/Context;Z)Z");
             cfw.addIStore(parentStrictnessLocal);
+            strictnessAreaStartLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaStartLabel);
         }
 
         if (hasVarsInRegs) {
@@ -632,6 +635,22 @@ class BodyCodegen {
             // mark the handler
             cfw.addExceptionHandler(
                     enterAreaStartLabel, epilogueLabel, finallyHandler, null); // catch any
+        }
+
+        if (strictnessAreaStartLabel != -1) {
+            // Restore the caller's strictness when the function exits by an exception
+            int strictnessAreaEndLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaEndLabel);
+            int strictnessHandler = cfw.acquireLabel();
+            cfw.markHandler(strictnessHandler);
+            short exceptionObject = getNewWordLocal();
+            cfw.addAStore(exceptionObject);
+            generateFunctionStrictnessExit();
+            cfw.addALoad(exceptionObject);
+            releaseWordLocal(exceptionObject);
+            cfw.add(ByteCode.ATHROW);
+            cfw.addExceptionHandler(
+                    strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler, null);
         }
     }
 
@@ -5118,6 +5137,7 @@ class BodyCodegen {
     private int savedHomeObjectLocal;
     private int newTargetLocal;
     private int parentStrictnessLocal;
+    private int strictnessAreaStartLabel;
 
     private boolean isGenerator;
     private int generatorSwitch;
