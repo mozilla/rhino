@@ -1148,13 +1148,12 @@ class BodyCodegen {
                 {
                     // See 9.1.1.3.5 GetSuperBase
 
-                    // Read home object from activation, which we know we'll always have because we
-                    // set "requiresActivation" to any function that mentions "super" in IRFactory
-                    cfw.addALoad(variableObjectLocal);
-                    cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NativeCall");
+                    // Read the home object from the function, as the interpreter does: the
+                    // current scope may be a block, catch or with scope and not the activation
+                    cfw.addALoad(funObjLocal);
                     cfw.addInvoke(
                             ByteCode.INVOKEVIRTUAL,
-                            "org/mozilla/javascript/NativeCall",
+                            scriptOrFnClass,
                             "getHomeObject",
                             "()Lorg/mozilla/javascript/Scriptable;");
 

@@ -1384,6 +1384,92 @@ class SuperTest {
     }
 
     @Nested
+    class NestedScope {
+        @Test
+        void readInBlockWithLet() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { { let n = 0; return super.a; } }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(o, { a: 2 });\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void writeInBlockWithConst() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { { super.a = 1; const n = 0; return this.a; } }\n"
+                            + "};\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(1, script);
+        }
+
+        @Test
+        void methodCallInBlockWithConst() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { { const n = 0; return typeof super.toString(); } }\n"
+                            + "};\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6("string", script);
+        }
+
+        @Test
+        void readInCatchClause() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { try { throw 1; } catch (e) { return super.a + e; } }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(o, { a: 2 });\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(3, script);
+        }
+
+        @Test
+        void writeInWith() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { with ({}) { super.x = 1; } return this.x; }\n"
+                            + "};\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(1, script);
+        }
+
+        @Test
+        void writeInForLetBody() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() {\n"
+                            + "    for (let i = 0; i < 3; i++) { super.x = i; }\n"
+                            + "    return this.x;\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void arrowInCatchClause() {
+            String script =
+                    ""
+                            + "var o = {\n"
+                            + "  m() { try { throw 1; } catch (e) { return (() => super.a)(); } }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(o, { a: 2 });\n"
+                            + "o.m();";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+    }
+
+    @Nested
     class Eval {
         @Test
         void evalInsideMethodCanAccessSuper() {
