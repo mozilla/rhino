@@ -6,10 +6,75 @@ package org.mozilla.javascript.tests;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mozilla.javascript.testutils.Utils;
 
 class AssignmentErrorCoercionTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "undefined"})
+    void superAssignmentConvertsKeyButNotValue(String receiver) {
+        Utils.assertWithAllModes_ES6(
+                "key,TypeError",
+                "var events = [];"
+                        + "var key = {toString() { events.push('key'); return 'x'; }};"
+                        + "var value = {toString() { events.push('value'); return 'v'; }};"
+                        + "var obj = {m() { 'use strict'; super[key] = value; }};"
+                        + "Object.setPrototypeOf(obj, {});"
+                        + "try { obj.m.call("
+                        + receiver
+                        + "); } catch (e) { events.push(e.name); }"
+                        + "events.join(',');");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"null, =", "undefined, =", "null, +=", "undefined, +="})
+    void superAssignmentPreservesKeyConversionError(String receiver, String operator) {
+        Utils.assertWithAllModes_ES6(
+                "Error:key conversion",
+                "var key = {toString() { throw new Error('key conversion'); }};"
+                        + "var value = {toString() { throw new Error('value conversion'); }};"
+                        + "var obj = {m() { 'use strict'; super[key] "
+                        + operator
+                        + " value; }};"
+                        + "Object.setPrototypeOf(obj, {});"
+                        + "try { obj.m.call("
+                        + receiver
+                        + "); } catch (e) { e.name + ':' + e.message; }");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"null, .x", "undefined, .x", "null, [0]", "undefined, [0]"})
+    void superAssignmentDoesNotConvertValue(String receiver, String property) {
+        Utils.assertWithAllModes_ES6(
+                "TypeError",
+                "var value = {toString() { throw new Error('value conversion'); }};"
+                        + "var obj = {m() { 'use strict'; super"
+                        + property
+                        + " = value; }};"
+                        + "Object.setPrototypeOf(obj, {});"
+                        + "try { obj.m.call("
+                        + receiver
+                        + "); } catch (e) { e.name; }");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "undefined"})
+    void superAssignmentConvertsKeyToSymbol(String receiver) {
+        Utils.assertWithAllModes_ES6(
+                "rhs,string,TypeError",
+                "var events = [];"
+                        + "var key = {[Symbol.toPrimitive](hint) {"
+                        + "events.push(hint); return Symbol.for('x'); }};"
+                        + "var obj = {m() { 'use strict';"
+                        + "super[key] = (events.push('rhs'), 1); }};"
+                        + "Object.setPrototypeOf(obj, {});"
+                        + "try { obj.m.call("
+                        + receiver
+                        + "); } catch (e) { events.push(e.name); }"
+                        + "events.join(',');");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"null", "undefined"})
     void invalidTargetDoesNotConvertKey(String target) {
