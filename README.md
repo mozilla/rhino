@@ -149,7 +149,7 @@ And finally, you can extract the classpath and use it in a variety of ways:
 Building with Bazel instead of Gradle gives you a few advantages:
 
 * Bazel caches very aggressively which saves time the more you use it
-* You can use a [hosted build service](https://bazel.build/community/remote-execution-services) and run your build in parallell on a few, or a dozen, machines. In this way you can run the tests in only a few minutes.
+* You can use a [hosted build service](https://bazel.build/community/remote-execution-services) and run your build in parallel on a few, or a dozen, machines. In this way you can run the tests in only a few minutes.
 
 At the moment, we don't have all the support in Bazel to do everything that the
 Gradle build does so both will remain.
