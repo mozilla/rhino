@@ -155,6 +155,12 @@ public class JSFunction extends BaseFunction implements ScriptOrFn<JSFunction> {
             } else {
                 return ScriptRuntime.toObject(getDeclarationScope(), thisObj);
             }
+        } else if (thisObj == Undefined.SCRIPTABLE_UNDEFINED
+                && !ClassDescriptor.isBuiltIn(descriptor.getCode())) {
+            // Undefined.SCRIPTABLE_UNDEFINED stands in for undefined where a Scriptable is
+            // required; strict script code must see the real undefined (built-ins still get the
+            // Scriptable, they expect one)
+            return Undefined.instance;
         } else {
             return thisObj;
         }
