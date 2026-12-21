@@ -122,11 +122,6 @@ final class NativeReflect extends ScriptableObject {
         }
 
         Constructable target = (Constructable) args[0];
-        if (args.length < 2) {
-            return target.construct(cx, target, s, ScriptRuntime.emptyArgs);
-        }
-
-        Object[] callArgs = ScriptRuntime.getApplyArguments(cx, args[1]);
 
         Constructable newTarget;
         if (args.length < 3) {
@@ -136,6 +131,13 @@ final class NativeReflect extends ScriptableObject {
         } else {
             throw ScriptRuntime.typeErrorById("msg.not.ctor", ScriptRuntime.typeof(args[2]));
         }
+
+        Object argumentsList = args.length < 2 ? Undefined.instance : args[1];
+        if (!(argumentsList instanceof Scriptable)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg.arg.not.object", ScriptRuntime.typeof(argumentsList));
+        }
+        Object[] callArgs = ScriptRuntime.getArrayElements(cx, (Scriptable) argumentsList);
 
         return target.construct(cx, newTarget, s, callArgs);
     }

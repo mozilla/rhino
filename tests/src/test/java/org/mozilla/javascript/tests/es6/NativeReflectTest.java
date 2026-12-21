@@ -272,6 +272,165 @@ public class NativeReflectTest {
         Utils.assertWithAllModes_ES6("TypeError: \"function\" is not a constructor.", js);
     }
 
+    /** Calls Reflect.construct with the given arguments; expects a TypeError before F runs. */
+    private static void assertConstructArgumentsListTypeError(String args) {
+        String js =
+                "var calls = 0;\n"
+                        + "function F() { calls++; }\n"
+                        + "var res;\n"
+                        + "try { Reflect.construct("
+                        + args
+                        + "); res = 'returned'; } catch (e) { res = e.name; }\n"
+                        + "res + ' calls:' + calls;";
+        Utils.assertWithAllModes_ES6("TypeError calls:0", js);
+    }
+
+    /** Runs Reflect.construct(G, argumentsList) and reports what G received. */
+    private static void assertConstructReceives(String argumentsList, String expected) {
+        String js =
+                "function G(a, b) {\n"
+                        + "  this.r = arguments.length + ':' + String(a) + ',' + String(b);\n"
+                        + "}\n"
+                        + "Reflect.construct(G, "
+                        + argumentsList
+                        + ").r;";
+        Utils.assertWithAllModes_ES6(expected, js);
+    }
+
+    @Test
+    public void constructWithoutArgumentsList() {
+        assertConstructArgumentsListTypeError("F");
+    }
+
+    @Test
+    public void constructUndefinedArgumentsList() {
+        assertConstructArgumentsListTypeError("F, undefined");
+    }
+
+    @Test
+    public void constructNullArgumentsList() {
+        assertConstructArgumentsListTypeError("F, null");
+    }
+
+    @Test
+    public void constructNumberArgumentsList() {
+        assertConstructArgumentsListTypeError("F, 1");
+    }
+
+    @Test
+    public void constructStringArgumentsList() {
+        assertConstructArgumentsListTypeError("F, 'ab'");
+    }
+
+    @Test
+    public void constructBooleanArgumentsList() {
+        assertConstructArgumentsListTypeError("F, true");
+    }
+
+    @Test
+    public void constructSymbolArgumentsList() {
+        assertConstructArgumentsListTypeError("F, Symbol()");
+    }
+
+    @Test
+    public void constructNewTargetCheckedBeforeArgumentsList() {
+        // spec steps 3 and 4: newTarget is checked before argumentsList is read
+        String js =
+                "var log = [];\n"
+                        + "var argumentsList = { get length() { log.push('length'); return 0; } };\n"
+                        + "try { Reflect.construct(function () {}, argumentsList, 1); }\n"
+                        + "catch (e) { log.push(e.name); }\n"
+                        + "log.join();";
+        Utils.assertWithAllModes_ES6("TypeError", js);
+    }
+
+    @Test
+    public void constructInvalidNewTargetWithoutArgumentsList() {
+        assertConstructArgumentsListTypeError("F, undefined, 1");
+    }
+
+    @Test
+    public void constructArrayArgumentsList() {
+        assertConstructReceives("[1, 2]", "2:1,2");
+    }
+
+    @Test
+    public void constructEmptyArrayArgumentsList() {
+        assertConstructReceives("[]", "0:undefined,undefined");
+    }
+
+    @Test
+    public void constructArrayWithHoleArgumentsList() {
+        assertConstructReceives("[, 2]", "2:undefined,2");
+    }
+
+    @Test
+    public void constructPlainObjectArgumentsList() {
+        assertConstructReceives("{}", "0:undefined,undefined");
+    }
+
+    @Test
+    public void constructArrayLikeArgumentsList() {
+        assertConstructReceives("{length: 2, 0: 'x', 1: 'y'}", "2:x,y");
+    }
+
+    @Test
+    public void constructSparseArrayLikeArgumentsList() {
+        assertConstructReceives("{length: 2, 0: 'x'}", "2:x,undefined");
+    }
+
+    @Test
+    public void constructArrayLikeFromPrototypeArgumentsList() {
+        assertConstructReceives(
+                "(function () { var o = Object.create({1: 'p'}); o.length = 2; o[0] = 'o'; return o; })()",
+                "2:o,p");
+    }
+
+    @Test
+    public void constructStringObjectArgumentsList() {
+        assertConstructReceives("new String('ab')", "2:a,b");
+    }
+
+    @Test
+    public void constructArgumentsObjectArgumentsList() {
+        assertConstructReceives("(function () { return arguments; })(3, 4)", "2:3,4");
+    }
+
+    @Test
+    public void constructTypedArrayArgumentsList() {
+        assertConstructReceives("new Int8Array([5, 6])", "2:5,6");
+    }
+
+    @Test
+    public void constructProxyArgumentsList() {
+        assertConstructReceives("new Proxy([7, 8], {})", "2:7,8");
+    }
+
+    @Test
+    public void constructJavaListArgumentsList() {
+        // a Scriptable that is not a ScriptableObject
+        assertConstructReceives(
+                "(function () { var l = new java.util.ArrayList(); l.add('j1'); l.add('j2'); return l; })()",
+                "2:j1,j2");
+    }
+
+    @Test
+    public void constructArgumentsListLengthGetterThrows() {
+        String js =
+                "try { Reflect.construct(function () {}, { get length() { throw new RangeError('len'); } }); 'returned'; }\n"
+                        + "catch (e) { e.name + ':' + e.message; }";
+        Utils.assertWithAllModes_ES6("RangeError:len", js);
+    }
+
+    @Test
+    public void constructPreservesUndefinedArguments() {
+        String js =
+                "function D(a = 'dflt') { this.a = a; }\n"
+                        + "Reflect.construct(D, [undefined]).a + ',' + Reflect.construct(D, [,]).a"
+                        + " + ',' + Reflect.construct(Date, [undefined]).getTime();";
+        Utils.assertWithAllModes_ES6("dflt,dflt,NaN", js);
+    }
+
     /**
      * `Reflect.construct` without an explicit target sets `new.target` to the constructor called.
      */
