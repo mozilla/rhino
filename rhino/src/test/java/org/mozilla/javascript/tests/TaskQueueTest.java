@@ -185,7 +185,7 @@ public class TaskQueueTest {
     }
 
     /**
-     * A delay whose conversion to milliseconds saturates (TimeUnit.toMillis returns Long.MAX_VALUE)
+     * A delay whose conversion to nanoseconds saturates (TimeUnit.toNanos returns Long.MAX_VALUE)
      * is never due, and in particular does not run immediately.
      */
     @Test
@@ -195,7 +195,8 @@ public class TaskQueueTest {
         queue.setClock(clock);
         AtomicBoolean ran = new AtomicBoolean();
         queue.schedule(c -> ran.set(true), Long.MAX_VALUE, TimeUnit.DAYS);
-        assertEquals(Long.MAX_VALUE, queue.runTasks());
+        long nextDelay = queue.runTasks();
+        assertTrue(nextDelay > TimeUnit.DAYS.toMillis(365), "nextDelay=" + nextDelay);
         assertFalse(ran.get());
     }
 
@@ -203,12 +204,29 @@ public class TaskQueueTest {
     @Test
     public void overflowingDelayNeverRuns() {
         TaskQueue queue = cx.getTaskQueue();
-        FakeClock clock = new FakeClock(Long.MAX_VALUE - 10);
+        FakeClock clock = new FakeClock();
+        // Start 10 ms before the clock would overflow, so a 100 ms deadline would too.
+        clock.nowNanos = Long.MAX_VALUE - TimeUnit.MILLISECONDS.toNanos(10);
         queue.setClock(clock);
         AtomicBoolean ran = new AtomicBoolean();
         queue.schedule(c -> ran.set(true), 100, TimeUnit.MILLISECONDS);
         assertEquals(10, queue.runTasks());
         assertFalse(ran.get());
+    }
+
+    /** A monotonic clock has an arbitrary origin, which may be negative; tasks must still work. */
+    @Test
+    public void negativeClockOrigin() {
+        TaskQueue queue = cx.getTaskQueue();
+        FakeClock clock = new FakeClock(-1000);
+        queue.setClock(clock);
+        AtomicBoolean ran = new AtomicBoolean();
+        queue.schedule(c -> ran.set(true), 10, TimeUnit.MILLISECONDS);
+        assertEquals(10, queue.runTasks());
+        assertFalse(ran.get());
+        clock.advance(10);
+        assertEquals(-1, queue.runTasks());
+        assertTrue(ran.get());
     }
 
     @Test
@@ -657,23 +675,23 @@ public class TaskQueueTest {
         assertFalse(ran.get());
     }
 
-    /** A virtual clock for deterministic testing of scheduled tasks. */
+    /** A virtual monotonic clock in nanoseconds, for deterministic testing of scheduled tasks. */
     private static final class FakeClock implements LongSupplier {
-        long now;
+        long nowNanos;
 
         FakeClock() {}
 
-        FakeClock(long now) {
-            this.now = now;
+        FakeClock(long startMillis) {
+            nowNanos = TimeUnit.MILLISECONDS.toNanos(startMillis);
         }
 
         @Override
         public long getAsLong() {
-            return now;
+            return nowNanos;
         }
 
-        void advance(long ms) {
-            now += ms;
+        void advance(long millis) {
+            nowNanos += TimeUnit.MILLISECONDS.toNanos(millis);
         }
     }
 }

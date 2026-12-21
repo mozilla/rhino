@@ -58,7 +58,8 @@ public class TaskQueue {
     private final UnhandledRejectionTracker unhandledPromises = new UnhandledRejectionTracker();
     private boolean finalizationEnabled = false;
     private long sequence = 0;
-    private LongSupplier clock = System::currentTimeMillis;
+    // Monotonic clock in nanoseconds, used to compute task deadlines.
+    private LongSupplier clock = System::nanoTime;
 
     TaskQueue(Context context) {
         this.context = context;
@@ -152,10 +153,11 @@ public class TaskQueue {
     }
 
     /**
-     * Replace the clock used to compute the deadlines of scheduled tasks. The default is {@link
-     * System#currentTimeMillis()}. Tests that wish to override the clock must set this before
-     * scheduling any timers. The clock is only used to compute task deadlines; {@link #runAllTasks}
-     * always sleeps in real time, so it must not be used together with a custom clock.
+     * Replace the clock used to compute the deadlines of scheduled tasks. The clock's value is
+     * interpreted as nanoseconds on a monotonic timeline; the default is {@link System#nanoTime()}.
+     * Tests that wish to override the clock must set this before scheduling any timers. The clock
+     * is only used to compute task deadlines; {@link #runAllTasks} always sleeps in real time, so
+     * it must not be used together with a custom clock.
      */
     public void setClock(LongSupplier clock) {
         this.clock = clock;
@@ -172,22 +174,22 @@ public class TaskQueue {
      * @return a handle that can be used to cancel the task before it runs
      */
     public Task schedule(Consumer<Context> task, long delay, TimeUnit unit) {
-        long delayMs;
+        long delayNanos;
         if (delay <= 0) {
             // A zero or negative delay is immediately eligible to run.
-            delayMs = 0;
+            delayNanos = 0;
         } else {
-            delayMs = unit.toMillis(delay);
+            delayNanos = unit.toNanos(delay);
         }
         long now = clock.getAsLong();
         long deadline;
-        if (delayMs <= 0) {
+        if (delayNanos <= 0) {
             deadline = now;
-        } else if (now > Long.MAX_VALUE - delayMs) {
+        } else if (now > Long.MAX_VALUE - delayNanos) {
             // The deadline would overflow; the task is never due.
             deadline = Long.MAX_VALUE;
         } else {
-            deadline = now + delayMs;
+            deadline = now + delayNanos;
         }
         var s = new Scheduled(task, deadline, ++sequence);
         scheduled.add(s);
@@ -221,8 +223,8 @@ public class TaskQueue {
      * <p>If microtask processing is suspended, due timers and posted tasks are held until
      * processing resumes.
      *
-     * @return the number of milliseconds, according to the current clock, until the next scheduled
-     *     task is due, or -1 if there are no scheduled tasks
+     * @return the number of milliseconds until the next scheduled task is due, or -1 if there are
+     *     no scheduled tasks
      */
     public long runTasks() {
         while (true) {
@@ -331,7 +333,9 @@ public class TaskQueue {
                 scheduled.poll();
                 continue;
             }
-            if (head.deadline <= clock.getAsLong()) {
+            // Compare with a signed difference so that the arbitrary origin of the monotonic
+            // clock, and even its wraparound, do not matter.
+            if (clock.getAsLong() - head.deadline >= 0) {
                 scheduled.poll();
                 return head;
             }
@@ -351,7 +355,14 @@ public class TaskQueue {
                 scheduled.poll();
                 continue;
             }
-            return Math.max(0, head.deadline - clock.getAsLong());
+            // Signed difference of the monotonic clock; see nextDue.
+            long remainingNanos = head.deadline - clock.getAsLong();
+            if (remainingNanos <= 0) {
+                return 0;
+            }
+            // Round up so that a caller sleeping in milliseconds does not wake up early and find
+            // nothing due.
+            return (remainingNanos - 1) / 1_000_000 + 1;
         }
         return -1;
     }
