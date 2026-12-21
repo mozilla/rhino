@@ -272,6 +272,21 @@ public class NativeReflectTest {
         Utils.assertWithAllModes_ES6("TypeError: \"function\" is not a constructor.", js);
     }
 
+    @Test
+    public void constructMissingArgumentsList() {
+        String js =
+                "var calls = 0;\n"
+                        + "function F() { calls++; }\n"
+                        + "var results = [];\n"
+                        + "var cases = [[F], [F, undefined], [F, null]];\n"
+                        + "for (var i = 0; i < cases.length; i++) {\n"
+                        + "  try { Reflect.construct.apply(Reflect, cases[i]); results.push('returned'); }\n"
+                        + "  catch (e) { results.push(e.name); }\n"
+                        + "}\n"
+                        + "results.join(',') + ' calls:' + calls;";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError calls:0", js);
+    }
+
     /**
      * `Reflect.construct` without an explicit target sets `new.target` to the constructor called.
      */
