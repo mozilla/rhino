@@ -293,6 +293,182 @@ public class CollectionHashtableTest {
         assertFalse(i.hasNext());
     }
 
+    /** Iterator positioned on the last entry, which is deleted; entries added later are visited. */
+    @Test
+    public void deleteLastWhileIteratingThenAdd() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        assertEquals("b", i.next().key());
+
+        assertTrue(ht.deleteEntry("b"));
+        ht.put("c", 3);
+
+        assertTrue(i.hasNext());
+        assertEquals("c", i.next().key());
+        assertFalse(i.hasNext());
+    }
+
+    /** Same as above, using the deprecated delete method. */
+    @Test
+    public void deleteLastWhileIteratingThenAddDeprecated() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        assertEquals("b", i.next().key());
+
+        assertNotNull(ht.delete("b"));
+        ht.put("c", 3);
+
+        assertTrue(i.hasNext());
+        assertEquals("c", i.next().key());
+        assertFalse(i.hasNext());
+    }
+
+    /** The entry before the deleted last entry is deleted as well, before adding. */
+    @Test
+    public void deleteLastAndPreviousWhileIteratingThenAdd() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+        ht.put("c", 3);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        assertEquals("b", i.next().key());
+        assertEquals("c", i.next().key());
+
+        assertTrue(ht.deleteEntry("c"));
+        assertTrue(ht.deleteEntry("b"));
+        ht.put("d", 4);
+
+        assertEquals("d", i.next().key());
+        assertFalse(i.hasNext());
+        assertEquals("a,d", keys());
+    }
+
+    /** All entries are deleted while the iterator is on the last one. */
+    @Test
+    public void deleteAllWhileIteratingOnLastThenAdd() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        assertEquals("b", i.next().key());
+
+        assertTrue(ht.deleteEntry("b"));
+        assertTrue(ht.deleteEntry("a"));
+        assertEquals(0, ht.size());
+        ht.put("c", 3);
+
+        assertEquals("c", i.next().key());
+        assertFalse(i.hasNext());
+        assertEquals("c", keys());
+    }
+
+    /** Re-adding the deleted last key puts it at the end again. */
+    @Test
+    public void deleteLastWhileIteratingThenReAdd() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        Entry b = i.next();
+        assertEquals("b", b.key());
+
+        assertTrue(ht.deleteEntry("b"));
+        ht.put("b", 3);
+
+        Entry readded = i.next();
+        assertEquals("b", readded.key());
+        assertEquals(3, readded.value());
+        assertNotSame(b, readded);
+        assertFalse(i.hasNext());
+    }
+
+    /**
+     * The Java iterator sees entries added after it reached the end, also when the last entry was
+     * deleted in between (the JS iterators remember that they are done themselves).
+     */
+    @Test
+    public void deleteLastAfterIteratingThenAdd() {
+        ht.put("a", 1);
+
+        Iterator<Entry> i = ht.iterator();
+        assertEquals("a", i.next().key());
+        assertFalse(i.hasNext());
+
+        assertTrue(ht.deleteEntry("a"));
+        ht.put("b", 2);
+
+        assertEquals("b", i.next().key());
+        assertFalse(i.hasNext());
+    }
+
+    /** A new iterator does not see the deleted last entry. */
+    @Test
+    public void deleteLastThenAddNewIterator() {
+        ht.put("a", 1);
+        ht.put("b", 2);
+        assertTrue(ht.deleteEntry("b"));
+        assertEquals("a", keys());
+        ht.put("c", 3);
+        assertEquals("a,c", keys());
+        assertEquals(2, ht.size());
+    }
+
+    /** Deleting the last entry and adding a new one must not leave the deleted one in the list. */
+    @Test
+    public void deleteLastThenAddDoesNotGrowList() throws ReflectiveOperationException {
+        ht.put(0, 0);
+        for (int i = 0; i < 100; i++) {
+            assertTrue(ht.deleteEntry(i));
+            ht.put(i + 1, i + 1);
+        }
+        assertEquals(1, ht.size());
+        assertEquals(1, listLength());
+    }
+
+    /** Same for the dummy entry left by clear(). */
+    @Test
+    public void clearThenAddDoesNotGrowList() throws ReflectiveOperationException {
+        for (int i = 0; i < 100; i++) {
+            ht.put(i, i);
+            ht.clear();
+        }
+        ht.put("a", 1);
+        assertEquals(1, listLength());
+    }
+
+    private String keys() {
+        StringBuilder sb = new StringBuilder();
+        for (Entry e : ht) {
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(e.key());
+        }
+        return sb.toString();
+    }
+
+    /** Number of nodes in the linked list, including deleted placeholders. */
+    private int listLength() throws ReflectiveOperationException {
+        java.lang.reflect.Field firstField = Hashtable.class.getDeclaredField("first");
+        firstField.setAccessible(true);
+        java.lang.reflect.Field nextField = Entry.class.getDeclaredField("next");
+        nextField.setAccessible(true);
+        int n = 0;
+        for (Object e = firstField.get(ht); e != null; e = nextField.get(e)) {
+            n++;
+        }
+        return n;
+    }
+
     /** Test serialization of an empty object. */
     @Test
     public void emptySerialization() throws IOException, ClassNotFoundException {
