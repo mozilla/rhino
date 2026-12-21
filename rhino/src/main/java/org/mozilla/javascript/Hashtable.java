@@ -153,6 +153,20 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
                         // New value -- insert to end of doubly-linked list
                         if (first == null) {
                             first = last = nv;
+                        } else if (last.deleted) {
+                            // The last entry is a deleted placeholder (see unlink() and clear()).
+                            // Link it to the new entry, so iterators positioned on it continue
+                            // with the new entry, but drop it from the list.
+                            final Entry placeholder = last;
+                            placeholder.next = nv;
+                            nv.prev = placeholder.prev;
+                            if (nv.prev == null) {
+                                first = nv;
+                            } else {
+                                nv.prev.next = nv;
+                            }
+                            placeholder.prev = null;
+                            last = nv;
                         } else {
                             last.next = nv;
                             nv.prev = last;
@@ -203,39 +217,7 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
             return null;
         }
 
-        // To keep existing iterators moving forward as specified in EC262,
-        // we will remove the "prev" pointers from the list but leave the "next"
-        // pointers intact. Once we do that, then the only things pointing to
-        // the deleted nodes are existing iterators. Once those are gone, then
-        // these objects will be GCed.
-        // This way, new iterators will not "see" the deleted elements, and
-        // existing iterators will continue from wherever they left off to
-        // continue iterating in insertion order.
-        if (v == first) {
-            if (v == last) {
-                // Removing the only element. Leave it as a dummy or existing iterators
-                // will never stop.
-                v.clear();
-                v.prev = null;
-            } else {
-                first = v.next;
-                first.prev = null;
-                if (first.next != null) {
-                    first.next.prev = first;
-                }
-            }
-        } else {
-            final Entry prev = v.prev;
-            prev.next = v.next;
-            v.prev = null;
-            if (v.next != null) {
-                v.next.prev = prev;
-            } else {
-                assert (v == last);
-                last = prev;
-            }
-        }
-        // Still clear the node in case it is in the chain of some iterator
+        unlink(v);
         final Object ret = v.value;
         v.clear();
         return ret;
@@ -248,41 +230,37 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
             return false;
         }
 
-        // To keep existing iterators moving forward as specified in EC262,
-        // we will remove the "prev" pointers from the list but leave the "next"
-        // pointers intact. Once we do that, then the only things pointing to
-        // the deleted nodes are existing iterators. Once those are gone, then
-        // these objects will be GCed.
-        // This way, new iterators will not "see" the deleted elements, and
-        // existing iterators will continue from wherever they left off to
-        // continue iterating in insertion order.
+        unlink(v);
+        v.clear();
+        return true;
+    }
+
+    /**
+     * Removes a deleted entry from the doubly-linked list. The caller clears the entry afterwards.
+     *
+     * <p>To keep existing iterators moving forward as specified in ECMA-262, the "next" pointer of
+     * the removed entry is left intact, so an iterator positioned on it continues from wherever it
+     * left off, in insertion order. New iterators will not "see" the removed entry, and once the
+     * existing iterators are gone it will be GCed.
+     *
+     * <p>The last entry has no next entry yet, so it stays in the list as a cleared placeholder
+     * (skipped by the iterators) until the next {@link #put}, which links it to the new entry and
+     * then drops it from the list. Otherwise an iterator positioned on it would stop instead of
+     * visiting the entries added after the deletion.
+     */
+    private void unlink(Entry v) {
+        if (v == last) {
+            return;
+        }
         if (v == first) {
-            if (v == last) {
-                // Removing the only element. Leave it as a dummy or existing iterators
-                // will never stop.
-                v.clear();
-                v.prev = null;
-            } else {
-                first = v.next;
-                first.prev = null;
-                if (first.next != null) {
-                    first.next.prev = first;
-                }
-            }
+            first = v.next;
+            first.prev = null;
         } else {
             final Entry prev = v.prev;
             prev.next = v.next;
-            v.prev = null;
-            if (v.next != null) {
-                v.next.prev = prev;
-            } else {
-                assert (v == last);
-                last = prev;
-            }
+            v.next.prev = prev;
         }
-        // Still clear the node in case it is in the chain of some iterator
-        v.clear();
-        return true;
+        v.prev = null;
     }
 
     public void clear() {
