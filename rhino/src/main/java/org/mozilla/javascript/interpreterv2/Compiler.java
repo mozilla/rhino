@@ -186,6 +186,7 @@ import org.mozilla.javascript.interpreterv2.operand.StringOperand;
 import org.mozilla.javascript.interpreterv2.operand.SuperOperand;
 import org.mozilla.javascript.interpreterv2.operand.ThisOperand;
 import org.mozilla.javascript.interpreterv2.operand.UndefinedOperand;
+import org.mozilla.javascript.interpreterv2.operand.UninitializedOperand;
 import org.mozilla.javascript.sourcemap.Position;
 import org.mozilla.javascript.sourcemap.SourceMapper;
 
@@ -941,6 +942,9 @@ public class Compiler<T extends ScriptOrFn<T>> {
                 return;
             case Token.UNDEFINED:
                 addInstruction(PushConstant.pushUndefined);
+                return;
+            case Token.UNINITIALIZED:
+                addInstruction(PushConstant.pushUninitialized);
                 return;
             case Token.THIS:
                 addInstruction(This.instance);
@@ -1749,6 +1753,7 @@ public class Compiler<T extends ScriptOrFn<T>> {
             case Token.STRING:
             case Token.NULL:
             case Token.UNDEFINED:
+            case Token.UNINITIALIZED:
             case Token.TRUE:
             case Token.FALSE:
             case Token.THIS:
@@ -1777,6 +1782,8 @@ public class Compiler<T extends ScriptOrFn<T>> {
                 return NullOperand.instance;
             case Token.UNDEFINED:
                 return UndefinedOperand.instance;
+            case Token.UNINITIALIZED:
+                return UninitializedOperand.instance;
             case Token.TRUE:
                 return BooleanOperand.TRUE;
             case Token.FALSE:
@@ -1826,6 +1833,8 @@ public class Compiler<T extends ScriptOrFn<T>> {
                 return NullOperand.instance;
             case Token.UNDEFINED:
                 return UndefinedOperand.instance;
+            case Token.UNINITIALIZED:
+                return UninitializedOperand.instance;
             case Token.TRUE:
                 return BooleanOperand.TRUE;
             case Token.FALSE:
@@ -1865,6 +1874,8 @@ public class Compiler<T extends ScriptOrFn<T>> {
                 return NullOperand.instance;
             case Token.UNDEFINED:
                 return UndefinedOperand.instance;
+            case Token.UNINITIALIZED:
+                return UninitializedOperand.instance;
             case Token.TRUE:
                 return BooleanOperand.TRUE;
             case Token.FALSE:
