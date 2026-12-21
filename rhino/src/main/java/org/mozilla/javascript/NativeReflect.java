@@ -137,10 +137,7 @@ final class NativeReflect extends ScriptableObject {
             throw ScriptRuntime.typeErrorById(
                     "msg.arg.not.object", ScriptRuntime.typeof(argumentsList));
         }
-        Object[] callArgs =
-                AbstractEcmaObjectOperations.createListFromArrayLike(
-                                cx, (Scriptable) argumentsList, element -> true, "")
-                        .toArray();
+        Object[] callArgs = ScriptRuntime.getArrayElements(cx, (Scriptable) argumentsList);
 
         return target.construct(cx, newTarget, s, callArgs);
     }

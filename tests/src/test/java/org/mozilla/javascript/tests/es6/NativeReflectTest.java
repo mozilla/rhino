@@ -287,6 +287,15 @@ public class NativeReflectTest {
         Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError calls:0", js);
     }
 
+    @Test
+    public void constructPreservesUndefinedArguments() {
+        String js =
+                "function D(a = 'dflt') { this.a = a; }\n"
+                        + "Reflect.construct(D, [undefined]).a + ',' + Reflect.construct(D, [,]).a"
+                        + " + ',' + Reflect.construct(Date, [undefined]).getTime();";
+        Utils.assertWithAllModes_ES6("dflt,dflt,NaN", js);
+    }
+
     /**
      * `Reflect.construct` without an explicit target sets `new.target` to the constructor called.
      */
