@@ -82,7 +82,7 @@ public final class NativeSymbol extends ScriptableObject {
     private static SymbolKey getSymbol(Object thisObj) {
         return thisObj instanceof SymbolKey
                 ? (SymbolKey) thisObj
-                : (LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class)).key;
+                : LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class).key;
     }
 
     private static NativeSymbol getSelf(Object thisObj) {

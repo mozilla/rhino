@@ -425,14 +425,10 @@ final class NativeString extends ScriptableObject {
         return cx.newArray(s, substrings.toArray());
     }
 
-    private static NativeString realThis(Object thisObj) {
-        return LambdaConstructor.convertThisObject(thisObj, NativeString.class);
-    }
-
     private static CharSequence realCharSeq(Object thisObj) {
         return thisObj instanceof CharSequence
                 ? (CharSequence) thisObj
-                : (LambdaConstructor.convertThisObject(thisObj, NativeString.class)).string;
+                : LambdaConstructor.convertThisObject(thisObj, NativeString.class).string;
     }
 
     private static Object js_iterator(
