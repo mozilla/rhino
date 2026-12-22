@@ -207,6 +207,10 @@ public class InterpreterV2 extends AInterpreter<CallFrameV2, CompilerData<?>> {
                 && generatorState.operation == NativeGenerator.GENERATOR_CLOSE
                 && throwable == generatorState.value) {
             exState = EX_FINALLY_STATE;
+        } else if (throwable instanceof NativeGenerator.GeneratorClosedException) {
+            // generator.return() of an ES6 generator, rethrown at the end of a finally
+            // block that yielded; only finally blocks may run
+            exState = EX_FINALLY_STATE;
         } else if (throwable instanceof JavaScriptException) {
             exState = EX_CATCH_STATE;
         } else if (throwable instanceof EcmaError) {
@@ -475,7 +479,14 @@ public class InterpreterV2 extends AInterpreter<CallFrameV2, CompilerData<?>> {
             GeneratorState generatorState = new GeneratorState(operation, value);
             if (operation == NativeGenerator.GENERATOR_CLOSE) {
                 try {
-                    return interpret(cx, activeFrame, generatorState);
+                    Object result = interpret(cx, activeFrame, generatorState);
+                    if (generatorState.returnedException != null
+                            && frame.fnOrScript.getDescriptor().isES6Generator()) {
+                        // a return statement inside of a finally block
+                        throw generatorState.returnedException;
+                    }
+                    // a yield inside of a finally block suspends an ES6 generator
+                    return result;
                 } catch (NativeGenerator.GeneratorClosedException e) {
                     // Re-throw GeneratorClosedException so ES6Generator can catch and complete
                     throw e;

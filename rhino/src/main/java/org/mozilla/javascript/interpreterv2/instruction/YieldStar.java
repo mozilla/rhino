@@ -29,8 +29,10 @@ public class YieldStar extends Instruction {
     }
 
     private void freezeGenerator(Context cx, CallFrameV2 frame, GeneratorState generatorState) {
-        if (generatorState.operation == NativeGenerator.GENERATOR_CLOSE) {
-            // Error: no yields when generator is closing
+        if (generatorState.operation == NativeGenerator.GENERATOR_CLOSE
+                && !frame.fnOrScript.getDescriptor().isES6Generator()) {
+            // Error: no yields when a (legacy) generator is closing; an ES6 generator may
+            // yield inside of a finally block during generator.return()
             throw ScriptRuntime.typeErrorById("msg.yield.closing");
         }
         // return to our caller (which should be a method of NativeGenerator)
