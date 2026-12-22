@@ -142,6 +142,7 @@ class Optimizer {
                     Node child = n.getFirstChild();
                     if (child.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
                         // Don't optimize super.prop++ and related
+                        rewriteForNumberVariables(child, NoType);
                         return NoType;
                     }
                     int type = rewriteForNumberVariables(child, NumberType);
@@ -343,7 +344,11 @@ class Optimizer {
                     }
                     int indexType = rewriteForNumberVariables(arrayIndex, NumberType);
                     if (indexType == NumberType) {
-                        if (!convertParameter(arrayIndex)) {
+                        if (n.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
+                            Node toObject = new Node(Token.TO_OBJECT);
+                            n.replaceChild(arrayIndex, toObject);
+                            toObject.addChildToFront(arrayIndex);
+                        } else if (!convertParameter(arrayIndex)) {
                             // setting the ISNUMBER_PROP signals the codegen
                             // to use the OptRuntime.setObjectIndex that takes
                             // a double index
@@ -372,7 +377,9 @@ class Optimizer {
                     }
                     int indexType = rewriteForNumberVariables(arrayIndex, NumberType);
                     if (indexType == NumberType) {
-                        if (!convertParameter(arrayIndex)) {
+                        if (n.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
+                            n.replaceChild(arrayIndex, new Node(Token.TO_OBJECT, arrayIndex));
+                        } else if (!convertParameter(arrayIndex)) {
                             // setting the ISNUMBER_PROP signals the codegen
                             // to use the OptRuntime.getObjectIndex that takes
                             // a double index
