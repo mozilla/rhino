@@ -297,6 +297,9 @@ public final class ES6Generator extends ScriptableObject {
                 throw jse;
             }
         } catch (RhinoException re) {
+            // an error thrown by the runtime (e.g. a TypeError) completes the generator like an
+            // exception thrown by the script
+            state = State.COMPLETED;
             lineNumber = re.lineNumber();
             lineSource = re.lineSource();
             throw re;
