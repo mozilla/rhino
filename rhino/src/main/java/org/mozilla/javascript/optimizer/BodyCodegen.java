@@ -643,11 +643,8 @@ class BodyCodegen {
             cfw.markLabel(strictnessAreaEndLabel);
             int strictnessHandler = cfw.acquireLabel();
             cfw.markHandler(strictnessHandler);
-            short exceptionObject = getNewWordLocal();
-            cfw.addAStore(exceptionObject);
+            // The exception stays on the stack across the call
             generateFunctionStrictnessExit();
-            cfw.addALoad(exceptionObject);
-            releaseWordLocal(exceptionObject);
             cfw.add(ByteCode.ATHROW);
             cfw.addExceptionHandler(
                     strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler, null);
