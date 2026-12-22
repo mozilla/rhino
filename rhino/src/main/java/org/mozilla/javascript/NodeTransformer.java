@@ -515,10 +515,18 @@ public class NodeTransformer {
 
                 case Token.OBJECTLIT:
                     {
+                        // computed keys are not children but in OBJECT_IDS_PROP; spread entries
+                        // are there as well, but they are also children and therefore
+                        // transformed below (transforming them twice would e.g. register a
+                        // yield inside of a spread twice as resumption point)
                         Object[] propertyIds = (Object[]) node.getProp(Node.OBJECT_IDS_PROP);
                         if (propertyIds != null) {
                             for (Object propertyId : propertyIds) {
-                                if (!(propertyId instanceof Node)) continue;
+                                if (!(propertyId instanceof Node)
+                                        || ((Node) propertyId).getType()
+                                                != Token.COMPUTED_PROPERTY) {
+                                    continue;
+                                }
                                 transformCompilationUnit_r(
                                         tree,
                                         (Node) propertyId,

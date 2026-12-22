@@ -3438,12 +3438,9 @@ public class Parser {
                     // Quick fix to handle scenario like f1(a,); but not f1(a,b
                     break;
                 }
-                // since ES6 a yield expression is an AssignmentExpression; the class compiler
-                // does not support a yield inside of the arguments of a call (the operand stack
-                // is not empty), it is only supported in interpreted mode
+                // since ES6 a yield expression is an AssignmentExpression
                 if (peekToken() == Token.YIELD
-                        && (compilerEnv.getLanguageVersion() < Context.VERSION_ES6
-                                || !compilerEnv.isInterpretedMode())) {
+                        && compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
                     reportError("msg.yield.parenthesized");
                 }
                 AstNode en = assignExpr();

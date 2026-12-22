@@ -7,7 +7,6 @@ import static org.mozilla.classfile.ClassFileWriter.ACC_STATIC;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -1109,7 +1108,10 @@ class BodyCodegen {
                         // target ended up in the same (possibly split) generated class.
                         if (target != null
                                 && cfw.getClassName()
-                                        .equals(codegen.getClassNameForNode(target.fnode))) {
+                                        .equals(codegen.getClassNameForNode(target.fnode))
+                                && !argumentsContainYield(child.getNext())) {
+                            // the arguments are generated twice (fast and slow path), this does
+                            // not work for a yield (a yield point can only be generated once)
                             visitOptimizedCall(node, target, type, child);
                         } else if (type == Token.CALL) {
                             visitStandardCall(node, child);
@@ -1126,7 +1128,7 @@ class BodyCodegen {
                 generateFunctionAndThisObj(child, node);
                 // stack: ... functionObj thisObj
                 child = child.getNext();
-                generateCallArgArray(node, child, false);
+                generateCallArgArray(node, child, false, CALLABLE_TYPE, SCRIPTABLE_TYPE);
                 cfw.addALoad(contextLocal);
                 addScriptRuntimeInvoke(
                         "callRef",
@@ -1880,12 +1882,35 @@ class BodyCodegen {
                         + ")Lorg/mozilla/javascript/Ref;");
     }
 
-    // Descend down the tree and return the first child that represents a yield
-    // point, or null.
-    private Node findNestedYield(Node node) {
+    /**
+     * Descends down the tree and returns the first node that represents a yield point, or null.
+     * Computed property keys of object literals are not children (they are stored in {@link
+     * Node#OBJECT_IDS_PROP}), they are searched as well.
+     */
+    private static Node findNestedYield(Node node) {
+        if (node.getType() == Token.OBJECTLIT) {
+            Object[] ids = (Object[]) node.getProp(Node.OBJECT_IDS_PROP);
+            if (ids != null) {
+                for (Object id : ids) {
+                    if (id instanceof Node && ((Node) id).getType() == Token.COMPUTED_PROPERTY) {
+                        Node computedProperty = (Node) id;
+                        Node key = computedProperty.getFirstChild();
+                        if (key != null) {
+                            if (isYield(key)) {
+                                return key;
+                            }
+                            Node nested = findNestedYield(key);
+                            if (nested != null) {
+                                return nested;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Node child = node.getFirstChild();
         while (child != null) {
-            if ((child.getType() == Token.YIELD) || (child.getType() == Token.YIELD_STAR)) {
+            if (isYield(child)) {
                 return child;
             }
             Node grandchild = findNestedYield(child);
@@ -1897,61 +1922,16 @@ class BodyCodegen {
         return null;
     }
 
-    private void generateYieldPoint(Node node, boolean exprContext) {
-        if (unnestedYields.containsKey(node)) {
-            // Yield was previously moved up via the "nestedYield" code below.
-            if (exprContext) {
-                String name = unnestedYields.get(node);
-                cfw.addALoad(variableObjectLocal);
-                cfw.addALoad(contextLocal);
-                addDynamicInvoke("NAME:GET:" + name, Signatures.NAME_GET);
-            }
-            return;
-        }
-
-        final Node nestedYield = findNestedYield(node);
-        if (nestedYield != null) {
-            // There is another "yield" nested below this one. Pull it up,
-            // execute it now, and assign its result to a uniquely-named constant.
-            // This is necessary because the recursive code to generate bytecode can't
-            // handle a yield that uses the result of a nested yield.
-            // Otherwise, expressions like "return yield(yield x)" return the wrong result.
-            generateYieldPoint(nestedYield, true);
-
-            final String nn = "__nested__yield__" + unnestedYieldCount;
-            unnestedYieldCount++;
-            cfw.addALoad(variableObjectLocal);
-            cfw.add(ByteCode.SWAP);
-            cfw.addALoad(contextLocal);
-            cfw.addALoad(variableObjectLocal);
-            addDynamicInvoke("NAME:SET:" + nn, Signatures.NAME_SET);
-            cfw.add(ByteCode.POP);
-
-            unnestedYields.put(nestedYield, nn);
-        }
-
-        // Now keep on as normal. When we encounter the nested yield, we will replace it
-        // with a lookup of the constant.
-        generateLocalYieldPoint(node, exprContext);
+    private static boolean isYield(Node node) {
+        return node.getType() == Token.YIELD || node.getType() == Token.YIELD_STAR;
     }
 
-    private void generateLocalYieldPoint(Node node, boolean exprContext) {
-
-        // save stack state from the top to the bottom
-        final int top = cfw.getStackTop();
-        maxStack = maxStack > top ? maxStack : top;
-        if (top != 0) {
-            generateGetGeneratorStackState();
-            for (int i = 0; i < top; i++) {
-                cfw.add(ByteCode.DUP_X1);
-                cfw.add(ByteCode.SWAP);
-                cfw.addLoadConstant(i);
-                cfw.add(ByteCode.SWAP);
-                cfw.add(ByteCode.AASTORE);
-            }
-            // pop the array object
-            cfw.add(ByteCode.POP);
-        }
+    private void generateYieldPoint(Node node, boolean exprContext) {
+        // The argument of the yield is evaluated first; it may contain other yields, each of
+        // them saves and restores the stack itself. Only after that, the stack below the
+        // argument is saved. This keeps the evaluation order (e.g. 'yield f(a(), yield b)'
+        // calls a() before the inner yield) and nested yields do not overwrite the saved
+        // stack of the outer one.
 
         // generate the yield argument
         Node child = node.getFirstChild();
@@ -1968,6 +1948,26 @@ class BodyCodegen {
                     "org/mozilla/javascript/ES6Generator$YieldStarResult",
                     "<init>",
                     "(Ljava/lang/Object;)V");
+        }
+
+        // save the stack below the argument from the top to the bottom
+        final int top = cfw.getStackTop() - 1;
+        maxStack = maxStack > top ? maxStack : top;
+        if (top != 0) {
+            short argLocal = getNewWordLocal();
+            cfw.addAStore(argLocal);
+            generateGetGeneratorStackState();
+            for (int i = 0; i < top; i++) {
+                cfw.add(ByteCode.DUP_X1);
+                cfw.add(ByteCode.SWAP);
+                cfw.addLoadConstant(i);
+                cfw.add(ByteCode.SWAP);
+                cfw.add(ByteCode.AASTORE);
+            }
+            // pop the array object
+            cfw.add(ByteCode.POP);
+            cfw.addALoad(argLocal);
+            releaseWordLocal(argLocal);
         }
 
         // change the resumption state
@@ -2107,6 +2107,10 @@ class BodyCodegen {
                 "(Lorg/mozilla/javascript/VarScope;" + ")Lorg/mozilla/javascript/VarScope;");
         cfw.add(ByteCode.DUP);
         cfw.addAStore(variableObjectLocal);
+        // mark the local as used before the initializers are evaluated: in a generator an
+        // initializer may contain a yield, the new scope has to be saved and restored with
+        // the live locals (e.g. 'var {a, b} = yield 1')
+        incReferenceWordLocal(variableObjectLocal);
         int i = 0;
         while (child != null) {
             String id = (String) properties[i];
@@ -2136,8 +2140,6 @@ class BodyCodegen {
             i++;
         }
         cfw.add(ByteCode.POP);
-
-        incReferenceWordLocal(variableObjectLocal);
     }
 
     private void visitFunction(OptFunctionNode ofn, int functionType) {
@@ -2425,6 +2427,11 @@ class BodyCodegen {
                     "([I)V");
         }
 
+        if (isGenerator) {
+            visitArrayLiteralElementsInGenerator(node, child, skipIndexes, sourcePositions);
+            child = null;
+        }
+
         // Process each element
         int childIdx = 0;
         while (child != null) {
@@ -2497,6 +2504,58 @@ class BodyCodegen {
                         + ")Lorg/mozilla/javascript/Scriptable;");
     }
 
+    /**
+     * Generator version of the element processing of {@link #visitArrayLiteralWithSpread}. An
+     * element may contain a yield; a yield saves and restores the stack as objects, so the
+     * NewLiteralStorage is kept in a local (instead of on the stack) and cast before each use, like
+     * in {@link #addLoadProperties}.
+     */
+    private void visitArrayLiteralElementsInGenerator(
+            Node node, Node child, int[] skipIndexes, int[] sourcePositions) {
+        // stack: [store]
+        short storeLocal = getNewWordLocal();
+        cfw.addAStore(storeLocal);
+        int childIdx = 0;
+        while (child != null) {
+            if (child.getType() == Token.DOTDOTDOT) {
+                generateExpression(child.getFirstChild(), node); // stack: [sourceObj]
+                cfw.addALoad(storeLocal);
+                cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NewLiteralStorage");
+                cfw.add(ByteCode.SWAP); // stack: [store, sourceObj]
+                cfw.addALoad(contextLocal);
+                cfw.add(ByteCode.SWAP); // stack: [store, context, sourceObj]
+                cfw.addALoad(variableObjectLocal);
+                cfw.add(ByteCode.SWAP); // stack: [store, context, scope, sourceObj]
+                cfw.addLoadConstant(skipIndexes != null ? sourcePositions[childIdx] : 0);
+                cfw.addInvoke(
+                        ByteCode.INVOKEVIRTUAL,
+                        "org/mozilla/javascript/NewLiteralStorage",
+                        "spread",
+                        "(Lorg/mozilla/javascript/Context;"
+                                + "Lorg/mozilla/javascript/VarScope;"
+                                + "Ljava/lang/Object;"
+                                + "I"
+                                + ")V"); // stack: []
+            } else {
+                generateExpression(child, node); // stack: [value]
+                cfw.addALoad(storeLocal);
+                cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NewLiteralStorage");
+                cfw.add(ByteCode.SWAP); // stack: [store, value]
+                cfw.addInvoke(
+                        ByteCode.INVOKEVIRTUAL,
+                        "org/mozilla/javascript/NewLiteralStorage",
+                        "pushValue",
+                        "(Ljava/lang/Object;)V"); // stack: []
+            }
+            child = child.getNext();
+            childIdx++;
+        }
+        cfw.addALoad(storeLocal);
+        cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NewLiteralStorage");
+        releaseWordLocal(storeLocal);
+        // stack: [store]
+    }
+
     /** load two arrays with property ids and values */
     private void addLoadProperties(Node node, Node child, Object[] properties, int count) {
         cfw.addALoad(contextLocal);
@@ -2531,10 +2590,13 @@ class BodyCodegen {
 
             for (int i = 0; i < count; ++i) {
                 if (child.getType() == Token.DOTDOTDOT) {
-                    cfw.addALoad(contextLocal); // stack: [context]
-                    cfw.addALoad(variableObjectLocal); // stack: [context, scope]
-                    generateExpression(
-                            child.getFirstChild(), node); // stack: [context, scope, sourceObj]
+                    // the source may contain a yield; evaluate it first, the stack must not
+                    // contain the context and the scope (these are not objects after a yield)
+                    generateExpression(child.getFirstChild(), node); // stack: [sourceObj]
+                    cfw.addALoad(contextLocal); // stack: [sourceObj, context]
+                    cfw.add(ByteCode.SWAP); // stack: [context, sourceObj]
+                    cfw.addALoad(variableObjectLocal); // stack: [context, sourceObj, scope]
+                    cfw.add(ByteCode.SWAP); // stack: [context, scope, sourceObj]
                     cfw.addALoad(local); // stack: [context, scope, sourceObj, store]
                     cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NewLiteralStorage");
                     cfw.add(ByteCode.SWAP); // stack: [context, scope, store, sourceObj]
@@ -2759,7 +2821,7 @@ class BodyCodegen {
         cfw.addALoad(contextLocal);
         generateExpression(child, node);
         child = child.getNext();
-        generateCallArgArray(node, child, false);
+        generateCallArgArray(node, child, false, CONTEXT_TYPE, OBJECT_TYPE);
         cfw.addALoad(variableObjectLocal);
         cfw.addPush(specialType);
 
@@ -2778,7 +2840,7 @@ class BodyCodegen {
         generateFunctionAndThisObj(child, node);
         // stack: ... cx functionObj thisObj
         child = child.getNext();
-        generateCallArgArray(node, child, false);
+        generateCallArgArray(node, child, false, CONTEXT_TYPE, CALLABLE_TYPE, SCRIPTABLE_TYPE);
         cfw.addALoad(variableObjectLocal);
         cfw.addALoad(thisObjLocal);
         cfw.addPush(specialType);
@@ -2822,7 +2884,7 @@ class BodyCodegen {
         // stack: ... cx functionObj thisObj
 
         child = child.getNext();
-        generateCallArgArray(node, child, false);
+        generateCallArgArray(node, child, false, CONTEXT_TYPE, CALLABLE_TYPE, SCRIPTABLE_TYPE);
         cfw.addALoad(variableObjectLocal);
         cfw.addALoad(thisObjLocal);
         cfw.addPush(specialType);
@@ -2874,7 +2936,7 @@ class BodyCodegen {
 
         // We have to process the args now, and not later, because
         // that's what ECMAScript requires
-        generateCallArgArray(node, firstArgChild, false);
+        generateCallArgArray(node, firstArgChild, false, LOOKUP_RESULT_TYPE);
         cfw.addAStore(argsLocal);
 
         if (node.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
@@ -2932,7 +2994,7 @@ class BodyCodegen {
         cfw.addALoad(contextLocal);
         cfw.addALoad(variableObjectLocal);
         // stack: ... functionObj cx scope
-        generateCallArgArray(node, firstArgChild, false);
+        generateCallArgArray(node, firstArgChild, false, OBJECT_TYPE, CONTEXT_TYPE, SCOPE_TYPE);
         addScriptRuntimeInvoke(
                 "newObject",
                 "(Ljava/lang/Object;"
@@ -3122,7 +3184,18 @@ class BodyCodegen {
         cfw.markLabel(beyond);
     }
 
-    private void generateCallArgArray(Node node, Node argChild, boolean directCall) {
+    /**
+     * Generates the array of arguments of a call.
+     *
+     * @param stackTypes the types of the values on the stack below the array (bottom to top) that
+     *     are used by the call; when compiling a generator an argument may contain a yield, the
+     *     yield saves and restores the stack as objects, so these values have to be cast to their
+     *     types again
+     */
+    private void generateCallArgArray(
+            Node node, Node argChild, boolean directCall, String... stackTypes) {
+        final boolean castStackAfterYield =
+                isGenerator && stackTypes.length > 0 && argumentsContainYield(argChild);
         int argCount = countArguments(argChild);
         // load array object to set arguments
         if (argCount == 1 && itsOneArgArray >= 0) {
@@ -3177,6 +3250,48 @@ class BodyCodegen {
 
             argChild = argChild.getNext();
         }
+
+        if (castStackAfterYield) {
+            restoreStackTypes(stackTypes);
+        }
+    }
+
+    /** Returns true if one of the arguments (or something nested inside) is a yield. */
+    private boolean argumentsContainYield(Node firstArgChild) {
+        if (!isGenerator) {
+            return false;
+        }
+        for (Node arg = firstArgChild; arg != null; arg = arg.getNext()) {
+            if (isYield(arg) || findNestedYield(arg) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A yield point saves the stack into an object array and restores it from there; afterwards all
+     * values on the stack are objects. Casts the values below the top of the stack (the argument
+     * array) to the given types (bottom to top) again.
+     */
+    private void restoreStackTypes(String... types) {
+        // stack: ... value_0 ... value_n-1 args
+        short argsArrayLocal = getNewWordLocal();
+        cfw.addAStore(argsArrayLocal);
+        short[] valueLocals = new short[types.length];
+        for (int i = types.length - 1; i >= 0; i--) {
+            valueLocals[i] = getNewWordLocal();
+            cfw.addAStore(valueLocals[i]);
+        }
+        for (int i = 0; i < types.length; i++) {
+            cfw.addALoad(valueLocals[i]);
+            if (!OBJECT_TYPE.equals(types[i])) {
+                cfw.add(ByteCode.CHECKCAST, types[i]);
+            }
+            releaseWordLocal(valueLocals[i]);
+        }
+        cfw.addALoad(argsArrayLocal);
+        releaseWordLocal(argsArrayLocal);
     }
 
     /**
@@ -5092,6 +5207,14 @@ class BodyCodegen {
     static final int GENERATOR_START = 0;
     static final int GENERATOR_YIELD_START = 1;
 
+    private static final String OBJECT_TYPE = "java/lang/Object";
+    private static final String CONTEXT_TYPE = "org/mozilla/javascript/Context";
+    private static final String SCOPE_TYPE = "org/mozilla/javascript/VarScope";
+    private static final String CALLABLE_TYPE = "org/mozilla/javascript/Callable";
+    private static final String SCRIPTABLE_TYPE = "org/mozilla/javascript/Scriptable";
+    private static final String LOOKUP_RESULT_TYPE =
+            "org/mozilla/javascript/ScriptRuntime$LookupResult";
+
     ClassFileWriter cfw;
     Codegen codegen;
     CompilerEnvirons compilerEnv;
@@ -5147,7 +5270,4 @@ class BodyCodegen {
         public List<Integer> jsrPoints = new ArrayList<>();
         public int tableLabel = 0;
     }
-
-    private int unnestedYieldCount = 0;
-    private IdentityHashMap<Node, String> unnestedYields = new IdentityHashMap<>();
 }
