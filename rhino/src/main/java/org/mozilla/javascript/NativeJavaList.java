@@ -83,10 +83,9 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
 
     @Override
     public boolean delete(int index) {
-        if (!isWithValidIndex(index)) {
-            return false;
+        if (isWithValidIndex(index)) {
+            list.remove(index);
         }
-        list.remove(index);
         return true;
     }
 
@@ -208,11 +207,12 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
     }
 
     @Override
-    public Object pop() {
+    public Object pop(Context cx) {
         if (list.size() == 0) {
             return Undefined.instance;
         }
-        return list.remove(list.size() - 1);
+        var res = list.remove(list.size() - 1);
+        return cx.getWrapFactory().wrap(cx, parent, res, elementType);
     }
 
     @Override
@@ -226,11 +226,12 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
     }
 
     @Override
-    public Object shift() {
+    public Object shift(Context cx) {
         if (list.size() == 0) {
             return Undefined.instance;
         }
-        return list.remove(0);
+        var res = list.remove(0);
+        return cx.getWrapFactory().wrap(cx, parent, res, elementType);
     }
 
     @Override
@@ -244,7 +245,8 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
     }
 
     @Override
-    public ArrayList<Object> splice(int offset, int deleteCount, int argsOffset, Object... args) {
+    public ArrayList<Object> splice(
+            Context cx, int offset, int deleteCount, int argsOffset, Object... args) {
         int argsCount = args.length - argsOffset;
         Object[] javaValues = new Object[argsCount];
         var res = new ArrayList<Object>();
@@ -253,13 +255,19 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
         }
         if (deleteCount == argsCount && offset + argsCount <= list.size()) {
             for (int i = 0; i < javaValues.length; i++) {
-                res.add(list.set(offset + i, javaValues[i]));
+                res.add(
+                        cx.getWrapFactory()
+                                .wrap(
+                                        cx,
+                                        parent,
+                                        list.set(offset + i, javaValues[i]),
+                                        elementType));
             }
             return res;
         } else {
             for (int i = 0; i < deleteCount; i++) {
                 try {
-                    res.add(list.remove(offset));
+                    res.add(cx.getWrapFactory().wrap(cx, parent, list.remove(offset), elementType));
                 } catch (IndexOutOfBoundsException e) {
                     break;
                 }

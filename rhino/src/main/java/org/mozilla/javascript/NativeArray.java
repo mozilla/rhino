@@ -1406,7 +1406,7 @@ public class NativeArray extends ScriptableObject implements List {
                 return result == NOT_FOUND ? Undefined.instance : result;
             }
         } else if (o instanceof CustomIndexObject cio) {
-            return cio.pop();
+            return cio.pop(cx);
         }
 
         long length = getLengthProperty(cx, o);
@@ -1455,7 +1455,7 @@ public class NativeArray extends ScriptableObject implements List {
                 return result == NOT_FOUND ? Undefined.instance : result;
             }
         } else if (o instanceof CustomIndexObject cio) {
-            return cio.shift();
+            return cio.shift(cx);
         }
         Object result;
         long length = getLengthProperty(cx, o);
@@ -1612,7 +1612,7 @@ public class NativeArray extends ScriptableObject implements List {
 
         if (o instanceof CustomIndexObject cio) {
             var deleted =
-                    cio.splice((int) begin, (int) actualDeleteCount, args.length - argc, args);
+                    cio.splice(cx, (int) begin, (int) actualDeleteCount, args.length - argc, args);
             for (int i = 0; i < deleted.size(); i++) {
                 ArrayLikeAbstractOperations.defineElem(
                         cx, (ScriptableObject) result, i, deleted.get(i));

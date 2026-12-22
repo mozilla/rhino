@@ -9,8 +9,11 @@ package org.mozilla.javascript.tests;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -353,6 +356,120 @@ public class NativeJavaListTest {
         assertEquals(
                 "b", runScriptAsString("Array.prototype.splice.call(value, 1, 1, 'x', 'y')", list));
         assertEquals(List.of("a", "x", "y", "c"), list);
+    }
+
+    private static List<Object> mixedList() {
+        return new ArrayList<>(
+                Arrays.asList(
+                        "str",
+                        Integer.valueOf(7),
+                        Double.valueOf(2.5),
+                        Boolean.TRUE,
+                        null,
+                        new StringBuilder("sb"),
+                        new ArrayList<>(List.of("n1", "n2")),
+                        new HashMap<>(Map.of("k", "v"))));
+    }
+
+    private static final String SAME_AS =
+            "function same(a, b) {"
+                    + "  if (typeof a !== typeof b) return false;"
+                    + "  if (a === null || b === null) return a === b;"
+                    + "  if (String(a) !== String(b)) return false;"
+                    + "  if (typeof a === 'object' && a.getClass && b.getClass)"
+                    + "    return a.getClass().getName() === b.getClass().getName();"
+                    + "  return true;"
+                    + "}";
+
+    @Test
+    public void popReturnsSameWrappingAsIndexedGet() {
+        int size = mixedList().size();
+        for (int i = size - 1; i >= 0; i--) {
+            List<Object> list = mixedList();
+            list.subList(i + 1, size).clear();
+            assertEquals(
+                    "true",
+                    runScriptAsString(
+                            SAME_AS
+                                    + "var g = value[value.length - 1];"
+                                    + "var r = Array.prototype.pop.call(value);"
+                                    + "String(same(g, r))",
+                            list),
+                    "index " + i);
+            assertEquals(i, list.size());
+        }
+    }
+
+    @Test
+    public void shiftReturnsSameWrappingAsIndexedGet() {
+        List<Object> list = mixedList();
+        int size = list.size();
+        for (int i = 0; i < size; i++) {
+            assertEquals(
+                    "true",
+                    runScriptAsString(
+                            SAME_AS
+                                    + "var g = value[0];"
+                                    + "var r = Array.prototype.shift.call(value);"
+                                    + "String(same(g, r))",
+                            list),
+                    "index " + i);
+        }
+        assertTrue(list.isEmpty());
+    }
+
+    @Test
+    public void spliceReturnsSameWrappingAsIndexedGet() {
+        List<Object> list = mixedList();
+        int size = list.size();
+        assertEquals(
+                "true",
+                runScriptAsString(
+                        SAME_AS
+                                + "var g = [];"
+                                + "for (var i = 0; i < value.length; i++) g.push(value[i]);"
+                                + "var r = Array.prototype.splice.call(value, 0, value.length);"
+                                + "var ok = r.length === g.length;"
+                                + "for (var i = 0; i < g.length; i++) ok = ok && same(g[i], r[i]);"
+                                + "String(ok)",
+                        list));
+        assertTrue(list.isEmpty());
+        assertEquals(size, mixedList().size());
+    }
+
+    @Test
+    public void spliceReplaceReturnsSameWrappingAsIndexedGet() {
+        List<Object> list = mixedList();
+        assertEquals(
+                "true",
+                runScriptAsString(
+                        SAME_AS
+                                + "var g = [];"
+                                + "for (var i = 1; i < 7; i++) g.push(value[i]);"
+                                + "var r = Array.prototype.splice.call("
+                                + "  value, 1, 6, 'a', 'b', 'c', 'd', 'e', 'f');"
+                                + "var ok = r.length === g.length;"
+                                + "for (var i = 0; i < g.length; i++) ok = ok && same(g[i], r[i]);"
+                                + "String(ok)",
+                        list));
+        assertEquals(List.of("a", "b", "c", "d", "e", "f"), list.subList(1, 7));
+    }
+
+    @Test
+    public void spliceRemoveSomeReturnsSameWrappingAsIndexedGet() {
+        List<Object> list = mixedList();
+        assertEquals(
+                "true",
+                runScriptAsString(
+                        SAME_AS
+                                + "var g = [value[5], value[6], value[7]];"
+                                + "var r = Array.prototype.splice.call(value, 5, 3, 'x');"
+                                + "var ok = r.length === 3;"
+                                + "for (var i = 0; i < 3; i++) ok = ok && same(g[i], r[i]);"
+                                + "String(ok)",
+                        list));
+        assertEquals(6, list.size());
+        assertEquals("x", list.get(5));
     }
 
     private int runScriptAsInt(String scriptSourceText, Object value) {

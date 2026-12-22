@@ -4,13 +4,14 @@ import java.util.ArrayList;
 
 interface CustomIndexObject {
 
-    Object pop();
+    Object pop(Context cx);
 
     Object push(Object... values);
 
-    Object shift();
+    Object shift(Context cx);
 
     Object unshift(Object... values);
 
-    ArrayList<Object> splice(int offset, int deleteCount, int argsOffset, Object... args);
+    ArrayList<Object> splice(
+            Context cx, int offset, int deleteCount, int argsOffset, Object... args);
 }
