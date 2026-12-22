@@ -15,11 +15,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * This is an implementation of the standard "Symbol" type that implements all of its weird
- * properties. One of them is that some objects can have an "internal data slot" that makes them a
- * Symbol and others cannot.
+ * This is the boxed form of a symbol: the object created by {@code Object(sym)}, which has the
+ * properties of the standard "Symbol" prototype. The symbol value itself is a {@link SymbolKey}.
  */
-public final class NativeSymbol extends ScriptableObject implements Symbol {
+public final class NativeSymbol extends ScriptableObject {
     @Serial private static final long serialVersionUID = -589539749749830003L;
 
     public static final String CLASS_NAME = "Symbol";
@@ -71,11 +70,6 @@ public final class NativeSymbol extends ScriptableObject implements Symbol {
     }
 
     @Override
-    public Symbol.Kind getKind() {
-        return key.getKind();
-    }
-
-    @Override
     public String getClassName() {
         return CLASS_NAME;
     }
@@ -97,7 +91,7 @@ public final class NativeSymbol extends ScriptableObject implements Symbol {
         } else {
             desc = null;
         }
-        return new SymbolKey(desc, Symbol.Kind.REGULAR);
+        return new SymbolKey(desc, SymbolKey.Kind.REGULAR);
     }
 
     private static String js_toString(Context cx, VarScope scope, Object thisObj, Object[] args) {
@@ -119,7 +113,7 @@ public final class NativeSymbol extends ScriptableObject implements Symbol {
                         : ScriptRuntime.toString(Undefined.instance));
 
         Map<String, SymbolKey> table = getGlobalMap();
-        return table.computeIfAbsent(name, (k) -> new SymbolKey(k, Symbol.Kind.REGISTERED));
+        return table.computeIfAbsent(name, (k) -> new SymbolKey(k, SymbolKey.Kind.REGISTERED));
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -142,12 +136,6 @@ public final class NativeSymbol extends ScriptableObject implements Symbol {
     @Override
     public String toString() {
         return key.toString();
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public String getName() {
-        return key.getName();
     }
 
     // Symbol wrapper objects (the result of Object(sym)) are objects, not symbol values: they

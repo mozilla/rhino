@@ -8,7 +8,7 @@ package org.mozilla.javascript.typedarrays;
 
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import java.io.Serial;
 import java.lang.reflect.Array;

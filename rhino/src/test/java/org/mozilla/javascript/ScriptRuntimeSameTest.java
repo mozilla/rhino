@@ -22,7 +22,7 @@ public class ScriptRuntimeSameTest {
 
     private static Stream<Arguments> pairs() {
         NativeObject sharedObject = new NativeObject();
-        SymbolKey sharedSymbol = new SymbolKey(null, Symbol.Kind.REGULAR);
+        SymbolKey sharedSymbol = new SymbolKey(null, SymbolKey.Kind.REGULAR);
         return Stream.of(
                 // All NaNs are the same value, regardless of sign or subtype.
                 Arguments.of(Double.NaN, Double.NaN, true),
@@ -124,7 +124,7 @@ public class ScriptRuntimeSameTest {
                 Arguments.of(sharedObject, sharedObject, true),
                 Arguments.of(new NativeObject(), new NativeObject(), false),
                 Arguments.of(sharedSymbol, sharedSymbol, true),
-                Arguments.of(sharedSymbol, new SymbolKey(null, Symbol.Kind.REGULAR), false),
+                Arguments.of(sharedSymbol, new SymbolKey(null, SymbolKey.Kind.REGULAR), false),
                 Arguments.of(sharedSymbol, "a", false),
                 Arguments.of(sharedSymbol, null, false));
     }

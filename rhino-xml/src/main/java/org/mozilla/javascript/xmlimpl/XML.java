@@ -7,7 +7,7 @@
 package org.mozilla.javascript.xmlimpl;
 
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Context;

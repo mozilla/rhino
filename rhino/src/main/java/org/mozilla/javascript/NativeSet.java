@@ -18,7 +18,7 @@ public class NativeSet extends ScriptableObject {
     private static final String CLASS_NAME = "Set";
     static final String ITERATOR_TAG = "Set Iterator";
 
-    static final SymbolKey GETSIZE = new SymbolKey("[Symbol.getSize]", Symbol.Kind.REGULAR);
+    static final SymbolKey GETSIZE = new SymbolKey("[Symbol.getSize]", SymbolKey.Kind.REGULAR);
 
     private static final ClassDescriptor DESCRIPTOR;
     private static final ClassDescriptor ITER_DESCRIPTOR =

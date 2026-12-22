@@ -532,8 +532,8 @@ public class AbstractEcmaObjectOperations {
     }
 
     private static Object[] symbolsLast(Object[] ids) {
-        // ids are Strings, Integers or Symbols; String and Integer are classes, so these checks
-        // are much cheaper than "instanceof Symbol", which is an interface
+        // ids are Strings, Integers or SymbolKeys; group the symbol keys last without testing
+        // each id for SymbolKey directly
         int symbols = 0;
         for (Object id : ids) {
             if (!(id instanceof String) && !(id instanceof Integer)) {

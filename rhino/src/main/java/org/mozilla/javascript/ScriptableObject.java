@@ -2228,7 +2228,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     protected static ScriptableObject ensureScriptableObjectButNotSymbol(Object arg) {
-        if (arg instanceof Symbol) {
+        if (arg instanceof SymbolKey) {
             throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(arg));
         }
         return ensureScriptableObject(arg);

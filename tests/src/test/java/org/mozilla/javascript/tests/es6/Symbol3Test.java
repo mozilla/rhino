@@ -151,6 +151,25 @@ public class Symbol3Test {
     }
 
     @Test
+    public void proxyWithBoxedSymbol() {
+        // A boxed symbol (Object(sym)) is an object, so it is a valid Proxy target;
+        // a symbol value is not. The proxy itself is distinct from its target.
+        final String code =
+                "let sym = Symbol('x');\n"
+                        + "let wrappedSym = Object(sym);\n"
+                        + "let p = new Proxy(wrappedSym, {});\n"
+                        + "let res = (p === wrappedSym ? 'same' : 'diff') + ' ' + typeof p;\n"
+                        + "try {\n"
+                        + "  new Proxy(sym, {});\n"
+                        + "  res += ' no-throw';\n"
+                        + "} catch (e) {\n"
+                        + "  res += ' ' + e.name;\n"
+                        + "}\n"
+                        + "res";
+        Utils.assertWithAllModes_ES6("diff object TypeError", code);
+    }
+
+    @Test
     public void boxedSymbolIdentityInWeakCollections() {
         // Each Object(sym) creates a distinct wrapper, so weak collections must compare
         // boxed symbols by identity, not by the symbol they wrap.

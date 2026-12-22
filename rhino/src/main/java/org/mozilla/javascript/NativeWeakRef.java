@@ -78,6 +78,6 @@ public class NativeWeakRef extends ScriptableObject {
 
     static boolean canBeHeldWeakly(Object o) {
         return ScriptRuntime.isObject(o)
-                || (o instanceof Symbol s && s.getKind() != Symbol.Kind.REGISTERED);
+                || (o instanceof SymbolKey s && s.getKind() != SymbolKey.Kind.REGISTERED);
     }
 }

@@ -9,7 +9,7 @@ package org.mozilla.javascript;
 import static org.mozilla.javascript.ScriptableObject.DONTENUM;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 import static org.mozilla.javascript.ScriptableObject.READONLY;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
 import java.io.IOException;
@@ -3131,7 +3131,7 @@ public class ScriptRuntime {
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, ito)) {
             for (Object val : it) {
                 Scriptable sVal = ScriptableObject.ensureScriptable(val);
-                if (sVal instanceof Symbol) {
+                if (sVal instanceof NativeSymbol) {
                     throw ScriptRuntime.typeErrorById(
                             "msg.arg.not.object", ScriptRuntime.typeof(sVal));
                 }
@@ -4470,7 +4470,7 @@ public class ScriptRuntime {
         }
 
         final Scriptable s = (Scriptable) input;
-        // to be backward compatible: getProperty(Scriptable obj, Symbol key)
+        // to be backward compatible: getProperty(Scriptable obj, SymbolKey key)
         // throws if obj is not a SymbolScriptable
         Object exoticToPrim = null;
         if (s instanceof SymbolScriptable) {
@@ -6319,7 +6319,7 @@ public class ScriptRuntime {
      * put in the registry using "for".
      */
     static boolean isUnregisteredSymbol(Object obj) {
-        return obj instanceof SymbolKey sym && sym.getKind() != Symbol.Kind.REGISTERED;
+        return obj instanceof SymbolKey sym && sym.getKind() != SymbolKey.Kind.REGISTERED;
     }
 
     private static RuntimeException errorWithClassName(String msg, Object val) {
