@@ -202,7 +202,7 @@ final class NativeNumber extends ScriptableObject {
         } else if (thisObj instanceof Number) {
             return ((Number) thisObj).doubleValue();
         } else {
-            return (LambdaConstructor.convertThisObject(thisObj, NativeNumber.class)).doubleValue;
+            return LambdaConstructor.convertThisObject(thisObj, NativeNumber.class).doubleValue;
         }
     }
 

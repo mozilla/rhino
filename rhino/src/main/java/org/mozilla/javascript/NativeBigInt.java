@@ -56,14 +56,10 @@ final class NativeBigInt extends ScriptableObject {
         return CLASS_NAME;
     }
 
-    private static NativeBigInt toSelf(Object thisObj) {
-        return LambdaConstructor.convertThisObject(thisObj, NativeBigInt.class);
-    }
-
     private static BigInteger toBigInt(Object thisObj) {
         return thisObj instanceof BigInteger
                 ? (BigInteger) thisObj
-                : (LambdaConstructor.convertThisObject(thisObj, NativeBigInt.class)).bigIntValue;
+                : LambdaConstructor.convertThisObject(thisObj, NativeBigInt.class).bigIntValue;
     }
 
     private static Object js_constructorFunc(
