@@ -718,6 +718,49 @@ public class YieldExpressionTest {
         Utils.assertWithAllModes_ES6("1 a b", code);
     }
 
+    // --- yield*
+
+    @Test
+    public void yieldStarOperandOnNextLine() {
+        // 'yield [no LineTerminator here] *', but the operand may start on the next line
+        String code =
+                "function* inner() { yield 'i1'; yield 'i2'; }\n"
+                        + "function* g() {\n"
+                        + "  yield*\n"
+                        + "  inner();\n"
+                        + "}\n"
+                        + "var r = [];\n"
+                        + "for (var v of g()) r.push(v);\n"
+                        + "r.join();";
+        Utils.assertWithAllModes_ES6("i1,i2", code);
+    }
+
+    @Test
+    public void yieldStarRequiresOperand() {
+        Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { yield*; }");
+    }
+
+    @Test
+    public void yieldStarRequiresOperandBeforeComma() {
+        Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { yield*, 1; }");
+    }
+
+    @Test
+    public void yieldStarRequiresOperandBeforeParen() {
+        Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { f(yield*); }");
+    }
+
+    @Test
+    public void yieldStarRequiresOperandBeforeBrace() {
+        Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { yield* }");
+    }
+
+    @Test
+    public void starOnNextLineIsNotYieldStar() {
+        // 'yield' without operand, followed by '* 1'
+        Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { yield\n* 1; }");
+    }
+
     // --- language versions before ES6 are not changed
 
     @Test

@@ -2397,9 +2397,10 @@ public class Parser {
         int lineno = lineNumber(), column = columnNumber(), pos = ts.tokenBeg, end = ts.tokenEnd;
 
         boolean yieldStar = false;
+        // 'yield [no LineTerminator here] * AssignmentExpression'
         if ((tt == Token.YIELD)
                 && (compilerEnv.getLanguageVersion() >= Context.VERSION_ES6)
-                && (peekToken() == Token.MUL)) {
+                && (peekTokenOrEOL() == Token.MUL)) {
             yieldStar = true;
             consumeToken();
         }
@@ -2410,33 +2411,39 @@ public class Parser {
                 tt == Token.YIELD && compilerEnv.getLanguageVersion() >= Context.VERSION_ES6;
 
         AstNode e = null;
-        // This is ugly, but we don't want to require a semicolon.
-        switch (peekTokenOrEOL()) {
-            case Token.SEMI:
-            case Token.RC:
-            case Token.RB:
-            case Token.RP:
-            case Token.EOF:
-            case Token.EOL:
-            case Token.ERROR:
-                break;
-            case Token.COMMA:
-            case Token.COLON:
-                if (es6Yield) {
+        if (yieldStar) {
+            // the operand of yield* is required; it may start on the next line
+            e = assignExpr();
+            end = getNodeEnd(e);
+        } else {
+            // This is ugly, but we don't want to require a semicolon.
+            switch (peekTokenOrEOL()) {
+                case Token.SEMI:
+                case Token.RC:
+                case Token.RB:
+                case Token.RP:
+                case Token.EOF:
+                case Token.EOL:
+                case Token.ERROR:
                     break;
-                }
-                e = expr(false);
-                end = getNodeEnd(e);
-                break;
-            case Token.YIELD:
-                if (compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
-                    // Take extra care to preserve language compatibility
+                case Token.COMMA:
+                case Token.COLON:
+                    if (es6Yield) {
+                        break;
+                    }
+                    e = expr(false);
+                    end = getNodeEnd(e);
                     break;
-                }
-            // fallthrough
-            default:
-                e = es6Yield ? assignExpr() : expr(false);
-                end = getNodeEnd(e);
+                case Token.YIELD:
+                    if (compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
+                        // Take extra care to preserve language compatibility
+                        break;
+                    }
+                // fallthrough
+                default:
+                    e = es6Yield ? assignExpr() : expr(false);
+                    end = getNodeEnd(e);
+            }
         }
 
         int before = endFlags;
