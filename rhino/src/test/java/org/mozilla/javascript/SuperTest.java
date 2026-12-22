@@ -1470,6 +1470,125 @@ class SuperTest {
     }
 
     @Nested
+    class LocalVariableKey {
+        @Test
+        void readByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 'proto' };
+                    var object = {
+                      [42]: 'obj',
+                      f() { var i = 40; i += 2; return super[i]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void readByNumericLoopVariable() {
+            String script =
+                    """
+                    var proto = { 0: 1, 1: 2, 2: 3 };
+                    var object = {
+                      f() {
+                        var s = 0;
+                        for (var i = 0; i < 3; i++) { s += super[i]; }
+                        return '' + s;
+                      }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("6", script);
+        }
+
+        @Test
+        void writeByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 'proto' };
+                    var object = {
+                      f() { var i = 41; i++; super[i] = 1.5; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();
+                    object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("1.5:proto", script);
+        }
+
+        @Test
+        void compoundAssignByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; super[i] += 1; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();
+                    object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("2:1", script);
+        }
+
+        @Test
+        void prefixIncrementByLocal() {
+            String script =
+                    """
+                    var proto = { p: 1 };
+                    var object = {
+                      p: 42,
+                      f() { var k = 'p'; return ++super[k]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object.p + ':' + proto.p + ':' + Object.keys(object);""";
+            Utils.assertWithAllModes_ES6("2:2:1:p,f", script);
+        }
+
+        @Test
+        void prefixIncrementByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; return ++super[i]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("2:2:1", script);
+        }
+
+        @Test
+        void methodCallByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]() { return 'proto' + this.x; } };
+                    var object = {
+                      x: 1,
+                      f() { var i = 42; return super[i](); }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("proto1", script);
+        }
+
+        @Test
+        void postfixDecrementByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; return super[i]--; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object[42] + ':' + proto[42] + ':' + Object.keys(object);""";
+            Utils.assertWithAllModes_ES6("1:0:1:42,f", script);
+        }
+    }
+
+    @Nested
     class Eval {
         @Test
         void evalInsideMethodCanAccessSuper() {
