@@ -48,11 +48,9 @@ function TestArrayBufferCreation() {
   assertThrows(function() { new ArrayBuffer(-10); }, RangeError);
   assertThrows(function() { new ArrayBuffer(-2.567); }, RangeError);
 
-/* TODO[dslomov]: Reenable the test
   assertThrows(function() {
     var ab1 = new ArrayBuffer(0xFFFFFFFFFFFF)
   }, RangeError);
-*/
 
   var ab = new ArrayBuffer();
   assertSame(0, ab.byteLength);
@@ -66,8 +64,7 @@ function TestByteLengthNotWritable() {
   var ab = new ArrayBuffer(1024);
   assertSame(1024, ab.byteLength);
 
-  // Rhino by default doesn't throw but ignores assignment
-  //assertThrows(function() { "use strict"; ab.byteLength = 42; }, TypeError);
+  assertThrows(function() { "use strict"; ab.byteLength = 42; }, TypeError);
   ab.byteLength = 42;
   assertSame(1024, ab.byteLength);
 }
@@ -300,8 +297,7 @@ function SubarrayTestCase(constructor, item, expectedResultLen, expectedStartInd
                           initialLen, start, end) {
   var a = new constructor(initialLen);
   var s = a.subarray(start, end);
-  // TODO Rhino constructor doesn't seem to be "==="
-  //assertSame(constructor, s.constructor);
+  assertSame(constructor, s.constructor);
   assertSame(expectedResultLen, s.length);
   if (s.length > 0) {
     s[0] = item;
@@ -661,8 +657,6 @@ function TestDataViewConstructor() {
 
 TestDataViewConstructor();
 
-/*
- * Rhino: NO getOwnPropertyDescriptor yet
 function TestDataViewPropertyTypeChecks() {
   var a = new DataView(new ArrayBuffer(10));
   function CheckProperty(name) {
@@ -679,7 +673,6 @@ function TestDataViewPropertyTypeChecks() {
 
 
 TestDataViewPropertyTypeChecks();
-*/
 
 function TestDataViewToStringTag() {
   var a = new DataView(new ArrayBuffer(10));
@@ -695,8 +688,6 @@ function TestDataViewToStringTag() {
 
 // General tests for properties
 
-/*
- * Rhino: No Enumerable yet
 // Test property attribute [[Enumerable]]
 function TestEnumerable(func, obj) {
   function props(x) {
@@ -714,7 +705,6 @@ for(i = 0; i < typedArrayConstructors.length; i++) {
   TestEnumerable(typedArrayConstructors[i]);
 }
 TestEnumerable(DataView, new DataView(new ArrayBuffer()));
-*/
 
 // Test arbitrary properties on ArrayBuffer
 function TestArbitrary(m) {
@@ -735,10 +725,7 @@ TestArbitrary(new DataView(new ArrayBuffer(256)));
 
 
 // Test direct constructor call
-/*
- * Rhino: Not making this check yet
 assertThrows(function() { ArrayBuffer(); }, TypeError);
 assertThrows(function() { DataView(new ArrayBuffer()); }, TypeError);
-*/
 
 "success";
