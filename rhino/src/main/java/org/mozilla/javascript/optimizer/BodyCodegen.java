@@ -3585,9 +3585,9 @@ class BodyCodegen {
         releaseWordLocal(savedVariableObject);
         cfw.markLabel(realEnd);
 
-        if (!isGenerator) {
-            exceptionManager.popExceptionInfo();
-        }
+        // also for generators; otherwise the handlers of an enclosing try statement are
+        // registered at (and removed from) the inner one and never get an exception table entry
+        exceptionManager.popExceptionInfo();
     }
 
     private static final int JAVASCRIPT_EXCEPTION = 0;
