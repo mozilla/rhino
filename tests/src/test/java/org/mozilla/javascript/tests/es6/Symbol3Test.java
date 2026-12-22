@@ -122,6 +122,52 @@ public class Symbol3Test {
                 });
     }
 
+    @Test
+    public void boxedSymbolAsComputedKey() {
+        final String code =
+                "let sym = Symbol('myKey');\n"
+                        + "let wrappedSym = Object(sym);\n"
+                        + "let obj = {};\n"
+                        + "obj[sym] = 'a';\n"
+                        + "obj[wrappedSym] = 'b';\n"
+                        + "let res = obj[sym];\n"
+                        + "res += ' ' + (wrappedSym in obj);\n"
+                        + "res += ' ' + (wrappedSym in {});\n"
+                        + "delete obj[wrappedSym];\n"
+                        + "res += ' ' + (sym in obj);\n"
+                        + "res";
+        Utils.assertWithAllModes_ES6("b true false false", code);
+    }
+
+    @Test
+    public void boxedSymbolAsComputedKeyCall() {
+        final String code =
+                "let sym = Symbol('myKey');\n"
+                        + "let wrappedSym = Object(sym);\n"
+                        + "let holder = {};\n"
+                        + "holder[sym] = { m: function() { return 42; } };\n"
+                        + "'' + holder[wrappedSym].m()";
+        Utils.assertWithAllModes_ES6("42", code);
+    }
+
+    @Test
+    public void boxedSymbolIdentityInWeakCollections() {
+        // Each Object(sym) creates a distinct wrapper, so weak collections must compare
+        // boxed symbols by identity, not by the symbol they wrap.
+        final String code =
+                "let sym = Symbol('x');\n"
+                        + "let w1 = Object(sym);\n"
+                        + "let w2 = Object(sym);\n"
+                        + "let ws = new WeakSet();\n"
+                        + "ws.add(w1);\n"
+                        + "let wm = new WeakMap();\n"
+                        + "wm.set(w1, 'v');\n"
+                        + "(ws.has(w2) ? 'has' : 'hasNot')\n"
+                        + "  + ' ' + wm.get(w2)\n"
+                        + "  + ' ' + wm.get(w1)";
+        Utils.assertWithAllModes_ES6("hasNot undefined v", code);
+    }
+
     public static class MyHostObject extends ScriptableObject {
 
         @Override

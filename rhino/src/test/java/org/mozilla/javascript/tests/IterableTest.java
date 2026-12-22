@@ -10,7 +10,6 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.EcmaError;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.Symbol;
 import org.mozilla.javascript.SymbolKey;
 import org.mozilla.javascript.SymbolScriptable;
 import org.mozilla.javascript.TopLevel;
@@ -41,7 +40,7 @@ public class IterableTest {
         }
 
         @Override
-        public boolean has(Symbol key, Scriptable start) {
+        public boolean has(SymbolKey key, Scriptable start) {
             return false;
         }
     }
@@ -72,7 +71,7 @@ public class IterableTest {
         }
 
         @Override
-        public Object get(Symbol key, Scriptable start) {
+        public Object get(SymbolKey key, Scriptable start) {
             if (SymbolKey.ITERATOR.equals(key)) {
                 return ScriptableObject.getProperty(
                         ScriptableObject.getArrayPrototype(scope), SymbolKey.ITERATOR);
@@ -81,7 +80,7 @@ public class IterableTest {
         }
 
         @Override
-        public boolean has(Symbol key, Scriptable start) {
+        public boolean has(SymbolKey key, Scriptable start) {
             return SymbolKey.ITERATOR.equals(key);
         }
     }
@@ -294,7 +293,7 @@ public class IterableTest {
         }
 
         @Override
-        public Object get(Symbol key, Scriptable start) {
+        public Object get(SymbolKey key, Scriptable start) {
             if (SymbolKey.TO_PRIMITIVE == key) {
                 return null;
             }
@@ -304,21 +303,21 @@ public class IterableTest {
         }
 
         @Override
-        public boolean has(Symbol key, Scriptable start) {
+        public boolean has(SymbolKey key, Scriptable start) {
             throw new UnsupportedOperationException(
                     "Not supported yet."); // To change body of generated methods, choose Tools |
             // Templates.
         }
 
         @Override
-        public void put(Symbol key, Scriptable start, Object value) {
+        public void put(SymbolKey key, Scriptable start, Object value) {
             throw new UnsupportedOperationException(
                     "Not supported yet."); // To change body of generated methods, choose Tools |
             // Templates.
         }
 
         @Override
-        public boolean delete(Symbol key) {
+        public boolean delete(SymbolKey key) {
             throw new UnsupportedOperationException(
                     "Not supported yet."); // To change body of generated methods, choose Tools |
             // Templates.

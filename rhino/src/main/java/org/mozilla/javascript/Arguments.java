@@ -199,7 +199,7 @@ class Arguments extends ScriptableObject {
     }
 
     @Override
-    public void put(Symbol key, Scriptable start, Object value) {
+    public void put(SymbolKey key, Scriptable start, Object value) {
         super.put(key, start, value);
     }
 
@@ -337,7 +337,7 @@ class Arguments extends ScriptableObject {
         }
 
         @Override
-        public void put(Symbol key, Scriptable start, Object value) {
+        public void put(SymbolKey key, Scriptable start, Object value) {
             if (initialized) {
                 return;
             }
@@ -361,7 +361,7 @@ class Arguments extends ScriptableObject {
         }
 
         @Override
-        public boolean delete(Symbol key) {
+        public boolean delete(SymbolKey key) {
             if (initialized) {
                 return false;
             }

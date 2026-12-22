@@ -234,7 +234,7 @@ class NativeProxy extends ScriptableObject {
      * [[HasProperty]] (P)</a>
      */
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_HAS);
@@ -411,11 +411,8 @@ class NativeProxy extends ScriptableObject {
         return ScriptRuntime.isSymbol(id) ? id : ScriptRuntime.toString(id);
     }
 
-    /** A value to compare ids with: a symbol by its SymbolKey, everything else as an id. */
+    /** A value to compare ids with: everything but a string becomes an id. */
     private static Object compareKey(Object id) {
-        if (id instanceof NativeSymbol) {
-            return ((NativeSymbol) id).getKey();
-        }
         if (id instanceof CharSequence) {
             return toId(id);
         }
@@ -572,7 +569,7 @@ class NativeProxy extends ScriptableObject {
      * [[Get]] (P, Receiver)</a>
      */
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -757,7 +754,7 @@ class NativeProxy extends ScriptableObject {
      * [[Set]] (P, V, Receiver)</a>
      */
     @Override
-    public void put(Symbol key, Scriptable start, Object value) {
+    public void put(SymbolKey key, Scriptable start, Object value) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -920,7 +917,7 @@ class NativeProxy extends ScriptableObject {
      * [[Delete]] (P)</a>
      */
     @Override
-    public boolean delete(Symbol key) {
+    public boolean delete(SymbolKey key) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].

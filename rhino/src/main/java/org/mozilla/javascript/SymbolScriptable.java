@@ -16,11 +16,11 @@ package org.mozilla.javascript;
  */
 public interface SymbolScriptable {
     /** Return the value of the property with the specified key, or NOT_FOUND. */
-    Object get(Symbol key, Scriptable start);
+    Object get(SymbolKey key, Scriptable start);
 
     /** Return true if the specified property exists. */
-    boolean has(Symbol key, Scriptable start);
+    boolean has(SymbolKey key, Scriptable start);
 
     /** Add a new property to to the object. */
-    void put(Symbol key, Scriptable start, Object value);
+    void put(SymbolKey key, Scriptable start, Object value);
 }

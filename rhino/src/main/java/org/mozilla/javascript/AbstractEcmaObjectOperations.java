@@ -53,8 +53,8 @@ public class AbstractEcmaObjectOperations {
 
         // using instanceof is correct here
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
-        if (property instanceof Symbol) {
-            return ScriptableObject.ensureSymbolScriptable(o).has((Symbol) property, obj);
+        if (property instanceof SymbolKey) {
+            return ScriptableObject.ensureSymbolScriptable(o).has((SymbolKey) property, obj);
         }
         ScriptRuntime.StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(property);
         if (s.stringId == null) {
@@ -261,7 +261,7 @@ public class AbstractEcmaObjectOperations {
      * <p><a href="https://262.ecma-international.org/12.0/#sec-set-o-p-v-throw">7.3.4 Set (O, P, V,
      * Throw)</a>
      */
-    static void put(Context cx, Scriptable o, Symbol p, Object v, boolean isThrow) {
+    static void put(Context cx, Scriptable o, SymbolKey p, Object v, boolean isThrow) {
         Scriptable base = ScriptableObject.getBase(o, p);
         if (base == null) base = o;
 
@@ -522,8 +522,8 @@ public class AbstractEcmaObjectOperations {
             Object value;
             if (id instanceof Integer) {
                 value = proxy.get((Integer) id, proxy);
-            } else if (id instanceof Symbol) {
-                value = proxy.get((Symbol) id, proxy);
+            } else if (id instanceof SymbolKey) {
+                value = proxy.get((SymbolKey) id, proxy);
             } else {
                 value = proxy.get((String) id, proxy);
             }
@@ -777,7 +777,7 @@ public class AbstractEcmaObjectOperations {
             Scriptable parent = o.getPrototype();
             if (parent != null) {
                 if (ScriptRuntime.isSymbol(p)) {
-                    parent.put((Symbol) p, receiver, v);
+                    parent.put((SymbolKey) p, receiver, v);
                 } else {
                     ScriptRuntime.StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(p);
                     if (soi.stringId == null) {

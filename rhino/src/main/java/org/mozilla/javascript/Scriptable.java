@@ -94,7 +94,7 @@ public interface Scriptable extends PropHolder<Scriptable> {
     public Object get(int index, Scriptable start);
 
     @Override
-    default Object get(Symbol key, Scriptable start) {
+    default Object get(SymbolKey key, Scriptable start) {
         return ScriptableObject.NOT_FOUND;
     }
 
@@ -131,7 +131,7 @@ public interface Scriptable extends PropHolder<Scriptable> {
     public boolean has(int index, Scriptable start);
 
     @Override
-    default boolean has(Symbol key, Scriptable start) {
+    default boolean has(SymbolKey key, Scriptable start) {
         return false;
     }
 
@@ -204,7 +204,7 @@ public interface Scriptable extends PropHolder<Scriptable> {
     public void put(int index, Scriptable start, Object value);
 
     @Override
-    default void put(Symbol key, Scriptable start, Object value) {}
+    default void put(SymbolKey key, Scriptable start, Object value) {}
 
     /**
      * Get the prototype of the object.

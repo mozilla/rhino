@@ -150,65 +150,8 @@ public final class NativeSymbol extends ScriptableObject implements Symbol {
         return key.getName();
     }
 
-    // Symbol objects have a special property that one cannot add properties.
-
-    private static boolean isStrictMode() {
-        final Context cx = Context.getCurrentContext();
-        return (cx != null) && cx.isStrictMode();
-    }
-
-    @Override
-    public void put(String name, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(name, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    @Override
-    public void put(int index, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(index, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    @Override
-    public void put(Symbol key, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(key, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    /**
-     * Object() on a Symbol constructs an object which is NOT a symbol, but which has an "internal
-     * data slot" that is. Furthermore, such an object has the Symbol prototype so this particular
-     * object is still used. Account for that here: an "Object" that was created from a Symbol has a
-     * different value of the slot.
-     */
-    @SuppressWarnings("ReferenceEquality")
-    public boolean isSymbol() {
-        return false;
-    }
-
-    @Override
-    public String getTypeOf() {
-        return (isSymbol() ? TYPE_NAME : super.getTypeOf());
-    }
-
-    @Override
-    public int hashCode() {
-        return key.hashCode();
-    }
-
-    @Override
-    public boolean equals(Object x) {
-        return key.equals(x);
-    }
+    // Symbol wrapper objects (the result of Object(sym)) are objects, not symbol values: they
+    // compare by identity like any other object.
 
     SymbolKey getKey() {
         return key;

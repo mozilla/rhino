@@ -332,7 +332,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
     /** Implementation of put required by SymbolScriptable objects. */
     @Override
-    public void put(Symbol key, Scriptable start, Object value) {
+    public void put(SymbolKey key, Scriptable start, Object value) {
         if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return;
 
         if (start == this) throw Kit.codeBug();
@@ -346,7 +346,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      *
      * @param isThrow if true, throw an exception as if in strict mode
      */
-    protected boolean putOwnProperty(Symbol key, Scriptable start, Object value, boolean isThrow) {
+    protected boolean putOwnProperty(
+            SymbolKey key, Scriptable start, Object value, boolean isThrow) {
         return putImpl(key, 0, start, value, isThrow);
     }
 
@@ -378,7 +379,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
     /** Removes an object like the others, but using a Symbol as the key. */
     @Override
-    public boolean delete(Symbol key) {
+    public boolean delete(SymbolKey key) {
         checkNotSealed(key, 0);
         return null == getMap().compute(this, key, 0, ScriptableObject::checkSlotRemoval);
     }
@@ -572,7 +573,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     @Override
-    void addLazilyInitializedValue(Symbol key, int index, LazilyLoadedCtor init, int attributes) {
+    void addLazilyInitializedValue(
+            SymbolKey key, int index, LazilyLoadedCtor init, int attributes) {
         if (key != null && index != 0) throw new IllegalArgumentException(key.toString());
         checkNotSealed(key, index);
         LazyLoadSlot lslot = getMap().compute(this, key, index, ScriptableObject::ensureLazySlot);
@@ -673,7 +675,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     void addNonEnumerableIds(Set<Object> ids) {
         try (var map = startCompoundOp(false)) {
             for (var slot : map) {
-                if ((slot.getAttributes() & DONTENUM) != 0 && !(slot.getName() instanceof Symbol)) {
+                if ((slot.getAttributes() & DONTENUM) != 0
+                        && !(slot.getName() instanceof SymbolKey)) {
                     ids.add(slot.getKey());
                 }
             }
@@ -1586,7 +1589,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
         Object key = null;
         int index = 0;
-        if (id instanceof Symbol) {
+        if (id instanceof SymbolKey) {
             key = id;
         } else {
             StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);
@@ -1958,7 +1961,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     public void defineProperty(
             Context cx,
             VarScope scope,
-            Symbol key,
+            SymbolKey key,
             LambdaGetterFunction getter,
             LambdaSetterFunction setter,
             int attributes) {
@@ -2314,7 +2317,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return null;
     }
 
-    public static Scriptable getClassPrototype(VarScope scope, Symbol className) {
+    public static Scriptable getClassPrototype(VarScope scope, SymbolKey className) {
         scope = getTopLevelScope(scope);
         Object ctor = getProperty(scope, className);
         Object proto;
@@ -2434,7 +2437,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return obj.get(name, obj);
     }
 
-    public static Object getProperty(VarScope obj, Symbol name) {
+    public static Object getProperty(VarScope obj, SymbolKey name) {
         return obj.get(name, obj);
     }
 
@@ -2462,17 +2465,17 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     /** This is a version of getProperty that works with Symbols. */
-    public static Object getProperty(Scriptable obj, Symbol key) {
+    public static Object getProperty(Scriptable obj, SymbolKey key) {
         return getPropWalkingPrototypeChain(obj, obj, key);
     }
 
     /** This is a version of getSuperProperty that works with Symbols. */
-    public static Object getSuperProperty(Scriptable superObj, Scriptable thisObj, Symbol key) {
+    public static Object getSuperProperty(Scriptable superObj, Scriptable thisObj, SymbolKey key) {
         return getPropWalkingPrototypeChain(superObj, thisObj, key);
     }
 
     private static Object getPropWalkingPrototypeChain(
-            Scriptable obj, Scriptable start, Symbol key) {
+            Scriptable obj, Scriptable start, SymbolKey key) {
         Object result;
         do {
             result = ensureSymbolScriptable(obj).get(key, start);
@@ -2634,7 +2637,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     /** A version of hasProperty for properties with Symbol keys. */
-    public static boolean hasProperty(Scriptable obj, Symbol key) {
+    public static boolean hasProperty(Scriptable obj, SymbolKey key) {
         return null != getBase(obj, key);
     }
 
@@ -2716,7 +2719,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     /** This is a version of putProperty for Symbol keys. */
-    public static void putProperty(Scriptable obj, Symbol key, Object value) {
+    public static void putProperty(Scriptable obj, SymbolKey key, Object value) {
         Scriptable base = getBase(obj, key);
         if (base == null) base = obj;
         ensureSymbolScriptable(base).put(key, obj, value);
@@ -2724,7 +2727,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
     /** Variant of putProperty to handle super[key] = value where key is a symbol */
     public static void putSuperProperty(
-            Scriptable superObj, Scriptable thisObj, Symbol key, Object value) {
+            Scriptable superObj, Scriptable thisObj, SymbolKey key, Object value) {
         // in contrast to putProperty we start searching at superObj
         Scriptable base = getBase(superObj, key);
         if (base == null) base = superObj;
@@ -2823,7 +2826,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     /** A version of deleteProperty for properties with Symbol keys. */
-    public static boolean deleteProperty(Scriptable obj, Symbol key) {
+    public static boolean deleteProperty(Scriptable obj, SymbolKey key) {
         Scriptable base = getBase(obj, key);
         if (base == null) return true;
         return base.delete(key);
@@ -2942,7 +2945,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return obj;
     }
 
-    static Scriptable getBase(Scriptable start, Symbol key) {
+    static Scriptable getBase(Scriptable start, SymbolKey key) {
         Scriptable obj = start;
         do {
             if (ensureSymbolScriptable(obj).has(key, start)) break;
@@ -3080,7 +3083,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         int c = externalLen;
         for (var slot : map) {
             if ((getNonEnumerable || (slot.getAttributes() & DONTENUM) == 0)
-                    && (getSymbols || !(slot.getName() instanceof Symbol))) {
+                    && (getSymbols || !(slot.getName() instanceof SymbolKey))) {
                 if (c == externalLen) {
                     // Special handling to combine external array with additional properties
                     Object[] oldA = a;
@@ -3184,7 +3187,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     protected final Slot<Scriptable> querySlot(Context cx, Object id) {
-        if (id instanceof Symbol) {
+        if (id instanceof SymbolKey) {
             return getMap().query(id, 0);
         }
         StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);
@@ -3209,8 +3212,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         Object value = null;
         if (key instanceof String) {
             value = get((String) key, this);
-        } else if (key instanceof Symbol) {
-            value = get((Symbol) key, this);
+        } else if (key instanceof SymbolKey) {
+            value = get((SymbolKey) key, this);
         } else if (key instanceof Number) {
             value = get(((Number) key).intValue(), this);
         }

@@ -155,8 +155,8 @@ public final class NativeES2025Iterator extends ScriptableObject {
             throw ScriptRuntime.typeErrorById("msg.iterator.proto.assign", key.toString());
         }
         boolean hasOwn =
-                key instanceof Symbol
-                        ? ((SymbolScriptable) thisObj).has((Symbol) key, thisObj)
+                key instanceof SymbolKey
+                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, thisObj)
                         : thisObj.has((String) key, thisObj);
         if (!hasOwn && thisObj instanceof ScriptableObject) {
             ((ScriptableObject) thisObj)
@@ -164,8 +164,8 @@ public final class NativeES2025Iterator extends ScriptableObject {
                             Context.getCurrentContext(),
                             key,
                             new DescriptorInfo(true, true, true, value));
-        } else if (key instanceof Symbol) {
-            ScriptableObject.putProperty(thisObj, (Symbol) key, value);
+        } else if (key instanceof SymbolKey) {
+            ScriptableObject.putProperty(thisObj, (SymbolKey) key, value);
         } else {
             ScriptableObject.putProperty(thisObj, (String) key, value);
         }

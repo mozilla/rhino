@@ -7,9 +7,9 @@ import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 
 /**
- * A SymbolKey is one of the implementations of Symbol. It is really there so that we can easily use
- * pre-defined symbols as keys in native code. A SymbolKey has the special property that two
- * NativeSymbol objects with the same key are equal.
+ * A SymbolKey is the internal representation of a JavaScript symbol value: all symbol values and
+ * symbol property keys are represented by a SymbolKey, which makes it easy to use pre-defined
+ * symbols as keys in native code. Symbols are compared by identity.
  */
 public final class SymbolKey implements Symbol, Serializable {
     @Serial private static final long serialVersionUID = -6019782713330994754L;
@@ -66,13 +66,8 @@ public final class SymbolKey implements Symbol, Serializable {
 
     @Override
     public boolean equals(Object o) {
-        if (o instanceof SymbolKey) {
-            return o == this;
-        }
-        if (o instanceof NativeSymbol) {
-            return ((NativeSymbol) o).getKey() == this;
-        }
-        return false;
+        // Symbols are compared by identity: a symbol is always the same instance.
+        return o == this;
     }
 
     @Override

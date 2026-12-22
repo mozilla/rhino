@@ -967,7 +967,7 @@ public class ScriptRuntime {
 
         java.util.Set<String> excludeStrings = new java.util.HashSet<>();
         java.util.Set<Integer> excludeIntegers = new java.util.HashSet<>();
-        java.util.Set<Symbol> excludeSymbols = new java.util.HashSet<>();
+        java.util.Set<SymbolKey> excludeSymbols = new java.util.HashSet<>();
 
         for (Object key : excludeKeys) {
             // null is a computed key here (ToPropertyKey(null) is "null"), not an empty slot
@@ -976,8 +976,8 @@ public class ScriptRuntime {
                 continue;
             }
             key = toPropertyKey(key);
-            if (isSymbol(key)) {
-                excludeSymbols.add(symbolKeyOf((Symbol) key));
+            if (key instanceof SymbolKey) {
+                excludeSymbols.add((SymbolKey) key);
             } else {
                 excludeStrings.add((String) key);
             }
@@ -996,8 +996,8 @@ public class ScriptRuntime {
                     (id, value) -> {
                         if (id instanceof Integer) {
                             result.put((Integer) id, result, value);
-                        } else if (id instanceof Symbol) {
-                            ((ScriptableObject) result).put((Symbol) id, result, value);
+                        } else if (id instanceof SymbolKey) {
+                            ((ScriptableObject) result).put((SymbolKey) id, result, value);
                         } else {
                             result.put((String) id, result, value);
                         }
@@ -1033,20 +1033,15 @@ public class ScriptRuntime {
             Object id,
             java.util.Set<String> excludeStrings,
             java.util.Set<Integer> excludeIntegers,
-            java.util.Set<Symbol> excludeSymbols) {
+            java.util.Set<SymbolKey> excludeSymbols) {
         if (id instanceof String) {
             return excludeStrings.contains((String) id);
         } else if (id instanceof Integer) {
             return excludeIntegers.contains((Integer) id) || excludeStrings.contains(id.toString());
-        } else if (id instanceof Symbol) {
-            return excludeSymbols.contains(symbolKeyOf((Symbol) id));
+        } else if (id instanceof SymbolKey) {
+            return excludeSymbols.contains((SymbolKey) id);
         }
         return false;
-    }
-
-    /** The same symbol can show up as a NativeSymbol or as its SymbolKey; compare by the key. */
-    private static Symbol symbolKeyOf(Symbol symbol) {
-        return symbol instanceof NativeSymbol ? ((NativeSymbol) symbol).getKey() : symbol;
     }
 
     /** Copy a single property from source to result */
@@ -1066,8 +1061,8 @@ public class ScriptRuntime {
             if (value != Scriptable.NOT_FOUND) {
                 result.put(propName, result, value);
             }
-        } else if (id instanceof Symbol && source instanceof ScriptableObject) {
-            Symbol sym = (Symbol) id;
+        } else if (id instanceof SymbolKey && source instanceof ScriptableObject) {
+            SymbolKey sym = (SymbolKey) id;
             value = ((ScriptableObject) source).get(sym, source);
             if (value != Scriptable.NOT_FOUND && result instanceof ScriptableObject) {
                 ((ScriptableObject) result).put(sym, result, value);
@@ -1635,6 +1630,17 @@ public class ScriptRuntime {
     }
 
     /**
+     * Returns the property key to use for a raw JavaScript value that is about to be used as a
+     * property key without going through {@link #toPropertyKey}: a boxed Symbol ({@link
+     * NativeSymbol}) is converted via {@link #toPropertyKey} — normally yielding its {@link
+     * SymbolKey}, but honoring a redefined or removed {@code Symbol.prototype[Symbol.toPrimitive]}
+     * — and any other value is returned unchanged.
+     */
+    private static Object toKey(Object elem) {
+        return (elem instanceof NativeSymbol) ? toPropertyKey(elem) : elem;
+    }
+
+    /**
      * If "arg" is a "canonical numeric index," which means any number constructed from a string
      * that doesn't have extra whitespace or non-standard formatting, return it -- otherwise return
      * an empty option. Defined in ECMA 7.1.23.
@@ -1936,11 +1942,12 @@ public class ScriptRuntime {
 
     public static Object getObjectElem(Scriptable obj, Object elem, Context cx) {
         Object result;
+        elem = toKey(elem);
 
         if (obj instanceof XMLObject) {
             result = ((XMLObject) obj).get(cx, elem);
         } else if (isSymbol(elem)) {
-            result = ScriptableObject.getProperty(obj, (Symbol) elem);
+            result = ScriptableObject.getProperty(obj, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -1968,11 +1975,12 @@ public class ScriptRuntime {
     public static Object getSuperElem(
             Object elem, Scriptable superScriptable, Scriptable thisScriptable) {
         Object result;
+        elem = toKey(elem);
         // No XML support for super
         if (isSymbol(elem)) {
             result =
                     ScriptableObject.getSuperProperty(
-                            superScriptable, thisScriptable, (Symbol) elem);
+                            superScriptable, thisScriptable, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2155,10 +2163,11 @@ public class ScriptRuntime {
     }
 
     public static Object setObjectElem(Scriptable obj, Object elem, Object value, Context cx) {
+        elem = toKey(elem);
         if (obj instanceof XMLObject) {
             ((XMLObject) obj).put(cx, elem, value);
         } else if (isSymbol(elem)) {
-            ScriptableObject.putProperty(obj, (Symbol) elem, value);
+            ScriptableObject.putProperty(obj, (SymbolKey) elem, value);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2192,10 +2201,11 @@ public class ScriptRuntime {
             Object elem,
             Object value,
             Context cx) {
+        elem = toKey(elem);
         // No XML support for super
         if (isSymbol(elem)) {
             ScriptableObject.putSuperProperty(
-                    superScriptable, thisScriptable, (Symbol) elem, value);
+                    superScriptable, thisScriptable, (SymbolKey) elem, value);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2321,11 +2331,12 @@ public class ScriptRuntime {
 
     public static <T extends PropHolder<T>> boolean deleteObjectElem(
             T target, Object elem, Context cx) {
+        elem = toKey(elem);
         if (isSymbol(elem)) {
             if (target instanceof VarScope) {
                 Kit.codeBug();
             }
-            Symbol s = (Symbol) elem;
+            SymbolKey s = (SymbolKey) elem;
             return target.delete(s);
         }
         StringIdOrIndex s = toStringIdOrIndex(elem);
@@ -2337,9 +2348,10 @@ public class ScriptRuntime {
 
     public static boolean hasObjectElem(Scriptable target, Object elem, Context cx) {
         boolean result;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
-            result = ScriptableObject.hasProperty(target, (Symbol) elem);
+            result = ScriptableObject.hasProperty(target, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2933,7 +2945,7 @@ public class ScriptRuntime {
             if (x.used != null && x.used.contains(id)) {
                 continue;
             }
-            if (id instanceof Symbol) {
+            if (id instanceof SymbolKey) {
                 continue;
             } else if (id instanceof String) {
                 String strId = (String) id;
@@ -3000,7 +3012,7 @@ public class ScriptRuntime {
 
         if (isSymbol(x.currentId)) {
             SymbolScriptable so = ScriptableObject.ensureSymbolScriptable(x.obj);
-            result = so.get((Symbol) x.currentId, x.obj);
+            result = so.get((SymbolKey) x.currentId, x.obj);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(x.currentId);
             if (s.stringId == null) {
@@ -3273,13 +3285,14 @@ public class ScriptRuntime {
             Object obj, Object elem, Context cx, VarScope scope, boolean isOptionalChainingCall) {
         Scriptable thisObj;
         Object value;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
             thisObj = toObjectOrNull(cx, obj, scope);
             if (thisObj == null) {
                 throw undefCallError(obj, String.valueOf(elem));
             }
-            value = ScriptableObject.getProperty(thisObj, (Symbol) elem);
+            value = ScriptableObject.getProperty(thisObj, (SymbolKey) elem);
 
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
@@ -3327,13 +3340,14 @@ public class ScriptRuntime {
             Object obj, Object elem, Context cx, VarScope scope, boolean isOptionalChainingCall) {
         Scriptable thisObj;
         Object value;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
             thisObj = toObjectOrNull(cx, obj, scope);
             if (thisObj == null) {
                 throw undefCallError(obj, String.valueOf(elem));
             }
-            value = ScriptableObject.getProperty(thisObj, (Symbol) elem);
+            value = ScriptableObject.getProperty(thisObj, (SymbolKey) elem);
 
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
@@ -5752,8 +5766,8 @@ public class ScriptRuntime {
             Object value = propertyValues[i];
 
             if (getterSetter == 0) {
-                if (id instanceof Symbol) {
-                    Symbol sym = (Symbol) id;
+                if (id instanceof SymbolKey) {
+                    SymbolKey sym = (SymbolKey) id;
                     SymbolScriptable so = (SymbolScriptable) object;
                     so.put(sym, object, value);
                 } else if (id instanceof Integer && ((Integer) id) >= 0) {
@@ -6293,12 +6307,11 @@ public class ScriptRuntime {
     }
 
     /**
-     * Not all "NativeSymbol" instances are actually symbols. So account for that here rather than
-     * just by using an "instanceof" check.
+     * Symbol values are represented by {@link SymbolKey}. A boxed symbol (the result of {@code
+     * Object(sym)}) is a {@link NativeSymbol}, which is an object, not a symbol value.
      */
     public static boolean isSymbol(Object obj) {
-        return ((obj instanceof NativeSymbol) && ((NativeSymbol) obj).isSymbol())
-                || (obj instanceof SymbolKey);
+        return obj instanceof SymbolKey;
     }
 
     /**
@@ -6306,14 +6319,7 @@ public class ScriptRuntime {
      * put in the registry using "for".
      */
     static boolean isUnregisteredSymbol(Object obj) {
-        if (obj instanceof NativeSymbol) {
-            NativeSymbol ns = (NativeSymbol) obj;
-            return ns.isSymbol() && ns.getKind() != Symbol.Kind.REGISTERED;
-        } else if (obj instanceof Symbol) {
-            Symbol s = (Symbol) obj;
-            return s.getKind() != Symbol.Kind.REGISTERED;
-        }
-        return false;
+        return obj instanceof SymbolKey sym && sym.getKind() != Symbol.Kind.REGISTERED;
     }
 
     private static RuntimeException errorWithClassName(String msg, Object val) {

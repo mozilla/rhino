@@ -78,7 +78,7 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         if (SymbolKey.ITERATOR.equals(key) && javaObject instanceof Iterable) {
             return true;
         }
@@ -95,7 +95,7 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         if (SymbolKey.ITERATOR.equals(key) && javaObject instanceof Iterable) {
             return symbol_iterator;
         }
@@ -119,7 +119,7 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public void put(Symbol symbol, Scriptable start, Object value) {
+    public void put(SymbolKey symbol, Scriptable start, Object value) {
         // We could be asked to modify the value of a property in the
         // prototype. Since we can't add a property to a Java object,
         // we modify it in the prototype rather than copy it down.
@@ -148,7 +148,7 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public boolean delete(Symbol key) {
+    public boolean delete(SymbolKey key) {
         return !has(key, this);
     }
 
