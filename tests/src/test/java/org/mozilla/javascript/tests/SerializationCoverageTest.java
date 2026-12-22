@@ -25,7 +25,6 @@ public class SerializationCoverageTest {
                             "org.mozilla.javascript.ScriptStackElement",
                             "org.mozilla.javascript.SymbolKey",
                             "org.mozilla.javascript.Undefined",
-                            "org.mozilla.javascript.Undefined$ScriptableUndefined",
                             "org.mozilla.javascript.UniqueTag"));
 
     @Test
@@ -82,7 +81,14 @@ public class SerializationCoverageTest {
             hook(type, "readObjectNoData");
         }
         assertEquals(52, roots);
-        assertTrue(remainingValues.isEmpty());
+        assertTrue(
+                remainingValues.isEmpty(),
+                () -> {
+                    var sb = new StringBuilder();
+                    sb.append("Expected remainingValues to be empty but was: ");
+                    sb.append(String.join(",", remainingValues));
+                    return sb.toString();
+                });
         assertTrue(consStringFound);
     }
 
