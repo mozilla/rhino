@@ -795,17 +795,22 @@ class BodyCodegen {
 
             case Token.RETURN_RESULT:
             case Token.RETURN:
-                if (child != null) {
-                    generateExpression(child, node);
-                } else if (type == Token.RETURN) {
-                    Codegen.pushUndefined(cfw);
+                if (isGenerator && child != null && child.getType() == Token.LOCAL_LOAD) {
+                    // the return value was already stored by the EXPR_RESULT before the
+                    // finally blocks (see NodeTransformer)
                 } else {
-                    if (popvLocal < 0) throw Codegen.badTree();
-                    cfw.addALoad(popvLocal);
-                }
-                if (isGenerator) {
-                    // Stash away the return value for use in the epilogue.
-                    generateSetGeneratorReturnValue();
+                    if (child != null) {
+                        generateExpression(child, node);
+                    } else if (type == Token.RETURN) {
+                        Codegen.pushUndefined(cfw);
+                    } else {
+                        if (popvLocal < 0) throw Codegen.badTree();
+                        cfw.addALoad(popvLocal);
+                    }
+                    if (isGenerator) {
+                        // Stash away the return value for use in the epilogue.
+                        generateSetGeneratorReturnValue();
+                    }
                 }
 
                 if (compilerEnv.isGenerateObserverCount()) addInstructionCount();
@@ -915,6 +920,14 @@ class BodyCodegen {
 
             case Token.EXPR_RESULT:
                 generateExpression(child, node);
+                if (node.getProp(Node.LOCAL_BLOCK_PROP) != null) {
+                    // The return value of a generator, evaluated before the finally blocks run
+                    // (see NodeTransformer). Store it directly as return value of the generator;
+                    // the local block register can not be used here, the code of the finally
+                    // blocks is generated later and may reuse the register.
+                    generateSetGeneratorReturnValue();
+                    break;
+                }
                 if (popvLocal < 0) {
                     popvLocal = getNewWordLocal();
                 }

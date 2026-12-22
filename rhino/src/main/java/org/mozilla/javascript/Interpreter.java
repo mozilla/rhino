@@ -717,6 +717,7 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         instructionObjs[base + Icode.REF_INC_DEC] = new DoRefIncDec();
         instructionObjs[base + Token.LOCAL_LOAD] = new DoLocalLoad();
         instructionObjs[base + Icode.LOCAL_CLEAR] = new DoLocalClear();
+        instructionObjs[base + Icode.LOCAL_STORE] = new DoLocalStore();
         instructionObjs[base + Icode.NAME_AND_THIS] = new DoNameAndThis();
         instructionObjs[base + Icode.NAME_AND_THIS_OPTIONAL] = new DoNameAndThisOptional();
         instructionObjs[base + Icode.PROP_AND_THIS] = new DoPropAndThis();
@@ -2495,6 +2496,21 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
             state.indexReg += compilerData.maxVars;
             stack[frame.stackTop] = stack[state.indexReg];
             sDbl[frame.stackTop] = sDbl[state.indexReg];
+            return null;
+        }
+    }
+
+    private static class DoLocalStore extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            final Object[] stack = frame.stack;
+            final double[] sDbl = frame.doubleStack;
+            final InterpreterData compilerData = frame.compilerData;
+            state.indexReg += compilerData.maxVars;
+            stack[state.indexReg] = stack[frame.stackTop];
+            sDbl[state.indexReg] = sDbl[frame.stackTop];
+            stack[frame.stackTop] = null;
+            --frame.stackTop;
             return null;
         }
     }

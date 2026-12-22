@@ -241,8 +241,36 @@ public class NodeTransformer {
                         if (unwindBlock != null) {
                             Node returnNode = node;
                             Node returnExpr = returnNode.getFirstChild();
+                            if (returnExpr != null && isGenerator) {
+                                // The return value has to be evaluated before the finally blocks
+                                // run. A generator does not support RETURN_RESULT, the value is
+                                // stored in a local block (it survives a yield inside of a
+                                // finally block) and the generator returns it from there.
+                                Node localBlock = new Node(Token.LOCAL_BLOCK);
+                                // replace first, the return node is moved below
+                                node = replaceCurrent(parent, previous, node, localBlock);
+                                returnNode.removeChild(returnExpr);
+                                Node store = new Node(Token.EXPR_RESULT, returnExpr);
+                                store.putProp(Node.LOCAL_BLOCK_PROP, localBlock);
+                                Node load = new Node(Token.LOCAL_LOAD);
+                                load.putProp(Node.LOCAL_BLOCK_PROP, localBlock);
+                                returnNode.addChildToBack(load);
+                                unwindBlock.addChildToFront(store);
+                                unwindBlock.addChildToBack(returnNode);
+                                localBlock.addChildToBack(unwindBlock);
+                                // transform return expression
+                                transformCompilationUnit_r(
+                                        tree,
+                                        store,
+                                        scope,
+                                        createScopeObjects,
+                                        inStrictMode,
+                                        inLoop);
+                                // skip transformCompilationUnit_r to avoid infinite loop
+                                continue siblingLoop;
+                            }
                             node = replaceCurrent(parent, previous, node, unwindBlock);
-                            if (returnExpr == null || isGenerator) {
+                            if (returnExpr == null) {
                                 unwindBlock.addChildToBack(returnNode);
                             } else {
                                 Node store = new Node(Token.EXPR_RESULT, returnExpr);
