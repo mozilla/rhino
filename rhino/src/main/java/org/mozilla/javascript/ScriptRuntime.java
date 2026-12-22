@@ -453,6 +453,9 @@ public class ScriptRuntime {
                 double d = ((Number) val).doubleValue();
                 return (!Double.isNaN(d) && d != 0.0);
             }
+            if (val instanceof SymbolKey) {
+                return true;
+            }
             if (val instanceof Scriptable) {
                 if (val instanceof ScriptableObject
                         && ((ScriptableObject) val).avoidObjectDetection()) {
@@ -1322,6 +1325,18 @@ public class ScriptRuntime {
             result.append("(");
         }
         result.append('{');
+
+        // This used to work only because Scriptable Undefined was an
+        // instance of Scriptable. That was probably a mistake, but
+        // lets maintain that beahviour...
+
+        if (thisObj == Undefined.instance) {
+            result.append('}');
+            if (toplevel) {
+                result.append(')');
+            }
+            return result.toString();
+        }
 
         // Make sure cx.iterating is set to null when done
         // so we don't leak memory
@@ -3504,7 +3519,7 @@ public class ScriptRuntime {
                         || Undefined.isUndefined(value))) {
             return null;
         }
-        return new LookupResult(value, thisObj, property);
+        return new LookupResult(value, obj, property);
     }
 
     /**
@@ -4578,6 +4593,8 @@ public class ScriptRuntime {
                 }
                 double d = by ? 1.0 : 0.0;
                 return eqNumber(d, x);
+            } else if (y instanceof CharSequence) {
+                return eqString((CharSequence) y, x);
             } else if (y instanceof BigInteger by) {
                 return eqBigInt(by, x);
             } else if (y instanceof Number ny) {

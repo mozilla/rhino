@@ -369,8 +369,7 @@ final class NativeString extends ScriptableObject {
                     throw ScriptRuntime.notFunctionError(
                             separator, splitter, SymbolKey.SPLIT.getName());
                 }
-                return ((Callable) splitter)
-                        .call(cx, s, ScriptRuntime.toObject(s, separator), new Object[] {o, limit});
+                return ((Callable) splitter).call(cx, s, separator, new Object[] {o, limit});
             }
         }
 
@@ -452,7 +451,7 @@ final class NativeString extends ScriptableObject {
 
     private static Object js_toSource(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        CharSequence str = realThis(thisObj).string;
+        CharSequence str = realCharSeq(thisObj);
         return "(new String(\"" + ScriptRuntime.escapeString(str.toString()) + "\"))";
     }
 

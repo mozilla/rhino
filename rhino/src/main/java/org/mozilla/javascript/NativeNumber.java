@@ -194,15 +194,13 @@ final class NativeNumber extends ScriptableObject {
         }
     }
 
-    private static NativeNumber toSelf(Object thisObj) {
-        return LambdaConstructor.convertThisObject(thisObj, NativeNumber.class);
-    }
-
     private static double toDbl(Object thisObj) {
         if (thisObj instanceof Double) {
             return (Double) thisObj;
         } else if (thisObj instanceof Integer) {
             return (Integer) thisObj;
+        } else if (thisObj instanceof Number) {
+            return ((Number) thisObj).doubleValue();
         } else {
             return (LambdaConstructor.convertThisObject(thisObj, NativeNumber.class)).doubleValue;
         }
@@ -214,7 +212,7 @@ final class NativeNumber extends ScriptableObject {
                 (args.length == 0 || Undefined.isUndefined(args[0]))
                         ? 10
                         : ScriptRuntime.toInt32(args[0]);
-        return ScriptRuntime.numberToString(toSelf(thisObj).doubleValue, base);
+        return ScriptRuntime.numberToString(toDbl(thisObj), base);
     }
 
     private static Object js_toLocaleString(
@@ -246,7 +244,7 @@ final class NativeNumber extends ScriptableObject {
 
     private static Object js_toSource(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        return "(new Number(" + ScriptRuntime.toString(toSelf(thisObj).doubleValue) + "))";
+        return "(new Number(" + ScriptRuntime.toString(toDbl(thisObj)) + "))";
     }
 
     private static Number argToNumber(Object[] args) {

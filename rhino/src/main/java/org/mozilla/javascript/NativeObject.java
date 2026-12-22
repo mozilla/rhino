@@ -174,7 +174,8 @@ public class NativeObject extends ScriptableObject implements Map {
                     "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
         }
 
-        return AbstractEcmaObjectOperations.hasOwnProperty(cx, thisObj, key);
+        return AbstractEcmaObjectOperations.hasOwnProperty(
+                cx, toObject(thisObj, f.getDeclarationScope()), key);
     }
 
     private static Object js_propertyIsEnumerable(
