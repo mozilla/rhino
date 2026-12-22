@@ -2336,11 +2336,12 @@ public class Compiler<T extends ScriptOrFn<T>> {
         var index = object.getNext();
         boolean keyOnStack = !isSafeOperand(index);
 
-        getOperand(index, 0); // stack k?
+        var safeIndex = keyOnStack ? null : getSafeOperand(index, 0, false);
         if (keyOnStack) {
+            getOperand(index, 0); // stack [k]
             addInstruction(new GetElemSuper(superObject, PeekOperand.instance)); // stack: [k, p]
         } else {
-            addInstruction(new GetElemSuper(superObject, getOperand(index, 0))); // stack: [p]
+            addInstruction(new GetElemSuper(superObject, safeIndex)); // stack: [p]
         }
 
         // A postfix expression evaluates to the old value converted with ToNumeric
@@ -2361,9 +2362,7 @@ public class Compiler<T extends ScriptOrFn<T>> {
                         new NumericIncDec(PeekOperand.instance, incrDecrMask)); // stack [p, p+-]
                 addInstruction(
                         new SetElemSuper(
-                                superObject,
-                                getOperand(index, 0),
-                                PopOperand.instance)); // stack [p, p+-]
+                                superObject, safeIndex, PopOperand.instance)); // stack [p, p+-]
             }
             addInstruction(Pop.instance); // stack: [(k,) p]
         } else {
@@ -2377,9 +2376,7 @@ public class Compiler<T extends ScriptOrFn<T>> {
             } else {
                 addInstruction(
                         new SetElemSuper(
-                                superObject,
-                                getOperand(index, 0),
-                                PopOperand.instance)); // stack [p+-]
+                                superObject, safeIndex, PopOperand.instance)); // stack [p+-]
             }
         }
     }
