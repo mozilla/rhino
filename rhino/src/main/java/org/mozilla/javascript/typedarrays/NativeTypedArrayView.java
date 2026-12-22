@@ -678,12 +678,14 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         }
     }
 
-    private void setRange(Context cx, VarScope scope, Scriptable source, double dbloff) {
+    private void setRange(Context cx, VarScope scope, Object source, double dbloff) {
         if (isTypedArrayOutOfBounds()) {
             throw ScriptRuntime.typeErrorById("msg.typed.array.out.of.bounds");
         }
         int targetLength = getLength();
-        Scriptable src = ScriptRuntime.toObject(scope, source);
+        // ES6: a primitive source (string, number, boolean, symbol, bigint) is converted to an
+        // object; only null and undefined throw a TypeError
+        Scriptable src = ScriptRuntime.toObject(cx, scope, source);
         long srcLength = AbstractEcmaObjectOperations.lengthOfArrayLike(cx, src);
 
         if (dbloff > targetLength) {
@@ -697,7 +699,11 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         int targetOffset = (int) dbloff;
 
         for (int k = 0; k < srcLength; k++) {
-            Object value = source.get(k, source);
+            // Get(src, k) also finds elements inherited from the prototype chain
+            Object value = ScriptableObject.getProperty(src, k);
+            if (value == Scriptable.NOT_FOUND) {
+                value = Undefined.instance;
+            }
             js_set(k + targetOffset, value);
         }
     }
@@ -1295,11 +1301,16 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         if (offset < 0) {
             throw ScriptRuntime.rangeErrorById("msg.typed.array.bad.offset", offset);
         }
-        if (args[0] instanceof NativeTypedArrayView) {
-            NativeTypedArrayView<?> nativeView = (NativeTypedArrayView<?>) args[0];
+        Object source = args.length > 0 ? args[0] : Undefined.instance;
+        if (source instanceof NativeTypedArrayView) {
+            NativeTypedArrayView<?> nativeView = (NativeTypedArrayView<?>) source;
             self.setRange(nativeView, offset);
         } else {
-            self.setRange(cx, s, ScriptableObject.ensureScriptable(args[0]), offset);
+            if (cx.getLanguageVersion() < Context.VERSION_ES6) {
+                // before ES6 only objects are accepted, primitives throw a TypeError
+                ScriptableObject.ensureScriptable(source);
+            }
+            self.setRange(cx, s, source, offset);
         }
 
         return Undefined.instance;
