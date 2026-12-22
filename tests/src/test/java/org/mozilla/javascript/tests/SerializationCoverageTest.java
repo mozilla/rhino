@@ -25,8 +25,7 @@ public class SerializationCoverageTest {
                             "org.mozilla.javascript.ScriptStackElement",
                             "org.mozilla.javascript.SymbolKey",
                             "org.mozilla.javascript.Undefined",
-                            "org.mozilla.javascript.Undefined$ScriptableUndefined",
-                            "org.mozilla.javascript.UniqueTag"));
+                            "org.mozilla.javascript.Undefined$ScriptableUndefined"));
 
     @Test
     public void serializationRootsHaveAllPolicyHooks() throws Exception {
