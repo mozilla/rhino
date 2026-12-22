@@ -1525,8 +1525,19 @@ public class Parser {
                 return pn;
 
             case Token.RETURN:
-            case Token.YIELD:
                 pn = returnOrYield(tt, false);
+                break;
+
+            case Token.YIELD:
+                if (compilerEnv.getLanguageVersion() >= Context.VERSION_ES6) {
+                    // since ES6 yield is an expression; 'yield a, yield b;' is a comma expression
+                    lineno = ts.getLineno();
+                    column = ts.getTokenColumn();
+                    pn = new ExpressionStatement(expr(false), !insideFunctionBody());
+                    pn.setLineColumnNumber(lineno, column);
+                } else {
+                    pn = returnOrYield(tt, false);
+                }
                 break;
 
             case Token.DEBUGGER:
@@ -2393,6 +2404,11 @@ public class Parser {
             consumeToken();
         }
 
+        // since ES6 the operand of yield is an AssignmentExpression (and not an Expression);
+        // 'yield a, b' is a comma expression and 'yield, b' or 'c ? yield : d' have no operand
+        final boolean es6Yield =
+                tt == Token.YIELD && compilerEnv.getLanguageVersion() >= Context.VERSION_ES6;
+
         AstNode e = null;
         // This is ugly, but we don't want to require a semicolon.
         switch (peekTokenOrEOL()) {
@@ -2404,6 +2420,14 @@ public class Parser {
             case Token.EOL:
             case Token.ERROR:
                 break;
+            case Token.COMMA:
+            case Token.COLON:
+                if (es6Yield) {
+                    break;
+                }
+                e = expr(false);
+                end = getNodeEnd(e);
+                break;
             case Token.YIELD:
                 if (compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
                     // Take extra care to preserve language compatibility
@@ -2411,7 +2435,7 @@ public class Parser {
                 }
             // fallthrough
             default:
-                e = expr(false);
+                e = es6Yield ? assignExpr() : expr(false);
                 end = getNodeEnd(e);
         }
 
@@ -3004,7 +3028,11 @@ public class Parser {
             int opPos = ts.tokenBeg;
             if (compilerEnv.isStrictMode() && !pn.hasSideEffects())
                 addStrictWarning("msg.no.side.effects", "", pos, nodeEnd(pn) - pos);
-            if (peekToken() == Token.YIELD) reportError("msg.yield.parenthesized");
+            // since ES6 a yield expression is an AssignmentExpression
+            if (peekToken() == Token.YIELD
+                    && compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
+                reportError("msg.yield.parenthesized");
+            }
             if (allowTrailingComma && peekToken() == Token.RP) {
                 pn.putIntProp(Node.TRAILING_COMMA, 1);
                 return pn;
@@ -3410,7 +3438,12 @@ public class Parser {
                     // Quick fix to handle scenario like f1(a,); but not f1(a,b
                     break;
                 }
-                if (peekToken() == Token.YIELD) {
+                // since ES6 a yield expression is an AssignmentExpression; the class compiler
+                // does not support a yield inside of the arguments of a call (the operand stack
+                // is not empty), it is only supported in interpreted mode
+                if (peekToken() == Token.YIELD
+                        && (compilerEnv.getLanguageVersion() < Context.VERSION_ES6
+                                || !compilerEnv.isInterpretedMode())) {
                     reportError("msg.yield.parenthesized");
                 }
                 AstNode en = assignExpr();
