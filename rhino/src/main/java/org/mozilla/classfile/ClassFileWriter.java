@@ -540,6 +540,7 @@ public class ClassFileWriter {
                         }
                         if (targetPC != -1) {
                             int offset = targetPC - branchPC;
+                            checkJumpOffset(offset);
                             addToCodeInt16(offset);
                             addSuperBlockStart(targetPC);
                             itsJumpFroms.put(targetPC, branchPC);
@@ -1429,13 +1430,17 @@ public class ClassFileWriter {
             addSuperBlockStart(pc);
             itsJumpFroms.put(pc, fixupSite - 1);
             int offset = pc - (fixupSite - 1);
-            if ((short) offset != offset) {
-                throw new ClassSizeException("Program too complex: too big jump offset");
-            }
+            checkJumpOffset(offset);
             codeBuffer[fixupSite] = (byte) (offset >> 8);
             codeBuffer[fixupSite + 1] = (byte) offset;
         }
         itsFixupTableTop = 0;
+    }
+
+    private static void checkJumpOffset(int offset) {
+        if ((short) offset != offset) {
+            throw new ClassSizeException("Program too complex: too big jump offset");
+        }
     }
 
     /**

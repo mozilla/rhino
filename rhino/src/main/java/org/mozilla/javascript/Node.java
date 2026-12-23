@@ -631,6 +631,17 @@ public class Node implements Iterable<Node> {
             child.clearAllLabelIds();
             child = child.getNext();
         }
+        // computed property keys are not children, but they may contain a yield
+        if (getType() == Token.OBJECTLIT) {
+            Object[] propertyIds = (Object[]) getProp(OBJECT_IDS_PROP);
+            if (propertyIds != null) {
+                for (Object propertyId : propertyIds) {
+                    if (propertyId instanceof Node) {
+                        ((Node) propertyId).clearAllLabelIds();
+                    }
+                }
+            }
+        }
     }
 
     /**
