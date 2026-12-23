@@ -4,7 +4,10 @@
 
 package org.mozilla.javascript.tests.es6;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Context;
 import org.mozilla.javascript.testutils.Utils;
 
 /**
@@ -761,6 +764,51 @@ public class YieldExpressionTest {
         Utils.assertEvaluatorExceptionES6("syntax error", "function* g() { yield\n* 1; }");
     }
 
+    @Test
+    public void yieldAsReferenceCallArgument() {
+        String code =
+                "function f() { return 1; }\n"
+                        + "function* g() { try { f(yield 1) = 2; } catch (e) { yield e.name; } }\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "it.next('x').value;";
+        Utils.assertWithAllModes_ES6("ReferenceError", code);
+    }
+
+    @Test
+    public void yieldAsNewEvalArgument() {
+        String code =
+                "function* g() { try { new eval(yield 1); } catch (e) { yield e.name; } }\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "it.next('x').value;";
+        Utils.assertWithAllModes_ES6("TypeError", code);
+    }
+
+    @Test
+    public void yieldAsOptionalEvalArgument() {
+        String code =
+                "function* g() { return eval?.(yield 1); }\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "String(it.next('1 + 1').value);";
+        Utils.assertWithAllModes_ES6("2", code);
+    }
+
+    @Test
+    public void yieldInArraySpreadKeepsHoles() {
+        String code =
+                "function* g() { return [1, , ...(yield 1), , 2, ...(yield 2), , ]; }\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "it.next('ab');\n"
+                        + "var r = it.next(['c']).value;\n"
+                        + "var s = r.length + ':';\n"
+                        + "for (var i = 0; i < r.length; i++) s += (i in r) ? r[i] : '-';\n"
+                        + "s;";
+        Utils.assertWithAllModes_ES6("8:1-ab-2c-", code);
+    }
+
     // --- language versions before ES6 are not changed
 
     @Test
@@ -803,5 +851,32 @@ public class YieldExpressionTest {
                         + "var it = g(); it.next();\n"
                         + "it.send(5);";
         Utils.assertWithAllModes_1_8("5,9", code);
+    }
+
+    @Test
+    public void yieldWhileClosingLegacy() {
+        // legacy generators must not yield during close(); not detected by the class compiler
+        String code =
+                "function g() { try { yield 1; } finally { yield 2; } }\n"
+                        + "var it = g();\n"
+                        + "it.next();\n"
+                        + "var r = 'no error';\n"
+                        + "try { it.close(); } catch (e) { r = e.name; }\n"
+                        + "r;";
+        for (Context.EvaluationMethod mode :
+                new Context.EvaluationMethod[] {
+                    Context.EvaluationMethod.Interpreter, Context.EvaluationMethod.InterpreterV2
+                }) {
+            Utils.runWithMode(
+                    cx -> {
+                        cx.setLanguageVersion(Context.VERSION_1_8);
+                        Object result =
+                                cx.evaluateString(
+                                        cx.initStandardObjects(), code, "test", 1, null);
+                        assertEquals("TypeError", Context.toString(result));
+                        return null;
+                    },
+                    mode);
+        }
     }
 }

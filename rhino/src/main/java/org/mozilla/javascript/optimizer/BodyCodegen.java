@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.mozilla.classfile.ByteCode;
 import org.mozilla.classfile.ClassFileWriter;
 import org.mozilla.javascript.CompilerEnvirons;
@@ -573,6 +574,17 @@ class BodyCodegen {
                         for (int i = 0; i < ret.jsrPoints.size(); i++) {
                             // generate gotos back to the JSR location
                             cfw.markTableSwitchCase(startSwitch, c);
+                            // If the finally block yields, only the locals that are in use there
+                            // are restored. When coming from a nested try statement (e.g.
+                            // 'try { try { return 1; } finally { } } finally { yield 2; }') the
+                            // locals of the nested statement are lost. They are no longer needed,
+                            // but the code at the JSR location is still covered by the exception
+                            // handlers of the nested try, and these are using the saved scope.
+                            // Use the current scope, this one is always valid.
+                            for (int local : ret.lostLocals.get(i)) {
+                                cfw.addALoad(variableObjectLocal);
+                                cfw.addAStore(local);
+                            }
                             cfw.add(ByteCode.GOTO, ret.jsrPoints.get(i).intValue());
                             c++;
                         }
@@ -777,7 +789,7 @@ class BodyCodegen {
                     cfw.addAStore(local);
                     cfw.addALoad(local);
                     cfw.addAStore(variableObjectLocal);
-                    incReferenceWordLocal(variableObjectLocal);
+                    markScopeChanged();
                 }
                 break;
 
@@ -837,7 +849,7 @@ class BodyCodegen {
                                 + "Lorg/mozilla/javascript/VarScope;"
                                 + ")Lorg/mozilla/javascript/VarScope;");
                 cfw.addAStore(variableObjectLocal);
-                incReferenceWordLocal(variableObjectLocal);
+                markScopeChanged();
                 break;
 
             case Token.ENTER_SCOPE:
@@ -851,7 +863,6 @@ class BodyCodegen {
                         "(Lorg/mozilla/javascript/VarScope;"
                                 + ")Lorg/mozilla/javascript/VarScope;");
                 cfw.addAStore(variableObjectLocal);
-                decReferenceWordLocal(variableObjectLocal);
                 break;
 
             case Token.SCOPE_REPLACE:
@@ -2123,7 +2134,7 @@ class BodyCodegen {
         // mark the local as used before the initializers are evaluated: in a generator an
         // initializer may contain a yield, the new scope has to be saved and restored with
         // the live locals (e.g. 'var {a, b} = yield 1')
-        incReferenceWordLocal(variableObjectLocal);
+        markScopeChanged();
         int i = 0;
         while (child != null) {
             String id = (String) properties[i];
@@ -2260,7 +2271,7 @@ class BodyCodegen {
         cfw.add(ByteCode.POP);
         int retLabel = cfw.acquireLabel();
         cfw.markLabel(retLabel);
-        ret.jsrPoints.add(Integer.valueOf(retLabel));
+        ret.addJsrPoint(retLabel, locals);
     }
 
     private void generateArrayLiteralFactory(Node node, int count) {
@@ -2779,11 +2790,19 @@ class BodyCodegen {
                 "newObject",
                 "(Lorg/mozilla/javascript/VarScope;)Lorg/mozilla/javascript/Scriptable;");
         cfw.add(ByteCode.DUP);
-        savedHomeObjectLocal = getNewWordLocal();
-        cfw.addAStore(savedHomeObjectLocal);
+        // The home object for the methods of this literal. A value may be an object literal as
+        // well, so the home object of the outer literal has to be restored afterwards. The local
+        // must be released; otherwise the yields following in a generator would save and restore
+        // it, even if it was never set (e.g. '(yield 1) ? {a: yield 2} : yield 3').
+        final int outerHomeObjectLocal = savedHomeObjectLocal;
+        final short homeObjectLocal = getNewWordLocal();
+        savedHomeObjectLocal = homeObjectLocal;
+        cfw.addAStore(homeObjectLocal);
         cfw.add(ByteCode.DUP);
 
         addLoadProperties(node, child, properties, count);
+        savedHomeObjectLocal = outerHomeObjectLocal;
+        releaseWordLocal(homeObjectLocal);
 
         // stack: [store]
         cfw.add(ByteCode.DUP); // stack: [store, store]
@@ -3477,6 +3496,9 @@ class BodyCodegen {
                 handlerLabels[THROWABLE_EXCEPTION] = cfw.acquireLabel();
             }
         }
+        // generator.return() throws a GeneratorClosedException, only finally blocks may handle it
+        int generatorClosedHandler =
+                isGenerator && handlerLabels[THROWABLE_EXCEPTION] != 0 ? cfw.acquireLabel() : 0;
         if (finallyTarget != null) {
             handlerLabels[FINALLY_EXCEPTION] = cfw.acquireLabel();
         }
@@ -3484,7 +3506,7 @@ class BodyCodegen {
 
         // create a table for the equivalent of JSR returns
         if (isGenerator && finallyTarget != null) {
-            FinallyReturnPoint ret = new FinallyReturnPoint();
+            FinallyReturnPoint ret = new FinallyReturnPoint(locals);
             if (finallys == null) {
                 finallys = new HashMap<>();
             }
@@ -3500,6 +3522,14 @@ class BodyCodegen {
                 exceptionManager.removeHandler(JAVASCRIPT_EXCEPTION, catchLabel);
                 exceptionManager.removeHandler(EVALUATOR_EXCEPTION, catchLabel);
                 exceptionManager.removeHandler(ECMAERROR_EXCEPTION, catchLabel);
+                if (generatorClosedHandler != 0) {
+                    // the first matching handler is used, has to be in front of the Throwable
+                    cfw.addExceptionHandler(
+                            startLabel,
+                            catchLabel,
+                            generatorClosedHandler,
+                            "org/mozilla/javascript/NativeGenerator$GeneratorClosedException");
+                }
                 exceptionManager.removeHandler(THROWABLE_EXCEPTION, catchLabel);
             }
             generateStatement(child);
@@ -3561,10 +3591,17 @@ class BodyCodegen {
             }
         }
 
+        if (generatorClosedHandler != 0 && finallyTarget == null) {
+            // skip the catch clause
+            cfw.markHandler(generatorClosedHandler);
+            cfw.add(ByteCode.ATHROW);
+        }
+
         // finally handler; catch all exceptions, store to a local; JSR to
         // the finally, then re-throw.
         if (finallyTarget != null) {
-            int finallyHandler = cfw.acquireLabel();
+            int finallyHandler =
+                    generatorClosedHandler != 0 ? generatorClosedHandler : cfw.acquireLabel();
             int finallyEnd = cfw.acquireLabel();
             cfw.markHandler(finallyHandler);
             if (!isGenerator) {
@@ -5201,14 +5238,17 @@ class BodyCodegen {
         throw Context.reportRuntimeError("Program too complex (out of locals)");
     }
 
-    // This is a valid call only for a local that is allocated by default.
-    private void incReferenceWordLocal(int local) {
-        locals[local]++;
-    }
-
-    // This is a valid call only for a local that is allocated by default.
-    private void decReferenceWordLocal(int local) {
-        locals[local]--;
+    /**
+     * Has to be called when a new scope is stored into variableObjectLocal. From now on a yield
+     * saves and restores this local as well; before that it is the activation of the generator and
+     * already set by the prologue.
+     *
+     * <p>There is no counterpart for leaving a scope. A break, continue or return leaves the scope
+     * in the middle of the code of the scope, therefore counting is not possible. Saving the
+     * activation is not needed, but not wrong.
+     */
+    private void markScopeChanged() {
+        locals[variableObjectLocal] = 1;
     }
 
     private void releaseWordLocal(int local) {
@@ -5281,6 +5321,22 @@ class BodyCodegen {
 
     static class FinallyReturnPoint {
         public List<Integer> jsrPoints = new ArrayList<>();
+        // for each of the jsrPoints the locals that are in use there, but not in the finally block
+        public List<int[]> lostLocals = new ArrayList<>();
         public int tableLabel = 0;
+        // the locals in use when entering the try statement
+        private final int[] tryLocals;
+
+        FinallyReturnPoint(int[] locals) {
+            tryLocals = locals.clone();
+        }
+
+        void addJsrPoint(int label, int[] locals) {
+            jsrPoints.add(Integer.valueOf(label));
+            lostLocals.add(
+                    IntStream.range(0, locals.length)
+                            .filter(i -> locals[i] != 0 && tryLocals[i] == 0)
+                            .toArray());
+        }
     }
 }
