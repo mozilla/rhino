@@ -5,9 +5,14 @@
 package org.mozilla.javascript.optimizer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.mozilla.javascript.Node;
 import org.mozilla.javascript.Token;
+import org.mozilla.javascript.ast.Jump;
 import org.mozilla.javascript.ast.ScriptNode;
 
 class Optimizer {
@@ -34,11 +39,13 @@ class Optimizer {
         this.theFunction = theFunction;
 
         ArrayList<Node> statementsArray = new ArrayList<>();
-        buildStatementList_r(theFunction.fnode, statementsArray);
+        Map<Node, Node> handlers = new HashMap<>();
+        Set<Node> finallyEnds = new HashSet<>();
+        buildStatementList_r(theFunction.fnode, statementsArray, null, handlers, finallyEnds);
         Node[] theStatementNodes = new Node[statementsArray.size()];
         statementsArray.toArray(theStatementNodes);
 
-        Block.runFlowAnalyzes(theFunction, theStatementNodes);
+        Block.runFlowAnalyzes(theFunction, theStatementNodes, handlers, finallyEnds);
 
         if (!theFunction.fnode.requiresActivation()) {
             /*
@@ -455,19 +462,52 @@ class Optimizer {
         }
     }
 
-    private static void buildStatementList_r(Node node, List<Node> statements) {
+    /**
+     * Collects all statements in the order of the generated code.
+     *
+     * @param handler the target the control flow continues at if the node throws or null
+     * @param handlers receives the handler for all statements having one
+     * @param finallyEnds receives the statements directly following a finally block
+     */
+    private static void buildStatementList_r(
+            Node node,
+            List<Node> statements,
+            Node handler,
+            Map<Node, Node> handlers,
+            Set<Node> finallyEnds) {
         int type = node.getType();
         if (type == Token.BLOCK
                 || type == Token.LOCAL_BLOCK
                 || type == Token.LOOP
+                || type == Token.FINALLY
                 || type == Token.FUNCTION) {
             Node child = node.getFirstChild();
             while (child != null) {
-                buildStatementList_r(child, statements);
+                buildStatementList_r(child, statements, handler, handlers, finallyEnds);
+                child = child.getNext();
+            }
+        } else if (type == Token.TRY) {
+            Node catchTarget = ((Jump) node).target;
+            Node finallyTarget = ((Jump) node).getFinally();
+            Node childHandler = catchTarget != null ? catchTarget : finallyTarget;
+            Node child = node.getFirstChild();
+            while (child != null) {
+                if (child == finallyTarget) {
+                    childHandler = handler;
+                } else if (child == catchTarget) {
+                    childHandler = finallyTarget != null ? finallyTarget : handler;
+                }
+                buildStatementList_r(child, statements, childHandler, handlers, finallyEnds);
+                if (child.getType() == Token.FINALLY) {
+                    finallyEnds.add(child.getNext());
+                }
                 child = child.getNext();
             }
         } else {
             statements.add(node);
+            if (handler != null) {
+                handlers.put(node, handler);
+            }
         }
     }
 
