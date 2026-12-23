@@ -1025,6 +1025,24 @@ public class Compiler<T extends ScriptOrFn<T>> {
     }
 
     private void visitDelProp(Node node, Node child) {
+        if (node.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) {
+            var lhs = getOperand(child, 0, true);
+            int putTrueLabel = instructions.size();
+            addInstruction(new IfNullUndefined(lhs));
+
+            var rhs = getOperand(child.getNext(), 0);
+            addInstruction(new DelProp(lhs.convertToConsume(), rhs));
+            int afterLabel = instructions.size();
+            addInstruction(new Goto());
+
+            // Nothing to delete, the property expression is not evaluated
+            resolveForwardGoto(putTrueLabel);
+            popIfPeek(lhs);
+            addInstruction(PushConstant.pushTrue);
+            resolveForwardGoto(afterLabel);
+            return;
+        }
+
         boolean isName = child.getType() == Token.BINDNAME;
         visitBinaryOperation(
                 child,
