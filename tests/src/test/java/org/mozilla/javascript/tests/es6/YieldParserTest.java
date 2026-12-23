@@ -165,8 +165,7 @@ public class YieldParserTest {
         assertEquals(message + "@" + offset, first.getMessage() + "@" + first.getFileOffset());
     }
 
-    private static void assertYield(
-            Node node, int type, String operand, int position, int length) {
+    private static void assertYield(Node node, int type, String operand, int position, int length) {
         Yield yield = assertInstanceOf(Yield.class, node);
         assertEquals(type, yield.getType());
         if (operand == null) {

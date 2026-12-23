@@ -40,6 +40,7 @@ public final class ES6Generator extends ScriptableObject {
     private String lineSource;
     private int lineNumber;
     private State state = State.SUSPENDED_START;
+
     /** The iterator of the 'yield*' the generator is suspended at and its 'next' method */
     private Scriptable delegee;
 

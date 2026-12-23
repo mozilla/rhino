@@ -871,8 +871,7 @@ public class YieldExpressionTest {
                     cx -> {
                         cx.setLanguageVersion(Context.VERSION_1_8);
                         Object result =
-                                cx.evaluateString(
-                                        cx.initStandardObjects(), code, "test", 1, null);
+                                cx.evaluateString(cx.initStandardObjects(), code, "test", 1, null);
                         assertEquals("TypeError", Context.toString(result));
                         return null;
                     },
