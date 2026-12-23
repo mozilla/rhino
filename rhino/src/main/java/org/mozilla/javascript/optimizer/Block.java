@@ -48,10 +48,17 @@ class Block {
             return reduceToArray(predecessors);
         }
 
+        Block[] getHandlers() {
+            return reduceToArray(handlers);
+        }
+
         // all the Blocks that come immediately after this
         private final HashSet<FatBlock> successors = new HashSet<>();
         // all the Blocks that come immediately before this
         private final HashSet<FatBlock> predecessors = new HashSet<>();
+
+        // the Blocks that handle the exceptions thrown somewhere inside of this
+        private final HashSet<FatBlock> handlers = new HashSet<>();
 
         Block realBlock;
     }
@@ -61,7 +68,19 @@ class Block {
         itsEndNodeIndex = endNodeIndex;
     }
 
-    static void runFlowAnalyzes(OptFunctionNode fn, Node[] statementNodes) {
+    /**
+     * Finds all variables that are always numbers.
+     *
+     * @param fn the function
+     * @param statementNodes all statements of the function
+     * @param handlers the target of the exception handler for all the statements having one
+     * @param finallyEnds the statements directly following a finally block
+     */
+    static void runFlowAnalyzes(
+            OptFunctionNode fn,
+            Node[] statementNodes,
+            Map<Node, Node> handlers,
+            Set<Node> finallyEnds) {
         int paramCount = fn.fnode.getParamCount();
         int varCount = fn.fnode.getParamAndVarCount();
         int[] varTypes = new int[varCount];
@@ -75,7 +94,7 @@ class Block {
             varTypes[i] = Optimizer.NoType;
         }
 
-        Block[] theBlocks = buildBlocks(statementNodes);
+        Block[] theBlocks = buildBlocks(statementNodes, handlers, finallyEnds);
 
         if (DEBUG) {
             ++debug_blockCount;
@@ -110,7 +129,8 @@ class Block {
         }
     }
 
-    private static Block[] buildBlocks(Node[] statementNodes) {
+    private static Block[] buildBlocks(
+            Node[] statementNodes, Map<Node, Node> handlers, Set<Node> finallyEnds) {
         // a mapping from each target node to the block it begins
         Map<Node, FatBlock> theTargetBlocks = new HashMap<>();
         ArrayList<FatBlock> theBlocks = new ArrayList<>();
@@ -119,23 +139,26 @@ class Block {
         int beginNodeIndex = 0;
 
         for (int i = 0; i < statementNodes.length; i++) {
+            // a block also starts if the exception handler changes; assignments in front of a try
+            // are not affected by an exception thrown inside of the try
+            if (i != beginNodeIndex
+                    && (statementNodes[i].getType() == Token.TARGET
+                            || handlers.get(statementNodes[i])
+                                    != handlers.get(statementNodes[i - 1]))) {
+                FatBlock fb = newFatBlock(beginNodeIndex, i - 1);
+                if (statementNodes[beginNodeIndex].getType() == Token.TARGET) {
+                    theTargetBlocks.put(statementNodes[beginNodeIndex], fb);
+                }
+                theBlocks.add(fb);
+                // start the next block at this node
+                beginNodeIndex = i;
+            }
             switch (statementNodes[i].getType()) {
-                case Token.TARGET:
-                    {
-                        if (i != beginNodeIndex) {
-                            FatBlock fb = newFatBlock(beginNodeIndex, i - 1);
-                            if (statementNodes[beginNodeIndex].getType() == Token.TARGET) {
-                                theTargetBlocks.put(statementNodes[beginNodeIndex], fb);
-                            }
-                            theBlocks.add(fb);
-                            // start the next block at this node
-                            beginNodeIndex = i;
-                        }
-                    }
-                    break;
                 case Token.IFNE:
                 case Token.IFEQ:
                 case Token.GOTO:
+                case Token.JSR:
+                case Token.SWITCH:
                     {
                         FatBlock fb = newFatBlock(beginNodeIndex, i);
                         if (statementNodes[beginNodeIndex].getType() == Token.TARGET) {
@@ -167,18 +190,41 @@ class Block {
 
             if ((blockEndNodeType != Token.GOTO) && (i < (theBlocks.size() - 1))) {
                 FatBlock fallThruTarget = (FatBlock) theBlocks.get(i + 1);
-                fb.addSuccessor(fallThruTarget);
-                fallThruTarget.addPredecessor(fb);
+                // A finally block does not continue with the next statement, it returns to the JSR
+                // or throws the exception again
+                if (!finallyEnds.contains(
+                        statementNodes[fallThruTarget.realBlock.itsStartNodeIndex])) {
+                    fb.addSuccessor(fallThruTarget);
+                    fallThruTarget.addPredecessor(fb);
+                }
             }
 
+            // JSR (call of a finally block) returns to the next statement; a SWITCH is followed by
+            // a GOTO to the default case, both are handled by the fall through above
             if ((blockEndNodeType == Token.IFNE)
                     || (blockEndNodeType == Token.IFEQ)
-                    || (blockEndNodeType == Token.GOTO)) {
-                Node target = ((Jump) blockEndNode).target;
-                FatBlock branchTargetBlock = theTargetBlocks.get(target);
-                target.putProp(Node.TARGETBLOCK_PROP, branchTargetBlock.realBlock);
-                fb.addSuccessor(branchTargetBlock);
-                branchTargetBlock.addPredecessor(fb);
+                    || (blockEndNodeType == Token.GOTO)
+                    || (blockEndNodeType == Token.JSR)) {
+                addBranch(fb, ((Jump) blockEndNode).target, theTargetBlocks);
+            } else if (blockEndNodeType == Token.SWITCH) {
+                Node caseNode = blockEndNode.getFirstChild().getNext();
+                while (caseNode != null) {
+                    addBranch(fb, ((Jump) caseNode).target, theTargetBlocks);
+                    caseNode = caseNode.getNext();
+                }
+            }
+
+            if (!handlers.isEmpty()) {
+                for (int j = fb.realBlock.itsStartNodeIndex;
+                        j <= fb.realBlock.itsEndNodeIndex;
+                        j++) {
+                    Node handler = handlers.get(statementNodes[j]);
+                    if (handler != null) {
+                        FatBlock handlerBlock = theTargetBlocks.get(handler);
+                        fb.handlers.add(handlerBlock);
+                        handlerBlock.addPredecessor(fb);
+                    }
+                }
             }
         }
 
@@ -189,11 +235,19 @@ class Block {
             Block b = fb.realBlock;
             b.itsSuccessors = fb.getSuccessors();
             b.itsPredecessors = fb.getPredecessors();
+            b.itsHandlers = fb.getHandlers();
             b.itsBlockID = i;
             result[i] = b;
         }
 
         return result;
+    }
+
+    private static void addBranch(FatBlock fb, Node target, Map<Node, FatBlock> theTargetBlocks) {
+        FatBlock branchTargetBlock = theTargetBlocks.get(target);
+        target.putProp(Node.TARGETBLOCK_PROP, branchTargetBlock.realBlock);
+        fb.addSuccessor(branchTargetBlock);
+        branchTargetBlock.addPredecessor(fb);
     }
 
     private static FatBlock newFatBlock(int startNodeIndex, int endNodeIndex) {
@@ -398,14 +452,115 @@ class Block {
                     if (!itsNotDefSet.get(varIndex)) itsUseBeforeDefSet.set(varIndex);
                 }
                 break;
+            case Token.HOOK:
+                {
+                    Node condition = n.getFirstChild();
+                    Node ifTrue = condition.getNext();
+                    lookForVariableAccess(fn, condition);
+                    // a variable is def'd if both parts are doing this
+                    BitSet defined = (BitSet) itsNotDefSet.clone();
+                    lookForVariableAccess(fn, ifTrue);
+                    BitSet definedIfTrue = itsNotDefSet;
+                    itsNotDefSet = defined;
+                    lookForVariableAccess(fn, ifTrue.getNext());
+                    itsNotDefSet.and(definedIfTrue);
+                }
+                break;
+            case Token.AND:
+            case Token.OR:
+            case Token.NULLISH_COALESCING:
+                {
+                    Node child = n.getFirstChild();
+                    lookForVariableAccess(fn, child);
+                    lookForConditionalVariableAccess(fn, child.getNext());
+                }
+                break;
+            case Token.SWITCH:
+                {
+                    // the selector and the first case are always evaluated
+                    Node child = n.getFirstChild();
+                    lookForVariableAccess(fn, child);
+                    child = child.getNext();
+                    if (child != null) {
+                        lookForVariableAccess(fn, child);
+                        lookForConditionalVariableAccess(fn, child.getNext());
+                    }
+                }
+                break;
+            case Token.OBJECTLIT:
+                {
+                    // computed keys are not children, they are evaluated before their value
+                    Object[] ids = (Object[]) n.getProp(Node.OBJECT_IDS_PROP);
+                    int i = 0;
+                    Node child = n.getFirstChild();
+                    while (child != null) {
+                        Node key = getComputedKey(ids, i++);
+                        if (key != null) lookForVariableAccess(fn, key);
+                        lookForVariableAccess(fn, child);
+                        child = child.getNext();
+                    }
+                }
+                break;
             default:
                 Node child = n.getFirstChild();
+                if (child != null && isOptionalChain(n)) {
+                    // the rest is skipped if the first child is null or undefined
+                    lookForVariableAccess(fn, child);
+                    lookForConditionalVariableAccess(fn, child.getNext());
+                    break;
+                }
                 while (child != null) {
                     lookForVariableAccess(fn, child);
                     child = child.getNext();
                 }
                 break;
         }
+    }
+
+    /**
+     * Same as lookForVariableAccess() for the node and all its following siblings, but these nodes
+     * are maybe not evaluated; the variables are not def'd afterwards.
+     */
+    private void lookForConditionalVariableAccess(OptFunctionNode fn, Node n) {
+        if (n == null) return;
+        BitSet defined = (BitSet) itsNotDefSet.clone();
+        while (n != null) {
+            lookForVariableAccess(fn, n);
+            n = n.getNext();
+        }
+        itsNotDefSet = defined;
+    }
+
+    /** Returns true for a?.b and also for everything following in the same chain (a?.b.c()). */
+    private static boolean isOptionalChain(Node n) {
+        while (n != null) {
+            switch (n.getType()) {
+                case Token.GETPROP:
+                case Token.GETPROPNOWARN:
+                case Token.GETELEM:
+                case Token.CALL:
+                case Token.GET_REF:
+                case Token.REF_SPECIAL:
+                case Token.REF_CALL:
+                    if (n.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) return true;
+                    n = n.getFirstChild();
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return false;
+    }
+
+    /** Returns the expression for a computed key of an object literal or null. */
+    private static Node getComputedKey(Object[] ids, int index) {
+        if (ids != null
+                && index < ids.length
+                && ids[index] instanceof Node
+                && ((Node) ids[index]).getType() == Token.COMPUTED_PROPERTY) {
+            return ((Node) ids[index]).getFirstChild();
+        }
+        return null;
     }
 
     /*
@@ -431,6 +586,8 @@ class Block {
         The liveOnEntry for this block is -
         liveOnEntry = liveOnExit - defsInThisBlock + useBeforeDefsInThisBlock
 
+        An exception may be thrown before any of the defs, therefore everything
+        that is live on entry of the handlers is live on entry for this block too.
     */
     private boolean doReachedUseDataFlow() {
         itsLiveOnExitSet.clear();
@@ -439,18 +596,16 @@ class Block {
                 itsLiveOnExitSet.or(itsSuccessor.itsLiveOnEntrySet);
             }
         }
-        return updateEntrySet(
-                itsLiveOnEntrySet, itsLiveOnExitSet,
-                itsUseBeforeDefSet, itsNotDefSet);
-    }
-
-    private static boolean updateEntrySet(
-            BitSet entrySet, BitSet exitSet, BitSet useBeforeDef, BitSet notDef) {
-        int card = entrySet.cardinality();
-        entrySet.or(exitSet);
-        entrySet.and(notDef);
-        entrySet.or(useBeforeDef);
-        return entrySet.cardinality() != card;
+        int card = itsLiveOnEntrySet.cardinality();
+        itsLiveOnEntrySet.or(itsLiveOnExitSet);
+        itsLiveOnEntrySet.and(itsNotDefSet);
+        itsLiveOnEntrySet.or(itsUseBeforeDefSet);
+        if (itsHandlers != null) {
+            for (Block handler : itsHandlers) {
+                itsLiveOnEntrySet.or(handler.itsLiveOnEntrySet);
+            }
+        }
+        return itsLiveOnEntrySet.cardinality() != card;
     }
 
     /*
@@ -582,6 +737,13 @@ class Block {
         for (Node next = first; next != null; next = next.getNext()) {
             result |= findDefPoints(fn, next, varTypes);
         }
+        if (n.getType() == Token.OBJECTLIT) {
+            Object[] ids = (Object[]) n.getProp(Node.OBJECT_IDS_PROP);
+            for (int i = 0; ids != null && i < ids.length; i++) {
+                Node key = getComputedKey(ids, i);
+                if (key != null) result |= findDefPoints(fn, key, varTypes);
+            }
+        }
         switch (n.getType()) {
             case Token.DEC:
             case Token.INC:
@@ -642,6 +804,8 @@ class Block {
     private Block[] itsSuccessors;
     // all the Blocks that come immediately before this
     private Block[] itsPredecessors;
+    // the Blocks that handle the exceptions thrown inside of this
+    private Block[] itsHandlers;
 
     private int itsStartNodeIndex; // the Node at the start of the block
     private int itsEndNodeIndex; // the Node at the end of the block
