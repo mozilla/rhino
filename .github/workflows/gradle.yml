@@ -13,7 +13,7 @@ env:
   GRADLE_OPTS: "--enable-native-access=ALL-UNNAMED"
 
 jobs:
-  # First, "official" test: Build on Java 25, test on Java 17, compare test262.jsonc
+  # First, "official" test: Build on Java 25, test on Java 17, compare test262.json
   # to see if tests are passing that are currently disabled.
   test:
     runs-on: ubuntu-latest
@@ -30,9 +30,9 @@ jobs:
             17
             25
           distribution: 'adopt'
-      - name: Check current state of test262.jsonc
+      - name: Check current state of test262.json
         id: hashBefore
-        run: echo "hash=${{ hashFiles('./tests/testsrc/test262.jsonc') }}" >> $GITHUB_OUTPUT
+        run: echo "hash=${{ hashFiles('./tests/testsrc/test262.json') }}" >> $GITHUB_OUTPUT
       - name: Run test262 tests
         # Currently Java 17 is required to have a reproducible result
         env:
@@ -45,18 +45,18 @@ jobs:
         with:
           name: reports-java
           path: '*/build/reports'
-      - name: Check updated state of test262.jsonc
+      - name: Check updated state of test262.json
         id: hashAfter
-        run: echo "hash=${{ hashFiles('./tests/testsrc/test262.jsonc') }}" >> $GITHUB_OUTPUT
+        run: echo "hash=${{ hashFiles('./tests/testsrc/test262.json') }}" >> $GITHUB_OUTPUT
       - name: Compare test262 results
         run: |
           if [ "${{ steps.hashBefore.outputs.hash }}" != "${{ steps.hashAfter.outputs.hash }}" ]; then
-            echo "The test262.jsonc file was not updated properly."
+            echo "The test262.json file was not updated properly."
             echo "Please follow the instructions in tests/README.md to update it."
-            git --no-pager diff ./tests/testsrc/test262.jsonc
+            git --no-pager diff ./tests/testsrc/test262.json
             exit 1
           else
-            echo "The test262.jsonc file is up to date."
+            echo "The test262.json file is up to date."
           fi
 
   # Test various combinations of building and testing

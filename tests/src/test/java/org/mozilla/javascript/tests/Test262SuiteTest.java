@@ -135,7 +135,7 @@ public class Test262SuiteTest {
         testProperties =
                 propFile != null && !propFile.equals("")
                         ? propFile
-                        : TestSource.resolve("testsrc/test262.jsonc");
+                        : TestSource.resolve("testsrc/test262.json");
 
         String updateProps = System.getProperty("updateTest262properties");
         boolean debug = System.getProperty("runTest262Debug") != null;

@@ -17,7 +17,7 @@ git submodule update
 After doing so, the `./gradlew test` command will also execute all tests that are part of the official ECMAScript Test Suite
 
 As Rhino isn't 100% compliant with the latest ECMAScript standard, there is a mechanism to define which tests to run/skip,
-through the [test262.jsonc](testsrc/test262.jsonc) file, the format of which is discussed in the [test262.jsonc format](#test262jsonc-format) section
+through the [test262.json](testsrc/test262.json) file, the format of which is discussed in the [test262.json format](#test262json-format) section
 
 ## Windows: line endings (CRLF)
 
@@ -42,12 +42,12 @@ re-cloning the repository also works.
 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest
 ```
 
-## test262.jsonc format
-The [test262.jsonc](testsrc/test262.jsonc) file is used to specify which tests from the official ECMAScript Test Suite to include/exclude,
+## test262.json format
+The [test262.json](testsrc/test262.json) file is used to specify which tests from the official ECMAScript Test Suite to include/exclude,
 so that the test suite can pass even though Rhino is not yet 100% standards compliant
 
-The file is JSON in which a trailing comma is allowed after the last member of an object or array. Comments are not
-supported. It:
+The file is JSON in which a trailing comma is allowed after the last member of an object or array. JS comments are not
+supported, but comment text can be associated with a test using the `'comment'` property . It:
 - lists the subfolders of the [test262](test262) folder to include or exclude when running tests
 - lists the .js test files that are expected to fail per (sub)folder
 
@@ -116,8 +116,8 @@ Any entry can have a `"comment"`, which is kept when the file is regenerated.
 Neither counts nor percentages of failing tests are stored in the file. Entries are sorted with subfolders first,
 then alphabetically ignoring case, so that regenerating the file gives small diffs.
 
-## Updating the test262.jsonc file
-While the [test262.jsonc](testsrc/test262.jsonc) file could be manually updated, the tooling also comes with a mechanism to
+## Updating the test262.json file
+While the [test262.json](testsrc/test262.json) file could be manually updated, the tooling also comes with a mechanism to
 (re)generate the file based on the current revision of the test262 submodule and the results of running
 the Test262SuiteTest in both interpreted and compiled mode, and with strict mode on and off.
 
@@ -125,7 +125,7 @@ the Test262SuiteTest in both interpreted and compiled mode, and with strict mode
 must be run with Java 17, as selected by `RHINO_TEST_JAVA_VERSION`.)
 
 ```
-RHINO_TEST_JAVA_VERSION=17 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest --rerun-tasks -DupdateTest262properties [-Dtest262properties=testsrc/myOwn.jsonc]
+RHINO_TEST_JAVA_VERSION=17 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest --rerun-tasks -DupdateTest262properties [-Dtest262properties=testsrc/myOwn.json]
 ```
 The file generation can be parameterized to affect the output:
 - rollup: include only a single `"all": true` entry for a subfolder that contains only failing tests
@@ -142,7 +142,7 @@ gradle to run all tests
 
 ## Test262 pass/fail statistics
 `Test262Stats` prints a markdown table of the total, passing and failing tests (and the passing percentage) for each
-top-level group in [test262.jsonc](testsrc/test262.jsonc), with totals at the bottom:
+top-level group in [test262.json](testsrc/test262.json), with totals at the bottom:
 ```
 ./gradlew -q :tests:test262Stats
 ```
@@ -153,8 +153,8 @@ as failing.
 The configuration used to be a Java `.properties`-style file. For maintaining forks and backporting changes made against
 that format, `Test262ConfigConverter` converts in either direction, chosen by the extension of the input file:
 ```
-./gradlew :tests:convertTest262Config -PconfigIn=old/test262.properties -PconfigOut=testsrc/test262.jsonc
-./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.jsonc -PconfigOut=/tmp/test262.properties
+./gradlew :tests:convertTest262Config -PconfigIn=old/test262.properties -PconfigOut=testsrc/test262.json
+./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.json -PconfigOut=/tmp/test262.properties
 ```
 Relative paths are taken from the root of the repository. The counts and percentages of the old format are dropped when
 converting, and not written when converting back (the old loader treated them as optional).
@@ -171,11 +171,11 @@ and this will run the tests in all modes
 ```
 
 ## Running specific tests from the official ECMAScript Test Suite (test262)
-The default setup for running the test262 test suite is defined in [test262.jsonc](testsrc/test262.jsonc).
+The default setup for running the test262 test suite is defined in [test262.json](testsrc/test262.json).
 
 Another configuration file to use can be specified using the `test262properties` commandline property
 ```
-./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest -Dtest262properties=testsrc/myOwn.jsonc
+./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest -Dtest262properties=testsrc/myOwn.json
 ```
 This allows the creation of a custom configuration file containing for example just the tests for one specific feature
 being implemented, which allows for (quickly) running just the tests for that specific feature

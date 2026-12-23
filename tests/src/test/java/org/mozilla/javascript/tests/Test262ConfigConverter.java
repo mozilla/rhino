@@ -18,10 +18,10 @@ import java.util.regex.Pattern;
 
 /**
  * Converts a test262 configuration between the old {@code .properties} format and the current
- * {@code .jsonc} one, to help with maintaining forks and backporting changes.
+ * {@code .json} one, to help with maintaining forks and backporting changes.
  *
  * <p>Usage: {@code Test262ConfigConverter <input> <output>}. The direction is chosen from the
- * extension of the input, which must be {@code .properties} or {@code .jsonc}.
+ * extension of the input, which must be {@code .properties} or {@code .json}.
  *
  * <p>The counts and percentages of the old format are not kept when converting, and are not written
  * when converting back; the old loader treats them as optional.
@@ -50,21 +50,21 @@ public final class Test262ConfigConverter {
         String text = Files.readString(in, StandardCharsets.UTF_8);
         String result;
         if (args[0].endsWith(".properties")) {
-            result = propertiesToJsonc(text);
-        } else if (args[0].endsWith(".jsonc")) {
-            result = jsoncToProperties(text);
+            result = propertiesToJson(text);
+        } else if (args[0].endsWith(".json")) {
+            result = jsonToProperties(text);
         } else {
-            throw new IllegalArgumentException("Input must end in .properties or .jsonc: " + in);
+            throw new IllegalArgumentException("Input must end in .properties or .json: " + in);
         }
         Files.writeString(out, result, StandardCharsets.UTF_8);
     }
 
-    static String propertiesToJsonc(String properties) {
+    static String propertiesToJson(String properties) {
         return parseProperties(properties).toJson();
     }
 
-    static String jsoncToProperties(String jsonc) {
-        Test262Properties config = Test262Properties.parse(jsonc);
+    static String jsonToProperties(String json) {
+        Test262Properties config = Test262Properties.parse(json);
         StringBuilder sb = new StringBuilder(PROPERTIES_HEADER);
         for (var folder : config.folders().entrySet()) {
             Test262Properties.Entry entry = folder.getValue();

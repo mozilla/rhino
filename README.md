@@ -301,7 +301,7 @@ code formatting and style checks and runs the tests.
 * Please write tests for what you fixed, unless you can show us that existing
 tests cover the changes. Use existing tests, such as those in
 "testsrc/org/mozilla/javascript/tests", as a guide.
-* If you fixed ECMAScript spec compatibility, take a look at test262.jsonc and see
+* If you fixed ECMAScript spec compatibility, take a look at test262.json and see
 if you can un-disable some tests.
 * Push your change to GitHub and open a pull request.
 * Please be patient as Rhino is only maintained by volunteers and we may need

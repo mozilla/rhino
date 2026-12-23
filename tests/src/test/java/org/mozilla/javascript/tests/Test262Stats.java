@@ -19,7 +19,7 @@ import org.mozilla.javascript.testutils.TestSource;
  * Prints a markdown table of how many test262 tests pass and fail in each top-level group of a
  * test262 configuration, with totals at the bottom.
  *
- * <p>Usage: {@code Test262Stats [<config.jsonc> [<test262 test directory>]]}. The defaults are the
+ * <p>Usage: {@code Test262Stats [<config.json> [<test262 test directory>]]}. The defaults are the
  * checked-in configuration and the test262 submodule. Tests that are excluded or skipped because
  * they need an unsupported feature count as failing.
  */
@@ -29,7 +29,7 @@ public final class Test262Stats {
 
     public static void main(String[] args) throws IOException {
         Path config =
-                Path.of(args.length > 0 ? args[0] : TestSource.resolve("testsrc/test262.jsonc"));
+                Path.of(args.length > 0 ? args[0] : TestSource.resolve("testsrc/test262.json"));
         Path testDir =
                 args.length > 1
                         ? Path.of(args[1])

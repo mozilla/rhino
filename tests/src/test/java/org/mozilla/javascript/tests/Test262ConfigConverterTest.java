@@ -60,9 +60,9 @@ public class Test262ConfigConverterTest {
 
     @Test
     public void convertsBackAndForth() {
-        String jsonc = Test262ConfigConverter.propertiesToJsonc(OLD);
-        String properties = Test262ConfigConverter.jsoncToProperties(jsonc);
-        assertEquals(jsonc, Test262ConfigConverter.propertiesToJsonc(properties));
+        String json = Test262ConfigConverter.propertiesToJson(OLD);
+        String properties = Test262ConfigConverter.jsonToProperties(json);
+        assertEquals(json, Test262ConfigConverter.propertiesToJson(properties));
         assertTrue(properties.contains("~built-ins/Temporal not yet\n"));
         assertTrue(properties.contains("    String/z.js {interpreted-strict,compiled} why\n"));
         assertTrue(properties.contains("    Function/w.js {unsupported: [class, async]}\n"));
@@ -71,11 +71,11 @@ public class Test262ConfigConverterTest {
 
     @Test
     public void checkedInConfigRoundTripsExactly() throws Exception {
-        String jsonc =
+        String json =
                 Files.readString(
-                        Path.of(TestSource.resolve("testsrc/test262.jsonc")),
+                        Path.of(TestSource.resolve("testsrc/test262.json")),
                         StandardCharsets.UTF_8);
-        String properties = Test262ConfigConverter.jsoncToProperties(jsonc);
-        assertEquals(jsonc, Test262ConfigConverter.propertiesToJsonc(properties));
+        String properties = Test262ConfigConverter.jsonToProperties(json);
+        assertEquals(json, Test262ConfigConverter.propertiesToJson(properties));
     }
 }
