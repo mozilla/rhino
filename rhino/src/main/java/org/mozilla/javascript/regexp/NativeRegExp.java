@@ -3725,7 +3725,7 @@ public class NativeRegExp extends ScriptableObject {
 
                             pushBackTrackState(
                                     gData,
-                                    REOP_ASSERTBACKTEST,
+                                    REOP_ASSERTBACKNOTTEST,
                                     nextpc,
                                     gData.cp,
                                     continuationOp,
@@ -3762,7 +3762,7 @@ public class NativeRegExp extends ScriptableObject {
 
                             pushBackTrackState(
                                     gData,
-                                    REOP_ASSERTBACKNOTTEST,
+                                    REOP_ASSERTBACKTEST,
                                     nextpc,
                                     gData.cp,
                                     continuationOp,
@@ -3791,7 +3791,7 @@ public class NativeRegExp extends ScriptableObject {
                                     gData.backTrackStackTop,
                                     continuationOp,
                                     continuationPc);
-                            pushBackTrackState(gData, REOP_ASSERTTEST, nextpc);
+                            pushBackTrackState(gData, REOP_ASSERTNOTTEST, nextpc);
                             matchBackward = false;
                         }
                         continue;
@@ -3819,7 +3819,7 @@ public class NativeRegExp extends ScriptableObject {
                                     gData.backTrackStackTop,
                                     continuationOp,
                                     continuationPc);
-                            pushBackTrackState(gData, REOP_ASSERTNOTTEST, nextpc);
+                            pushBackTrackState(gData, REOP_ASSERTTEST, nextpc);
                             matchBackward = false;
                         }
                         continue;
@@ -3835,9 +3835,11 @@ public class NativeRegExp extends ScriptableObject {
                             matchBackward = state.matchBackward;
                             continuationPc = state.continuationPc;
                             continuationOp = state.continuationOp;
-                            if (op == REOP_ASSERTNOTTEST || op == REOP_ASSERTBACKNOTTEST) {
-                                result = !result;
-                            }
+                            // Reached in the program, the op means that the child matched. The
+                            // backtrack state of an assertion holds the opposite op, for a child
+                            // that did not match. "result" can be stale here: a child that matched
+                            // the empty string does not set it.
+                            result = op == REOP_ASSERTTEST || op == REOP_ASSERTBACKTEST;
                         }
                         break;
 
