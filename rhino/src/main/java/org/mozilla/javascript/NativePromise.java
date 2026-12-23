@@ -271,10 +271,9 @@ public class NativePromise extends ScriptableObject {
                     new PromiseAllResolver(iterator, (Scriptable) thisObj, cap, failFast);
             try {
                 return resolver.resolve(cx, scope);
-            } finally {
-                if (!iterator.isDone()) {
-                    iterable.close();
-                }
+            } catch (RhinoException re) {
+                closeAfterError(iterable, iterator, re);
+                throw re;
             }
         } catch (RhinoException re) {
             cap.reject.call(
@@ -283,6 +282,21 @@ public class NativePromise extends ScriptableObject {
                     Undefined.SCRIPTABLE_UNDEFINED,
                     new Object[] {getErrorObject(cx, scope, re)});
             return cap.promise;
+        }
+    }
+
+    /**
+     * Close the iterator after an error, as IteratorClose does: an error from closing it is not
+     * thrown instead of re.
+     */
+    private static void closeAfterError(
+            IteratorLikeIterable iterable, IteratorLikeIterable.Itr iterator, RhinoException re) {
+        if (!iterator.isDone()) {
+            try {
+                iterable.close();
+            } catch (RhinoException closeError) {
+                re.addSuppressed(closeError);
+            }
         }
     }
 
@@ -322,10 +336,9 @@ public class NativePromise extends ScriptableObject {
         try {
             try {
                 return performRace(cx, fscope, iterator, thisObj, cap);
-            } finally {
-                if (!iterator.isDone()) {
-                    iterable.close();
-                }
+            } catch (RhinoException re) {
+                closeAfterError(iterable, iterator, re);
+                throw re;
             }
         } catch (RhinoException re) {
             cap.reject.call(
@@ -401,10 +414,9 @@ public class NativePromise extends ScriptableObject {
                     new PromiseAnyRejector(iterator, (Scriptable) thisObj, cap);
             try {
                 return rejector.reject(cx, fscope);
-            } finally {
-                if (!iterator.isDone()) {
-                    iterable.close();
-                }
+            } catch (RhinoException re) {
+                closeAfterError(iterable, iterator, re);
+                throw re;
             }
         } catch (RhinoException re) {
             cap.reject.call(
