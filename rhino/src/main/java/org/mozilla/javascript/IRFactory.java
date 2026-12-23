@@ -741,7 +741,13 @@ public final class IRFactory {
         astNodePos.push(node);
         try {
             Node transformedTarget = transform(node.getTarget());
-            Node call = createCallOrNew(Token.CALL, transformedTarget);
+            // Only a plain call of the name can be a direct `eval`, not `eval?.()` or a target
+            // that was folded to the name, like `(1 && eval)`
+            Node call =
+                    node.isOptionalCall()
+                                    || !(parser.removeParens(node.getTarget()) instanceof Name)
+                            ? new Node(Token.CALL, transformedTarget)
+                            : createCallOrNew(Token.CALL, transformedTarget);
             call.setLineColumnNumber(node.getLineno(), node.getColumn());
             List<AstNode> args = node.getArguments();
             for (int i = 0; i < args.size(); i++) {

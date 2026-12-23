@@ -134,11 +134,34 @@ class BodyCodegen {
         // See Ecma 2026, 10.2.11 FunctionDeclarationInstantiation
         Node paramInitBlock = ((FunctionNode) scriptOrFn).getGeneratorParamInitBlock();
         if (paramInitBlock != null) {
+            // The defaults run with the strictness of the generator, like its body
+            parentStrictnessLocal = getNewWordLocal();
+            cfw.addALoad(contextLocal);
+            cfw.addPush(scriptOrFn.isInStrictMode());
+            addScriptRuntimeInvoke(
+                    "enterFunctionStrictness", "(Lorg/mozilla/javascript/Context;Z)Z");
+            cfw.addIStore(parentStrictnessLocal);
+            int defaultsStartLabel = cfw.acquireLabel();
+            cfw.markLabel(defaultsStartLabel);
+
             Node paramInit = paramInitBlock.getFirstChild();
             while (paramInit != null) {
                 generateStatement(paramInit);
                 paramInit = paramInit.getNext();
             }
+
+            int defaultsEndLabel = cfw.acquireLabel();
+            cfw.markLabel(defaultsEndLabel);
+            generateFunctionStrictnessExit();
+            int afterDefaultsLabel = cfw.acquireLabel();
+            cfw.add(ByteCode.GOTO, afterDefaultsLabel);
+            int strictnessHandler = cfw.acquireLabel();
+            cfw.markHandler(strictnessHandler);
+            // The exception stays on the stack across the call
+            generateFunctionStrictnessExit();
+            cfw.add(ByteCode.ATHROW);
+            cfw.addExceptionHandler(defaultsStartLabel, defaultsEndLabel, strictnessHandler, null);
+            cfw.markLabel(afterDefaultsLabel);
         }
 
         generateNestedFunctionInits();
