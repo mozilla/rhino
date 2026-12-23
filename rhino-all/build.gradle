@@ -18,6 +18,18 @@ dependencies {
     implementation project(':rhino-xml')
 }
 
+jar {
+    // There are no classes in this project, so this JAR would be empty, and it
+    // would overwrite the shadowed one, which has the same name.
+    enabled = false
+}
+
+artifacts {
+    // Gradle projects that depend on rhino-all need the shadowed JAR as well.
+    apiElements shadowJar
+    runtimeElements shadowJar
+}
+
 shadowJar {
     // Ensure that the "jar" from this step is the shadowed one that we want to 
     // publish in Maven.
@@ -36,7 +48,7 @@ publishing {
     publications {
         rhinoall(MavenPublication) {
             from components.java
-            artifacts = [jar, sourceJar, javadocJar]
+            artifacts = [shadowJar, sourceJar, javadocJar]
             pom.withXml {
                 def root = asNode()
 
