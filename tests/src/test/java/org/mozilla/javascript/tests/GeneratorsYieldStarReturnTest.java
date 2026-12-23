@@ -79,8 +79,8 @@ public class GeneratorsYieldStarReturnTest {
     }
 
     /**
-     * Test that yield* properly delegates to the iterable's return() method and handles the case
-     * when return() returns undefined.
+     * Test that yield* properly delegates to the iterable's return() method and throws a TypeError
+     * when return() does not return an object.
      */
     @Test
     public void testYieldStarWithUndefinedReturn() {
@@ -108,7 +108,13 @@ public class GeneratorsYieldStarReturnTest {
                         "var iterator = generator();",
                         "iterator.next();",
                         "",
-                        "var result = iterator.return(42);");
+                        "var result = 'no error';",
+                        "try {",
+                        "    iterator.return(42);",
+                        "} catch (e) {",
+                        "    result = e.name;",
+                        "}",
+                        "var next = iterator.next();");
 
         Utils.runWithAllModes(
                 cx -> {
@@ -116,19 +122,11 @@ public class GeneratorsYieldStarReturnTest {
                     TopLevel scope = cx.initStandardObjects();
                     cx.evaluateString(scope, script, "test", 1, null);
 
-                    Object result = scope.get("result", scope);
-                    assertTrue(result instanceof Scriptable, "result should be a Scriptable");
+                    assertEquals("TypeError", scope.get("result", scope));
 
-                    Scriptable resultObj = (Scriptable) result;
+                    Scriptable next = (Scriptable) scope.get("next", scope);
                     assertEquals(
-                            42.0,
-                            getNumberProperty(resultObj, "value"),
-                            0.001,
-                            "Result value should be 42");
-                    assertEquals(
-                            Boolean.TRUE,
-                            resultObj.get("done", resultObj),
-                            "Result should be done");
+                            Boolean.TRUE, next.get("done", next), "Generator should be completed");
 
                     Object returnCalled = scope.get("returnCalled", scope);
                     assertEquals(Boolean.TRUE, returnCalled, "Return method should be called");
