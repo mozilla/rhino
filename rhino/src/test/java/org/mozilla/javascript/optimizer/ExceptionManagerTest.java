@@ -2,6 +2,7 @@ package org.mozilla.javascript.optimizer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mozilla.javascript.optimizer.ExceptionManager.ECMAERROR_EXCEPTION;
@@ -510,6 +511,37 @@ class ExceptionManagerTest {
             }
         }
         assertEquals(1, checked);
+    }
+
+    @Test
+    void compiledWholeFunctionHandlerComesLast() {
+        String body = "try { g(); } catch (e) { g(); } finally { g(); } }";
+        // One function with its variables in registers and one with an activation
+        for (String source :
+                List.of("function f() { " + body, "function f() { g(arguments); " + body)) {
+            Object[] classes =
+                    new ClassCompiler(new CompilerEnvirons())
+                            .compileToClassFiles(source, "test.js", 1, "T");
+            int checked = 0;
+            for (int i = 1; i < classes.length; i += 2) {
+                Map<String, List<Entry>> methods = ExceptionTableReader.read((byte[]) classes[i]);
+                for (Map.Entry<String, List<Entry>> method : methods.entrySet()) {
+                    if (!method.getKey().contains("_f_")) {
+                        continue;
+                    }
+                    List<Entry> entries = method.getValue();
+                    Entry last = entries.get(entries.size() - 1);
+                    assertNull(last.type(), source);
+                    for (Entry e : entries) {
+                        assertTrue(
+                                last.start() <= e.start() && e.end() <= last.end(),
+                                last + " does not enclose " + e);
+                    }
+                    checked++;
+                }
+            }
+            assertEquals(1, checked);
+        }
     }
 
     private static List<String> ranges(List<Entry> entries) {

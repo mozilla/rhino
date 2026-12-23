@@ -662,8 +662,8 @@ class BodyCodegen {
             // The exception stays on the stack across the call
             generateFunctionStrictnessExit();
             cfw.add(ByteCode.ATHROW);
-            cfw.addExceptionHandler(
-                    strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler, null);
+            exceptionManager.addCatchAll(
+                    strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler);
         }
     }
 

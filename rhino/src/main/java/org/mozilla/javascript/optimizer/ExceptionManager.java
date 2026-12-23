@@ -151,7 +151,7 @@ class ExceptionManager {
 
     /**
      * Register a catch-all handler outside of any try block. It will be placed after all try block
-     * handlers in the exception table.
+     * handlers in the exception table. Nested catch-alls must be registered innermost first.
      */
     void addCatchAll(int startLabel, int endLabel, int handlerLabel) {
         entries.add(new Entry(startLabel, endLabel, handlerLabel, FINALLY_EXCEPTION, 0));
