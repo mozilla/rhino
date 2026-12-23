@@ -1707,36 +1707,6 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         return (indexOf(o) >= 0);
     }
 
-    @SuppressWarnings("unchecked")
-    @Override
-    public boolean equals(Object o) {
-        if (o == null) {
-            return false;
-        }
-        if (!(o instanceof NativeTypedArrayView)) {
-            return false;
-        }
-        NativeTypedArrayView<T> v = (NativeTypedArrayView<T>) o;
-        if (getLength() != v.getLength()) {
-            return false;
-        }
-        for (int i = 0; i < getLength(); i++) {
-            if (!js_get(i).equals(v.js_get(i))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    @Override
-    public int hashCode() {
-        int hc = 0;
-        for (int i = 0; i < getLength(); i++) {
-            hc += js_get(i).hashCode();
-        }
-        return hc;
-    }
-
     @SuppressWarnings("unused")
     @Override
     public Iterator<T> iterator() {
