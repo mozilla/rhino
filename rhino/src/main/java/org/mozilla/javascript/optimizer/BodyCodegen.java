@@ -1622,6 +1622,22 @@ class BodyCodegen {
                 boolean isName = child.getType() == Token.BINDNAME;
                 generateExpression(child, node);
                 child = child.getNext();
+                int afterDelete = 0;
+                if (node.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) {
+                    int doDelete = cfw.acquireLabel();
+                    afterDelete = cfw.acquireLabel();
+
+                    cfw.add(ByteCode.DUP);
+                    addOptRuntimeInvoke("isNullOrUndefined", "(Ljava/lang/Object;)Z");
+                    cfw.add(ByteCode.IFEQ, doDelete);
+
+                    // Nothing to delete, the property expression is not evaluated
+                    cfw.add(ByteCode.POP);
+                    cfw.add(ByteCode.GETSTATIC, "java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;");
+                    cfw.add(ByteCode.GOTO, afterDelete);
+
+                    cfw.markLabel(doDelete);
+                }
                 generateExpression(child, node);
                 if (node.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
                     // We have pushed `super` and the expression, but we need to remove them because
@@ -1643,6 +1659,9 @@ class BodyCodegen {
                                     + "Ljava/lang/Object;"
                                     + "Lorg/mozilla/javascript/Context;"
                                     + "Z)Ljava/lang/Object;");
+                }
+                if (afterDelete != 0) {
+                    cfw.markLabel(afterDelete);
                 }
                 break;
 

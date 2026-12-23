@@ -2155,6 +2155,9 @@ public final class IRFactory {
                         child.removeChild(left);
                         child.removeChild(right);
                         n = new Node(nodeType, left, right);
+                        if (child.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) {
+                            n.putIntProp(Node.OPTIONAL_CHAINING, 1);
+                        }
                     } else if (childType == Token.GET_REF) {
                         Node ref = child.getFirstChild();
                         child.removeChild(ref);
