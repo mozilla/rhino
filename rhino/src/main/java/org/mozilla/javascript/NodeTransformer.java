@@ -216,6 +216,7 @@ public class NodeTransformer {
                          */
                         if (!hasFinally) break; // skip the whole mess.
                         Node unwindBlock = null;
+                        Node outermostTry = null;
                         // Iterate from the top of the stack (most recently inserted) and down
                         for (Node n : loops) {
                             int elemtype = n.getType();
@@ -225,6 +226,7 @@ public class NodeTransformer {
                                     || elemtype == Token.CATCH_SCOPE) {
                                 Node unwind;
                                 if (elemtype == Token.TRY) {
+                                    outermostTry = n;
                                     Jump jsrnode = new Jump(Token.JSR);
                                     jsrnode.target = ((Jump) n).getFinally();
                                     unwind = jsrnode;
@@ -244,11 +246,19 @@ public class NodeTransformer {
                             if (returnExpr != null && isGenerator) {
                                 // The return value has to be evaluated before the finally blocks
                                 // run. A generator does not support RETURN_RESULT, the value is
-                                // stored in a local block (it survives a yield inside of a
-                                // finally block) and the generator returns it from there.
+                                // stored in a local block register (it survives a yield inside
+                                // of a finally block) and the generator returns it from there.
+                                // The register has to be reserved around the outermost try; the
+                                // code of the finally blocks is generated after the return and
+                                // would reuse a register that is only reserved here.
                                 Node localBlock = new Node(Token.LOCAL_BLOCK);
-                                // replace first, the return node is moved below
-                                node = replaceCurrent(parent, previous, node, localBlock);
+                                if (outermostTry != null) {
+                                    node = replaceCurrent(parent, previous, node, unwindBlock);
+                                    addLocalBlockAround(outermostTry, localBlock);
+                                } else {
+                                    node = replaceCurrent(parent, previous, node, localBlock);
+                                    localBlock.addChildToBack(unwindBlock);
+                                }
                                 returnNode.removeChild(returnExpr);
                                 Node store = new Node(Token.EXPR_RESULT, returnExpr);
                                 store.putProp(Node.LOCAL_BLOCK_PROP, localBlock);
@@ -257,7 +267,6 @@ public class NodeTransformer {
                                 returnNode.addChildToBack(load);
                                 unwindBlock.addChildToFront(store);
                                 unwindBlock.addChildToBack(returnNode);
-                                localBlock.addChildToBack(unwindBlock);
                                 // transform return expression
                                 transformCompilationUnit_r(
                                         tree,
@@ -835,6 +844,20 @@ public class NodeTransformer {
             parent.addChildAfter(toAdd, previous);
         }
         return toAdd;
+    }
+
+    /**
+     * Encloses the try statement with the localBlock. IRFactory generates a LOCAL_BLOCK (for the
+     * exception) with the TRY as the only child; the new block is inserted in between. This does
+     * not disturb the traversal that is in progress, the TRY has no siblings.
+     */
+    private static void addLocalBlockAround(Node tryNode, Node localBlock) {
+        Node handlerBlock = (Node) tryNode.getProp(Node.LOCAL_BLOCK_PROP);
+        Node child = handlerBlock.getFirstChild();
+        if (child == null || child.getNext() != null) throw Kit.codeBug();
+        handlerBlock.removeChild(child);
+        localBlock.addChildToBack(child);
+        handlerBlock.addChildToBack(localBlock);
     }
 
     private static Node replaceCurrent(Node parent, Node previous, Node current, Node replacement) {
