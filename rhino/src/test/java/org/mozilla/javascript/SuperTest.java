@@ -1460,5 +1460,74 @@ class SuperTest {
                     "SyntaxError: super should be inside a shorthand function (test#3(eval)#1)",
                     script);
         }
+
+        @Test
+        void evalInBlockWithLetCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    { let n = 0; return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInCatchClauseCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    try { throw 1; } catch (e) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInWithCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    with ({}) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInForLetBodyCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    for (let i = 0; i < 1; i++) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInFunctionInsideMethodBlockDoesNotAllowSuper() {
+            String script =
+                    "o = { f() { { let n = 0; (function() { eval('super.x') })(); } } }; o.f();";
+            Utils.assertEcmaErrorES6(
+                    "SyntaxError: super should be inside a shorthand function (test#1(eval)#1)",
+                    script);
+        }
     }
 }
