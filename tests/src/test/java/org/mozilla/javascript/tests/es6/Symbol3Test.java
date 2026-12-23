@@ -187,6 +187,33 @@ public class Symbol3Test {
         Utils.assertWithAllModes_ES6("hasNot undefined v", code);
     }
 
+    @Test
+    public void boxedSymbolAsIterableEntry() {
+        // A boxed symbol (Object(sym)) is an object, so Map/WeakMap/Object.fromEntries
+        // must accept it as an entry object, whereas a primitive symbol throws TypeError.
+        final String code =
+                "let sym = Symbol('entry');\n"
+                        + "let entry = Object(sym);\n"
+                        + "let keyObj = {};\n"
+                        + "entry[0] = keyObj;\n"
+                        + "entry[1] = 42;\n"
+                        + "let m = new Map([entry]);\n"
+                        + "let wm = new WeakMap([entry]);\n"
+                        + "entry[0] = 'k';\n"
+                        + "let obj = Object.fromEntries([entry]);\n"
+                        + "let res = m.get(keyObj) + ' ' + wm.get(keyObj) + ' ' + obj.k;\n"
+                        + "for (let fn of [() => new Map([sym]), () => new WeakMap([sym]), () => Object.fromEntries([sym])]) {\n"
+                        + "  try {\n"
+                        + "    fn();\n"
+                        + "    res += ' no-throw';\n"
+                        + "  } catch (e) {\n"
+                        + "    res += ' ' + e.name;\n"
+                        + "  }\n"
+                        + "}\n"
+                        + "res";
+        Utils.assertWithAllModes_ES6("42 42 42 TypeError TypeError TypeError", code);
+    }
+
     public static class MyHostObject extends ScriptableObject {
 
         @Override

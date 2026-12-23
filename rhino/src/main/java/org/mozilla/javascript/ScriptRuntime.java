@@ -3131,10 +3131,6 @@ public class ScriptRuntime {
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, ito)) {
             for (Object val : it) {
                 Scriptable sVal = ScriptableObject.ensureScriptable(val);
-                if (sVal instanceof NativeSymbol) {
-                    throw ScriptRuntime.typeErrorById(
-                            "msg.arg.not.object", ScriptRuntime.typeof(sVal));
-                }
                 Object finalKey = sVal.get(0, sVal);
                 if (finalKey == Scriptable.NOT_FOUND) {
                     finalKey = Undefined.instance;
