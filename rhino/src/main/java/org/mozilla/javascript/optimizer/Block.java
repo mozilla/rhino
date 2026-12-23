@@ -298,39 +298,23 @@ class Block {
         theBlocks[0].markAnyTypeVariables(varTypes);
     }
 
+    /**
+     * Determines the types of all variables.
+     *
+     * <p>There is only one type per variable for the whole function. If the type of a variable
+     * changes, this affects every block that reads the variable and not only the successors of the
+     * current block. Therefore, all blocks are visited until nothing changes anymore. A type is
+     * only ever widened, this always terminates.
+     */
     private static void typeFlow(
             OptFunctionNode fn, Node[] statementNodes, Block[] theBlocks, int[] varTypes) {
-        boolean[] visit = new boolean[theBlocks.length];
-        boolean[] doneOnce = new boolean[theBlocks.length];
-        int vIndex = 0;
-        boolean needRescan = false;
-        visit[vIndex] = true;
-        while (true) {
-            if (visit[vIndex] || !doneOnce[vIndex]) {
-                doneOnce[vIndex] = true;
-                visit[vIndex] = false;
-                if (theBlocks[vIndex].doTypeFlow(fn, statementNodes, varTypes)) {
-                    Block[] succ = theBlocks[vIndex].itsSuccessors;
-                    if (succ != null) {
-                        for (Block block : succ) {
-                            int index = block.itsBlockID;
-                            visit[index] = true;
-                            needRescan |= (index < vIndex);
-                        }
-                    }
-                }
+        boolean changed;
+        do {
+            changed = false;
+            for (Block theBlock : theBlocks) {
+                changed |= theBlock.doTypeFlow(fn, statementNodes, varTypes);
             }
-            if (vIndex == (theBlocks.length - 1)) {
-                if (needRescan) {
-                    vIndex = 0;
-                    needRescan = false;
-                } else {
-                    break;
-                }
-            } else {
-                vIndex++;
-            }
-        }
+        } while (changed);
     }
 
     private static boolean assignType(int[] varTypes, int index, int type) {
