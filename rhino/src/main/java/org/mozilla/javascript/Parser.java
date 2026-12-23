@@ -139,6 +139,8 @@ public class Parser {
 
     protected int nestingOfFunction;
     protected int nestingOfFunctionParams;
+    // true inside of the parameter list, but not inside of a function body nested there
+    private boolean inFormalParameters;
     private LabeledStatement currentLabel;
     private boolean inDestructuringAssignment;
     protected boolean inUseStrictDirective;
@@ -763,6 +765,8 @@ public class Parser {
         // that begins with a Directive Prologue that contains a Use Strict Directive.
         boolean inDirectivePrologue = true;
         boolean savedStrictMode = inUseStrictDirective;
+        boolean savedInFormalParameters = inFormalParameters;
+        inFormalParameters = false;
 
         pn.setLineColumnNumber(lineNumber(), columnNumber());
         try {
@@ -829,6 +833,7 @@ public class Parser {
         } finally {
             --nestingOfFunction;
             inUseStrictDirective = savedStrictMode;
+            inFormalParameters = savedInFormalParameters;
         }
 
         getAndResetJsDoc();
@@ -847,6 +852,8 @@ public class Parser {
 
     private void parseFunctionParams(FunctionNode fnNode) throws IOException {
         ++nestingOfFunctionParams;
+        boolean savedInFormalParameters = inFormalParameters;
+        inFormalParameters = true;
         try {
             if (matchToken(Token.RP, true)) {
                 fnNode.setRp(ts.tokenBeg - fnNode.getPosition());
@@ -996,6 +1003,7 @@ public class Parser {
                 fnNode.setRp(ts.tokenBeg - fnNode.getPosition());
             }
         } finally {
+            inFormalParameters = savedInFormalParameters;
             --nestingOfFunctionParams;
         }
     }
@@ -1151,6 +1159,9 @@ public class Parser {
         int baseLineno = lineNumber(); // line number where source starts
         int functionSourceStart =
                 params != null ? params.getPosition() : -1; // start of "function" kwd
+        if (params != null) {
+            checkNoYieldInArrowFunctionParams(params);
+        }
 
         FunctionNode fnNode = new FunctionNode(functionSourceStart);
         fnNode.setFunctionType(FunctionNode.ARROW_FUNCTION);
@@ -1223,6 +1234,24 @@ public class Parser {
         fnNode.setLineColumnNumber(startLine, startColumn);
 
         return fnNode;
+    }
+
+    /**
+     * The parameters of an arrow function are parsed as expression of the enclosing function, a
+     * yield is already part of the enclosing generator.
+     */
+    private void checkNoYieldInArrowFunctionParams(AstNode params) {
+        if (!(currentScriptOrFn instanceof FunctionNode)
+                || !((FunctionNode) currentScriptOrFn).isGenerator()) {
+            return;
+        }
+        params.visit(
+                node -> {
+                    if (node instanceof Yield) {
+                        reportError("msg.bad.yield", node.getAbsolutePosition(), node.getLength());
+                    }
+                    return !(node instanceof FunctionNode);
+                });
     }
 
     private void arrowFunctionParams(
@@ -2457,7 +2486,11 @@ public class Parser {
             if (nowAllSet(before, endFlags, Node.END_RETURNS | Node.END_RETURNS_VALUE))
                 addStrictWarning("msg.return.inconsistent", "", pos, end - pos);
         } else {
-            if (!insideFunctionBody()) reportError("msg.bad.yield");
+            if (!insideFunctionBody()) {
+                reportError("msg.bad.yield");
+            } else if (es6Yield && inFormalParameters) {
+                reportError("msg.bad.yield", pos, end - pos);
+            }
             endFlags |= Node.END_YIELDS;
             ret = new Yield(pos, end - pos, e, yieldStar);
             setRequiresActivation();
@@ -4643,6 +4676,10 @@ public class Parser {
                     int lineno = lineNumber();
                     int column = columnNumber();
                     pname = objliteralProperty();
+                    if (pname == null) {
+                        // no method name; the caller reports the error
+                        return null;
+                    }
 
                     pname = new GeneratorMethodDefinition(pos, ts.tokenEnd - pos, pname);
                     pname.setLineColumnNumber(lineno, column);
