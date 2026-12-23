@@ -1003,9 +1003,7 @@ class NativeProxy extends ScriptableObject {
         Function trap = getTrap(TRAP_GET_OWN_PROPERTY_DESCRIPTOR);
         if (trap != null) {
             Object trapResultObj = callTrap(trap, new Object[] {target, trapKey(id)});
-            if (!Undefined.isUndefined(trapResultObj)
-                    && !(trapResultObj instanceof Scriptable
-                            && !ScriptRuntime.isSymbol(trapResultObj))) {
+            if (!Undefined.isUndefined(trapResultObj) && !(trapResultObj instanceof Scriptable)) {
                 throw ScriptRuntime.typeError(
                         "getOwnPropertyDescriptor trap has to return undefined or an object");
             }
@@ -1264,7 +1262,7 @@ class NativeProxy extends ScriptableObject {
 
             Scriptable handlerProtoScriptable = null;
             if (handlerProto != null) {
-                if (Undefined.isUndefined(handlerProto) || ScriptRuntime.isSymbol(handlerProto)) {
+                if (Undefined.isUndefined(handlerProto)) {
                     throw ScriptRuntime.typeErrorById(
                             "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
                 }
@@ -1340,8 +1338,8 @@ class NativeProxy extends ScriptableObject {
                     "2",
                     Integer.toString(args.length));
         }
-        ScriptableObject target = ensureScriptableObjectButNotSymbol(args[0]);
-        ScriptableObject handler = ensureScriptableObjectButNotSymbol(args[1]);
+        ScriptableObject target = ensureScriptableObject(args[0]);
+        ScriptableObject handler = ensureScriptableObject(args[1]);
 
         NativeProxy proxy;
         if (target instanceof Function) {
@@ -1438,7 +1436,7 @@ class NativeProxy extends ScriptableObject {
             if (trap != null) {
                 Scriptable argumentsList = cx.newArray(scope, args);
                 Object result = callTrap(trap, new Object[] {target, argumentsList, nt});
-                if (!(result instanceof Scriptable) || ScriptRuntime.isSymbol(result)) {
+                if (!(result instanceof Scriptable)) {
                     throw ScriptRuntime.typeError("Constructor trap has to return a scriptable.");
                 }
                 return (ScriptableObject) result;
