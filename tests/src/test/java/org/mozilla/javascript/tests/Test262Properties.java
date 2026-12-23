@@ -122,13 +122,42 @@ final class Test262Properties {
 
     private final Map<String, Entry> folders;
 
-    private Test262Properties(Map<String, Entry> folders) {
+    Test262Properties(Map<String, Entry> folders) {
         this.folders = Collections.unmodifiableMap(folders);
     }
 
     /** The top-level folders in the order they are listed in the file. */
     Map<String, Entry> folders() {
         return folders;
+    }
+
+    /** Renders the configuration in the layout that the test262 regeneration writes. */
+    String toJson() {
+        String indent = "    ";
+        StringBuilder sb = new StringBuilder("{\n").append(indent).append("\"tests\": {\n");
+        for (var folder : folders.entrySet()) {
+            Entry entry = folder.getValue();
+            String key = indent + indent + quote(folder.getKey()) + ": ";
+            if (entry.tests().isEmpty()) {
+                sb.append(key).append(entry.toInlineJson()).append(",\n");
+                continue;
+            }
+            sb.append(key).append("{\n");
+            for (String member : entry.memberJson()) {
+                sb.append(indent.repeat(3)).append(member).append(",\n");
+            }
+            sb.append(indent.repeat(3)).append("\"tests\": {\n");
+            for (var test : entry.tests().entrySet()) {
+                sb.append(indent.repeat(4))
+                        .append(quote(test.getKey()))
+                        .append(": ")
+                        .append(test.getValue().toInlineJson())
+                        .append(",\n");
+            }
+            sb.append(indent.repeat(3)).append("},\n");
+            sb.append(indent).append(indent).append("},\n");
+        }
+        return sb.append(indent).append("},\n}\n").toString();
     }
 
     static Test262Properties read(Path file) throws IOException {

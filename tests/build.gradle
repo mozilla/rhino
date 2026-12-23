@@ -90,6 +90,25 @@ tasks.withType(JavaCompile) {
     ]
 }
 
+// Converts a test262 config between the .properties and .jsonc formats, e.g.
+//   ./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.jsonc -PconfigOut=/tmp/test262.properties
+tasks.register('convertTest262Config', JavaExec) {
+    group = 'other'
+    description = 'Converts a test262 config between .properties and .jsonc'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.mozilla.javascript.tests.Test262ConfigConverter'
+    if (project.hasProperty('configIn') && project.hasProperty('configOut')) {
+        // relative paths are taken from the root of the repository
+        args = [rootProject.file(project.property('configIn')).path,
+                rootProject.file(project.property('configOut')).path]
+    }
+    doFirst {
+        if (args.isEmpty()) {
+            throw new GradleException('Pass -PconfigIn=<file> and -PconfigOut=<file>')
+        }
+    }
+}
+
 tasks.register('integrationTest', Test) {
     description = 'Runs JPMS and OSGi integration tests against the built JARs.'
     group = 'verification'

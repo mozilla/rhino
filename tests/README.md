@@ -140,6 +140,16 @@ Note: the tests must actually run for the file to be updated. If gradle determin
 changed since the last time the `test` command was run, it won't run the tests. The `--rerun-tasks` argument forces
 gradle to run all tests 
 
+## Converting from and to the old test262.properties format
+The configuration used to be a Java `.properties`-style file. For maintaining forks and backporting changes made against
+that format, `Test262ConfigConverter` converts in either direction, chosen by the extension of the input file:
+```
+./gradlew :tests:convertTest262Config -PconfigIn=old/test262.properties -PconfigOut=testsrc/test262.jsonc
+./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.jsonc -PconfigOut=/tmp/test262.properties
+```
+Relative paths are taken from the root of the repository. The counts and percentages of the old format are dropped when
+converting, and not written when converting back (the old loader treated them as optional).
+
 ## Running the tests from the official ECMAScript Test Suite (test262) in debug mode
 
 You can run the tests in debug mode by setting the `runTest262Debug` property. By default this disables running the tests outside the debugger, but that can be overridden by setting `runTest262NonDebug`. For example the following will run the tests in debugger mode:
