@@ -109,6 +109,15 @@ tasks.register('convertTest262Config', JavaExec) {
     }
 }
 
+// Prints a markdown table of passing and failing test262 tests per top-level group, e.g.
+//   ./gradlew -q :tests:test262Stats
+tasks.register('test262Stats', JavaExec) {
+    group = 'other'
+    description = 'Prints test262 pass/fail counts per top-level group as a markdown table'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.mozilla.javascript.tests.Test262Stats'
+}
+
 tasks.register('integrationTest', Test) {
     description = 'Runs JPMS and OSGi integration tests against the built JARs.'
     group = 'verification'

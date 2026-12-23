@@ -140,6 +140,15 @@ Note: the tests must actually run for the file to be updated. If gradle determin
 changed since the last time the `test` command was run, it won't run the tests. The `--rerun-tasks` argument forces
 gradle to run all tests 
 
+## Test262 pass/fail statistics
+`Test262Stats` prints a markdown table of the total, passing and failing tests (and the passing percentage) for each
+top-level group in [test262.jsonc](testsrc/test262.jsonc), with totals at the bottom:
+```
+./gradlew -q :tests:test262Stats
+```
+The totals come from the files in the test262 submodule. Excluded groups and tests skipped for unsupported features count
+as failing.
+
 ## Converting from and to the old test262.properties format
 The configuration used to be a Java `.properties`-style file. For maintaining forks and backporting changes made against
 that format, `Test262ConfigConverter` converts in either direction, chosen by the extension of the input file:
