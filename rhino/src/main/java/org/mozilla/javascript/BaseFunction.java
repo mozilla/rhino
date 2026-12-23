@@ -168,16 +168,46 @@ public class BaseFunction extends ScriptableObject implements Function {
                 });
     }
 
+    /**
+     * Create a function whose "name" and "length" properties start with the results of {@link
+     * #getFunctionName()} and {@link #getLength()}. Prefer {@link #BaseFunction(VarScope, String,
+     * Number)}.
+     */
     public BaseFunction(VarScope scope) {
         declarationScope = scope;
         createProperties();
     }
 
+    /**
+     * Create a function whose "name" and "length" properties start with the results of {@link
+     * #getFunctionName()} and {@link #getLength()}. Prefer {@link #BaseFunction(VarScope,
+     * Scriptable, String, Number)}.
+     */
     public BaseFunction(VarScope scope, Scriptable prototype) {
         super(scope, prototype);
         declarationScope = scope;
         createProperties();
         ScriptRuntime.setBuiltinProtoAndParent(this, scope, TopLevel.Builtins.Function);
+    }
+
+    /**
+     * @param name the initial value of the "name" property
+     * @param length the initial value of the "length" property
+     */
+    public BaseFunction(VarScope scope, String name, Number length) {
+        this(scope);
+        nameValue = name;
+        lengthValue = length;
+    }
+
+    /**
+     * @param name the initial value of the "name" property
+     * @param length the initial value of the "length" property
+     */
+    public BaseFunction(VarScope scope, Scriptable prototype, String name, Number length) {
+        this(scope, prototype);
+        nameValue = name;
+        lengthValue = length;
     }
 
     protected void createProperties() {
@@ -230,7 +260,7 @@ public class BaseFunction extends ScriptableObject implements Function {
     }
 
     private static Object nameGetter(BaseFunction function, Scriptable start) {
-        return function.nameValue != null ? function.nameValue : function.getFunctionName();
+        return function.nameValue != NOT_FOUND ? function.nameValue : function.getFunctionName();
     }
 
     private static boolean nameSetter(
@@ -654,8 +684,13 @@ public class BaseFunction extends ScriptableObject implements Function {
         return 0;
     }
 
+    /**
+     * @deprecated Pass the length to the constructor instead. This is only used for functions that
+     *     were created without one.
+     */
+    @Deprecated
     public int getLength() {
-        return 0;
+        return lengthValue instanceof Number ? ((Number) lengthValue).intValue() : 0;
     }
 
     private static Object js_protoArgumentsGetter(Scriptable thisObj) {
@@ -667,7 +702,7 @@ public class BaseFunction extends ScriptableObject implements Function {
     }
 
     public String getFunctionName() {
-        return "";
+        return nameValue instanceof CharSequence ? nameValue.toString() : "";
     }
 
     /**
@@ -871,7 +906,7 @@ public class BaseFunction extends ScriptableObject implements Function {
     private final VarScope declarationScope;
     private Object prototypeProperty;
     private Object argumentsObj = NOT_FOUND;
-    private Object nameValue = null;
+    private Object nameValue = NOT_FOUND;
     private Object lengthValue = NOT_FOUND;
     private boolean isGeneratorFunction = false;
     private Scriptable homeObject = null;

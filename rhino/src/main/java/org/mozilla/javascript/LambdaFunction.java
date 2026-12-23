@@ -40,7 +40,7 @@ public class LambdaFunction extends BaseFunction {
             int length,
             SerializableCallable target,
             boolean defaultPrototype) {
-        super(scope);
+        super(scope, name, length);
         this.target = target;
         this.name = name;
         this.length = length;
@@ -81,7 +81,7 @@ public class LambdaFunction extends BaseFunction {
             int length,
             Object prototype,
             SerializableCallable target) {
-        super(scope);
+        super(scope, name, length);
         this.target = target;
         this.name = name;
         this.length = length;
@@ -91,7 +91,7 @@ public class LambdaFunction extends BaseFunction {
 
     /** Create a new built-in function, with no name, and no default prototype. */
     public LambdaFunction(VarScope scope, int length, SerializableCallable target) {
-        super(scope);
+        super(scope, "", length);
         this.target = target;
         this.length = length;
         this.name = "";
@@ -106,11 +106,6 @@ public class LambdaFunction extends BaseFunction {
     @Override
     public Scriptable construct(Context cx, Object nt, VarScope scope, Object[] args) {
         throw ScriptRuntime.typeErrorById("msg.no.new", getFunctionName());
-    }
-
-    @Override
-    public int getLength() {
-        return length;
     }
 
     @Override

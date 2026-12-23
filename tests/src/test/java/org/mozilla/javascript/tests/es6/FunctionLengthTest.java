@@ -4,7 +4,11 @@
 
 package org.mozilla.javascript.tests.es6;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.BaseFunction;
+import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.testutils.Utils;
 
 /**
@@ -53,6 +57,13 @@ class FunctionLengthTest {
                         + "  .map(v => Object.defineProperty(function (a, b) {}, 'length', {value: v}))"
                         + "  .map(f => String(f.length))"
                         + "  .join()");
+    }
+
+    @Test
+    void redefineNameWithNull() {
+        Utils.assertWithAllModes_ES6(
+                "null",
+                "function f() {}" + "String(Object.defineProperty(f, 'name', {value: null}).name)");
     }
 
     @Test
@@ -116,5 +127,87 @@ class FunctionLengthTest {
                 "function f(a, b) {}"
                         + "Object.defineProperty(f, 'length', {value: 7});"
                         + "[delete f.length, f.hasOwnProperty('length'), f.length].join()");
+    }
+
+    @Test
+    void bindUsesTheRedefinedLengthAndName() {
+        String script =
+                "function f(a, b) {}"
+                        + "var before = f.bind(null, 1);"
+                        + "Object.defineProperty(f, 'length', {value: 7});"
+                        + "Object.defineProperty(f, 'name', {value: 'g'});"
+                        + "var after = f.bind(null, 1);"
+                        + "[before.length, before.name, after.length, after.name].join()";
+
+        Utils.assertWithAllModes_ES6("1,bound f,6,bound g", script);
+    }
+
+    @Test
+    void bindConvertsTheLength() {
+        Utils.assertWithAllModes_ES6(
+                "1,0,0,Infinity,0,2147483648,0,0",
+                "[2.7, -5, NaN, Infinity, -Infinity, 2147483649, '7', 7n]"
+                        + "  .map(v => Object.defineProperty(function () {}, 'length', {value: v}))"
+                        + "  .map(f => f.bind(null, 1).length)"
+                        + "  .join()");
+    }
+
+    @Test
+    void bindReadsOnlyAnOwnLength() {
+        Utils.assertWithAllModes_ES6(
+                "0,bound ",
+                "function f(a, b) {}"
+                        + "delete f.length;"
+                        + "Object.defineProperty(f, 'name', {value: 7});"
+                        + "Object.setPrototypeOf(f, {length: 5});"
+                        + "var b = Function.prototype.bind.call(f);"
+                        + "[b.length, b.name].join()");
+    }
+
+    @Test
+    void bindReadsLengthBeforeName() {
+        Utils.assertWithAllModes_ES6(
+                "length,name",
+                "var log = [];"
+                        + "function f() {}"
+                        + "Object.defineProperty(f, 'name', {get() { log.push('name'); }});"
+                        + "Object.defineProperty(f, 'length', {get() { log.push('length'); }});"
+                        + "f.bind();"
+                        + "log.join()");
+    }
+
+    @Test
+    void subclassWithoutConstructorValues() {
+        Utils.runWithAllModes(
+                cx -> {
+                    var scope = cx.initStandardObjects();
+                    var f =
+                            new BaseFunction(scope) {
+                                @Override
+                                public int getLength() {
+                                    return 3;
+                                }
+
+                                @Override
+                                public String getFunctionName() {
+                                    return "host";
+                                }
+                            };
+                    assertEquals(3, f.get("length", f));
+                    assertEquals("host", f.get("name", f));
+
+                    ScriptableObject.putProperty(scope, "f", f);
+                    assertEquals(
+                            "5,3",
+                            cx.evaluateString(
+                                    scope,
+                                    "var bound = Function.prototype.bind.call(f);"
+                                            + "Object.defineProperty(f, 'length', {value: 5});"
+                                            + "[f.length, bound.length].join()",
+                                    "test",
+                                    1,
+                                    null));
+                    return null;
+                });
     }
 }

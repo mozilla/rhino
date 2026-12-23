@@ -27,19 +27,13 @@ public class NativeJavaConstructor extends BaseFunction {
     ExecutableBox ctor;
 
     public NativeJavaConstructor(VarScope scope, ExecutableBox ctor) {
-        super(scope);
+        super(scope, "<init>" + ReflectUtils.liveConnectSignature(ctor.getArgTypes()), 0);
         this.ctor = ctor;
     }
 
     @Override
     public Object call(Context cx, Object nt, VarScope scope, Object thisObj, Object[] args) {
         return NativeJavaClass.constructSpecific(cx, scope, args, ctor);
-    }
-
-    @Override
-    public String getFunctionName() {
-        String sig = ReflectUtils.liveConnectSignature(ctor.getArgTypes());
-        return "<init>".concat(sig);
     }
 
     @Override
