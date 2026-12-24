@@ -3819,7 +3819,7 @@ public class ScriptRuntime {
             throw new JavaScriptException("Interpreter not present", filename, lineNumber);
         }
 
-        var homeObject = scope instanceof NativeCall ? ((NativeCall) scope).getHomeObject() : null;
+        var homeObject = findEnclosingHomeObject(scope);
 
         // Compile with explicit interpreter instance to force interpreter
         // mode.
@@ -3829,12 +3829,9 @@ public class ScriptRuntime {
                     compilerEnvs.setStrictMode(cx.isStrictMode());
 
                     // If we are inside a method, we need to allow super. Methods have the home
-                    // object set and propagated via the activation (i.e. the NativeCall),
+                    // object set and propagated via the activation (i.e. the nearest NativeCall),
                     // but non-methods will have the home object set to null.
-                    boolean isInsideMethod =
-                            scope instanceof NativeCall
-                                    && ((NativeCall) scope).getHomeObject() != null;
-                    compilerEnvs.setAllowSuper(isInsideMethod);
+                    compilerEnvs.setAllowSuper(homeObject != null);
                     compilerEnvs.setInEval(true);
                     compilerEnvs.setHomeObject(homeObject);
                 };
@@ -3860,6 +3857,15 @@ public class ScriptRuntime {
             evalScope = scope;
         }
         return script.exec(cx, evalScope, thisObject);
+    }
+
+    private static Scriptable findEnclosingHomeObject(VarScope scope) {
+        for (VarScope s = scope; s != null; s = s.getParentScope()) {
+            if (s instanceof NativeCall call) {
+                return call.getHomeObject();
+            }
+        }
+        return null;
     }
 
     /** The typeof operator */
