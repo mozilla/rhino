@@ -143,13 +143,19 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public void delete(String name) {}
+    public boolean delete(String name) {
+        return !has(name, this);
+    }
 
     @Override
-    public void delete(Symbol key) {}
+    public boolean delete(Symbol key) {
+        return !has(key, this);
+    }
 
     @Override
-    public void delete(int index) {}
+    public boolean delete(int index) {
+        return !has(index, this);
+    }
 
     @Override
     public Scriptable getPrototype() {
