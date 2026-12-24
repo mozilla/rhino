@@ -1756,61 +1756,14 @@ public class ClassFileWriter {
          * <p>The proposed algorithm fills a block with nop, ending it with an athrow. The stack map
          * generated would be empty locals with an exception on the stack. In theory, it shouldn't
          * matter what the locals are, as long as the stack has an exception for the athrow bit.
-         * However, it turns out that if the code being modified falls into an exception handler, it
-         * causes problems. Therefore, if it does, then we steal the locals from the exception
-         * block.
-         *
-         * <p>If the block itself is an exception handler, we remove it from the exception table to
-         * simplify block dependencies.
+         * However, the locals have to match the ones of every exception handler that covers the
+         * block. Therefore, the block is removed from the exception table.
          */
         private void killSuperBlock(SuperBlock sb) {
             int[] locals = new int[0];
             int[] stack = new int[] {TypeInfo.OBJECT("java/lang/Throwable", itsConstantPool)};
 
-            // If the super block is handled by any exception handler, use its
-            // locals as the killed block's locals. Ignore uninitialized
-            // handlers, because they will also be killed and removed from the
-            // exception table.
-            int sbStart = sb.getStart();
-            for (int i = 0; i < itsExceptionTableTop; i++) {
-                ExceptionTableEntry ete = itsExceptionTable[i];
-                int eteStart = getLabelPC(ete.itsStartLabel);
-                // this is "hot" code and it has been optimized so that
-                // there are not too many function calls
-                if (sbStart > eteStart && sbStart < getLabelPC(ete.itsEndLabel)) {
-                    int handlerPC = getLabelPC(ete.itsHandlerLabel);
-                    SuperBlock handlerSB = getSuperBlockFromOffset(handlerPC);
-                    locals = handlerSB.getLocals();
-                    if (handlerSB.isInitialized()) {
-                        break;
-                    } else {
-                        continue;
-                    }
-                }
-                if (eteStart > sbStart && eteStart < sb.getEnd()) {
-                    int handlerPC = getLabelPC(ete.itsHandlerLabel);
-                    SuperBlock handlerSB = getSuperBlockFromOffset(handlerPC);
-                    if (handlerSB.isInitialized()) {
-                        locals = handlerSB.getLocals();
-                        break;
-                    }
-                }
-            }
-
-            // Remove any exception table entry whose handler is the killed
-            // block. This removes block dependencies to make stack maps for
-            // dead blocks easier to create.
-            for (int i = 0; i < itsExceptionTableTop; i++) {
-                ExceptionTableEntry ete = itsExceptionTable[i];
-                int eteStart = getLabelPC(ete.itsStartLabel);
-                if (eteStart == sb.getStart() || getLabelPC(ete.itsHandlerLabel) == sb.getStart()) {
-                    for (int j = i + 1; j < itsExceptionTableTop; j++) {
-                        itsExceptionTable[j - 1] = itsExceptionTable[j];
-                    }
-                    itsExceptionTableTop--;
-                    i--;
-                }
-            }
+            removeFromExceptionTable(sb.getStart(), sb.getEnd());
 
             sb.merge(locals, locals.length, stack, stack.length, itsConstantPool);
 
@@ -1831,6 +1784,60 @@ public class ClassFileWriter {
                 stackTop = stack.length;
                 executeBlock(work);
             }
+        }
+
+        /**
+         * Remove the given code range from the exception table. The code before and after the range
+         * is still covered by the handlers; an entry is split if necessary. The order of the
+         * entries is significant and has to be preserved. Entries with a handler that starts at the
+         * begin of the range are removed.
+         */
+        private void removeFromExceptionTable(int start, int end) {
+            ExceptionTableEntry[] entries = itsExceptionTable;
+            int count = itsExceptionTableTop;
+            ArrayList<ExceptionTableEntry> remaining = new ArrayList<>(count + 1);
+            boolean changed = false;
+            for (int i = 0; i < count; i++) {
+                ExceptionTableEntry ete = entries[i];
+                if (getLabelPC(ete.itsHandlerLabel) == start) {
+                    changed = true;
+                    continue;
+                }
+                int eteStart = getLabelPC(ete.itsStartLabel);
+                int eteEnd = getLabelPC(ete.itsEndLabel);
+                if (eteStart >= end || eteEnd <= start) {
+                    remaining.add(ete);
+                    continue;
+                }
+                changed = true;
+                if (eteStart < start) {
+                    remaining.add(
+                            new ExceptionTableEntry(
+                                    ete.itsStartLabel,
+                                    acquireLabel(start),
+                                    ete.itsHandlerLabel,
+                                    ete.itsCatchType));
+                }
+                if (eteEnd > end) {
+                    remaining.add(
+                            new ExceptionTableEntry(
+                                    acquireLabel(end),
+                                    ete.itsEndLabel,
+                                    ete.itsHandlerLabel,
+                                    ete.itsCatchType));
+                }
+            }
+            if (changed) {
+                itsExceptionTable = remaining.toArray(new ExceptionTableEntry[0]);
+                itsExceptionTableTop = remaining.size();
+            }
+        }
+
+        /** Acquire a label for an already generated position. */
+        private int acquireLabel(int pc) {
+            int label = ClassFileWriter.this.acquireLabel();
+            itsLabelTable[label & 0x7FFFFFFF] = pc;
+            return label;
         }
 
         /** Simulate the local variable and op stack for a super block. */
