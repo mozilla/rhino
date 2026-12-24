@@ -235,7 +235,7 @@ public abstract class NewLiteralStorage {
         } else if (id instanceof Integer) {
             return ScriptableObject.getProperty(src, (int) id);
         } else if (ScriptRuntime.isSymbol(id)) {
-            return ScriptableObject.getProperty(src, (Symbol) id);
+            return ScriptableObject.getProperty(src, (SymbolKey) id);
         } else {
             throw Kit.codeBug();
         }
@@ -313,10 +313,10 @@ public abstract class NewLiteralStorage {
             prefix = "set ";
         }
 
-        if (propKey instanceof Symbol) {
+        if (propKey instanceof SymbolKey) {
             // For symbol keys, valid names are: `[foo]`, `get [foo]`
             // However `[]` or `get []` aren't, and become `` and `get `
-            String symbolName = ((Symbol) propKey).getName();
+            String symbolName = ((SymbolKey) propKey).getName();
             if (!symbolName.isEmpty()) {
                 fun.setFunctionName(prefix + "[" + symbolName + "]");
             } else if (!prefix.isEmpty()) {

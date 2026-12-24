@@ -277,7 +277,7 @@ public class LambdaConstructor extends LambdaFunction {
         proto.defineProperty(name, value, attributes);
     }
 
-    public void definePrototypeProperty(Symbol key, Object value, int attributes) {
+    public void definePrototypeProperty(SymbolKey key, Object value, int attributes) {
         ScriptableObject proto = getPrototypeScriptable();
         proto.defineProperty(key, value, attributes);
     }
@@ -287,7 +287,7 @@ public class LambdaConstructor extends LambdaFunction {
         proto.defineOwnProperty(cx, name, descriptor);
     }
 
-    public void definePrototypeProperty(Context cx, Symbol key, ScriptableObject descriptor) {
+    public void definePrototypeProperty(Context cx, SymbolKey key, ScriptableObject descriptor) {
         ScriptableObject proto = getPrototypeScriptable();
         proto.defineOwnProperty(cx, key, descriptor);
     }
@@ -314,7 +314,10 @@ public class LambdaConstructor extends LambdaFunction {
     }
 
     public void definePrototypeProperty(
-            Context cx, Symbol key, ScriptableObject.LambdaGetterFunction getter, int attributes) {
+            Context cx,
+            SymbolKey key,
+            ScriptableObject.LambdaGetterFunction getter,
+            int attributes) {
         ScriptableObject proto = getPrototypeScriptable();
         proto.defineProperty(cx, getDeclarationScope(), key, getter, null, attributes);
     }
@@ -344,7 +347,7 @@ public class LambdaConstructor extends LambdaFunction {
 
     public void definePrototypeProperty(
             Context cx,
-            Symbol key,
+            SymbolKey key,
             ScriptableObject.LambdaGetterFunction getter,
             ScriptableObject.LambdaSetterFunction setter,
             int attributes) {
@@ -354,7 +357,7 @@ public class LambdaConstructor extends LambdaFunction {
 
     public void definePrototypeProperty(
             Context cx,
-            Symbol name,
+            SymbolKey name,
             ScriptableObject.LambdaGetterFunction getter,
             ScriptableObject.LambdaSetterFunction setter) {
         definePrototypeProperty(cx, name, getter, setter, DONTENUM);
@@ -407,7 +410,7 @@ public class LambdaConstructor extends LambdaFunction {
      * @param target the target to call when the method is invoked
      */
     public void defineConstructorMethod(
-            VarScope scope, Symbol key, String name, int length, SerializableCallable target) {
+            VarScope scope, SymbolKey key, String name, int length, SerializableCallable target) {
         defineConstructorMethod(scope, name, length, target);
     }
 

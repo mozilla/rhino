@@ -16,19 +16,19 @@ package org.mozilla.javascript;
  */
 public interface PropHolder<T extends PropHolder<T>> {
 
-    public Object get(Symbol key, T start);
+    public Object get(SymbolKey key, T start);
 
     public Object get(String name, T start);
 
     public Object get(int index, T start);
 
-    public boolean has(Symbol name, T start);
+    public boolean has(SymbolKey name, T start);
 
     public boolean has(String name, T start);
 
     public boolean has(int index, T start);
 
-    public void put(Symbol name, T start, Object value);
+    public void put(SymbolKey name, T start, Object value);
 
     public void put(String name, T start, Object value);
 
@@ -51,7 +51,7 @@ public interface PropHolder<T extends PropHolder<T>> {
      * @see org.mozilla.javascript.Scriptable#get(String, Scriptable)
      * @see org.mozilla.javascript.ScriptableObject#deleteProperty(Scriptable, String)
      */
-    public boolean delete(Symbol name);
+    public boolean delete(SymbolKey name);
 
     /**
      * Removes a property from this object or scope. This operation corresponds to the ECMA

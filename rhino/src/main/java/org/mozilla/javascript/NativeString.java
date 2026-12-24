@@ -543,7 +543,7 @@ final class NativeString extends ScriptableObject {
 
     @Override
     protected ScriptableObject.DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
-        if (!(id instanceof Symbol)
+        if (!(id instanceof SymbolKey)
                 && (cx != null)
                 && (cx.getLanguageVersion() >= Context.VERSION_ES6)) {
             StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);

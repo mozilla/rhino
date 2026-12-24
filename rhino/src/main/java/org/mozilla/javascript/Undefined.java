@@ -107,7 +107,7 @@ public class Undefined implements Serializable {
         }
 
         @Override
-        public boolean delete(Symbol name) {
+        public boolean delete(SymbolKey name) {
             return false;
         }
 

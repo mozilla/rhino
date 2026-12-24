@@ -228,7 +228,7 @@ public abstract class AInterpreter<T extends ACallFrame<T, U>, U extends ACompil
         }
 
         @Override
-        public boolean delete(Symbol key) {
+        public boolean delete(SymbolKey key) {
             return false;
         }
 
@@ -244,7 +244,7 @@ public abstract class AInterpreter<T extends ACallFrame<T, U>, U extends ACompil
         }
 
         @Override
-        public Object get(Symbol key, VarScope scope) {
+        public Object get(SymbolKey key, VarScope scope) {
             return NOT_FOUND;
         }
 
@@ -269,7 +269,7 @@ public abstract class AInterpreter<T extends ACallFrame<T, U>, U extends ACompil
         }
 
         @Override
-        public boolean has(Symbol key, VarScope start) {
+        public boolean has(SymbolKey key, VarScope start) {
             return false;
         }
 
@@ -287,7 +287,7 @@ public abstract class AInterpreter<T extends ACallFrame<T, U>, U extends ACompil
         }
 
         @Override
-        public void put(Symbol key, VarScope start, Object value) {
+        public void put(SymbolKey key, VarScope start, Object value) {
             // Do nothing.
         }
 

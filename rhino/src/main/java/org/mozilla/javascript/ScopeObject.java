@@ -91,7 +91,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
 
     /** Implementation of put required by SymbolScriptable objects. */
     @Override
-    public void put(Symbol key, VarScope start, Object value) {
+    public void put(SymbolKey key, VarScope start, Object value) {
         if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return;
 
         if (start == this) throw Kit.codeBug();
@@ -105,7 +105,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      *
      * @param isThrow if true, throw an exception as if in strict mode
      */
-    protected boolean putOwnProperty(Symbol key, VarScope start, Object value, boolean isThrow) {
+    protected boolean putOwnProperty(SymbolKey key, VarScope start, Object value, boolean isThrow) {
         return putImpl(key, 0, start, value, isThrow);
     }
 
@@ -157,7 +157,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
 
     /** A version of "has" that supports symbols. */
     @Override
-    public boolean has(Symbol key, VarScope start) {
+    public boolean has(SymbolKey key, VarScope start) {
         return null != getMap().query(key, 0);
     }
 
@@ -197,7 +197,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
 
     /** Another version of Get that supports Symbol keyed properties. */
     @Override
-    public Object get(Symbol key, VarScope start) {
+    public Object get(SymbolKey key, VarScope start) {
         var slot = getMap().query(key, 0);
         if (slot == null) {
             return Scriptable.NOT_FOUND;
@@ -216,7 +216,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
     }
 
     @Override
-    public boolean delete(Symbol key) {
+    public boolean delete(SymbolKey key) {
         return null == getMap().compute(this, key, 0, ScriptableObject::checkSlotRemoval);
     }
 
@@ -244,7 +244,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
      * @param attributes the attributes of the JavaScript property
      */
     @Override
-    public void defineProperty(Symbol key, Object value, int attributes) {
+    public void defineProperty(SymbolKey key, Object value, int attributes) {
         put(key, this, value);
         setAttributes(key, attributes);
     }
@@ -275,7 +275,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
 
     /** Set attributes of a Symbol-keyed property. */
     @Override
-    public void setAttributes(Symbol key, int attributes) {
+    public void setAttributes(SymbolKey key, int attributes) {
         var attrSlot = getMap().modify(this, key, 0, 0);
         attrSlot.setAttributes(attributes);
     }

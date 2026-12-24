@@ -186,8 +186,8 @@ public class NativeObject extends ScriptableObject implements Map {
 
         boolean result;
         if (ScriptRuntime.isSymbol(key)) {
-            result = ScriptableObject.ensureSymbolScriptable(so).has((Symbol) key, so);
-            result = result && isEnumerable((Symbol) key, so);
+            result = ScriptableObject.ensureSymbolScriptable(so).has((SymbolKey) key, so);
+            result = result && isEnumerable((SymbolKey) key, so);
         } else {
             StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             // When checking if a property is enumerable, a missing property should
@@ -549,7 +549,8 @@ public class NativeObject extends ScriptableObject implements Map {
                 (rawKey, value) -> {
                     Object key = ScriptRuntime.toPropertyKey(rawKey);
                     if (ScriptRuntime.isSymbol(key)) {
-                        ScriptableObject.ensureSymbolScriptable(obj).put((Symbol) key, obj, value);
+                        ScriptableObject.ensureSymbolScriptable(obj)
+                                .put((SymbolKey) key, obj, value);
                     } else {
                         StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key);
                         if (id.stringId == null) {
@@ -628,7 +629,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
         ArrayList<Object> syms = new ArrayList<>();
         for (Object o : ids) {
-            if (o instanceof Symbol) {
+            if (o instanceof SymbolKey) {
                 syms.add(o);
             }
         }
@@ -663,8 +664,8 @@ public class NativeObject extends ScriptableObject implements Map {
         for (Object key : ids) {
             var desc = obj.getOwnPropertyDescriptor(cx, key);
             if (desc != null) {
-                if (key instanceof Symbol) {
-                    descs.put((Symbol) key, descs, desc.toObject(s));
+                if (key instanceof SymbolKey) {
+                    descs.put((SymbolKey) key, descs, desc.toObject(s));
                 } else if (key instanceof Integer) {
                     descs.put((Integer) key, descs, desc.toObject(s));
                 } else {
@@ -866,8 +867,8 @@ public class NativeObject extends ScriptableObject implements Map {
             // copied over after string properties
             if (sourceObj instanceof ScriptableObject) {
                 for (Object key : ids) {
-                    if (key instanceof Symbol) {
-                        assignSymbol(cx, targetObj, sourceObj, (Symbol) key);
+                    if (key instanceof SymbolKey) {
+                        assignSymbol(cx, targetObj, sourceObj, (SymbolKey) key);
                     }
                 }
             }
@@ -885,8 +886,8 @@ public class NativeObject extends ScriptableObject implements Map {
             } else {
                 AbstractEcmaObjectOperations.put(cx, targetObj, (Integer) key, value, true);
             }
-        } else if (key instanceof Symbol) {
-            AbstractEcmaObjectOperations.put(cx, targetObj, (Symbol) key, value, true);
+        } else if (key instanceof SymbolKey) {
+            AbstractEcmaObjectOperations.put(cx, targetObj, (SymbolKey) key, value, true);
         } else if (targetIsArray) {
             targetObj.put((String) key, targetObj, value);
         } else {
@@ -935,7 +936,7 @@ public class NativeObject extends ScriptableObject implements Map {
     }
 
     private static void assignSymbol(
-            Context cx, Scriptable targetObj, Scriptable sourceObj, Symbol sym) {
+            Context cx, Scriptable targetObj, Scriptable sourceObj, SymbolKey sym) {
         final ScriptableObject scriptable = (ScriptableObject) sourceObj;
         if (scriptable.has(sym, sourceObj) && isEnumerable(sym, sourceObj)) {
             Object val = scriptable.get(sym, sourceObj);
@@ -981,7 +982,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
     }
 
-    private static boolean isEnumerable(Symbol sym, Object obj) {
+    private static boolean isEnumerable(SymbolKey sym, Object obj) {
         if (obj instanceof ScriptableObject) {
             ScriptableObject so = (ScriptableObject) obj;
             try {

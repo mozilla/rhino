@@ -63,7 +63,7 @@ public class NativeJavaArray extends NativeJavaObject implements SymbolScriptabl
     }
 
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         return SymbolKey.IS_CONCAT_SPREADABLE.equals(key);
     }
 
@@ -89,7 +89,7 @@ public class NativeJavaArray extends NativeJavaObject implements SymbolScriptabl
     }
 
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         if (SymbolKey.IS_CONCAT_SPREADABLE.equals(key)) {
             return Boolean.TRUE;
         }

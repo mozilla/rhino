@@ -6,7 +6,7 @@
 
 package org.mozilla.javascript.xmlimpl;
 
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import java.util.ArrayList;
 import org.mozilla.javascript.Callable;

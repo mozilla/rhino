@@ -314,7 +314,7 @@ final class EqualObjectGraphs {
                     if (a instanceof Integer) {
                         if (b instanceof Integer) {
                             return ((Integer) a).compareTo((Integer) b);
-                        } else if (b instanceof String || b instanceof Symbol) {
+                        } else if (b instanceof String || b instanceof SymbolKey) {
                             return -1; // ints before strings or symbols
                         }
                     } else if (a instanceof String) {
@@ -322,15 +322,15 @@ final class EqualObjectGraphs {
                             return ((String) a).compareTo((String) b);
                         } else if (b instanceof Integer) {
                             return 1; // strings after ints
-                        } else if (b instanceof Symbol) {
+                        } else if (b instanceof SymbolKey) {
                             return -1; // strings before symbols
                         }
-                    } else if (a instanceof Symbol) {
-                        if (b instanceof Symbol) {
+                    } else if (a instanceof SymbolKey) {
+                        if (b instanceof SymbolKey) {
                             // As long as people bother to reasonably name their symbols,
                             // this will work. If there's clashes in symbol names (e.g.
                             // lots of unnamed symbols) it can lead to false inequalities.
-                            return ((Symbol) a).getName().compareTo(((Symbol) b).getName());
+                            return ((SymbolKey) a).getName().compareTo(((SymbolKey) b).getName());
                         } else if (b instanceof Integer || b instanceof String) {
                             return 1; // symbols after ints and strings
                         }
@@ -355,8 +355,8 @@ final class EqualObjectGraphs {
     }
 
     private static Object getValue(final Scriptable s, final Object id) {
-        if (id instanceof Symbol) {
-            return ScriptableObject.getProperty(s, (Symbol) id);
+        if (id instanceof SymbolKey) {
+            return ScriptableObject.getProperty(s, (SymbolKey) id);
         } else if (id instanceof Integer) {
             return ScriptableObject.getProperty(s, (Integer) id);
         } else if (id instanceof String) {
@@ -367,8 +367,8 @@ final class EqualObjectGraphs {
     }
 
     private static Object getValue(final VarScope s, final Object id) {
-        if (id instanceof Symbol) {
-            return s.get((Symbol) id, s);
+        if (id instanceof SymbolKey) {
+            return s.get((SymbolKey) id, s);
         } else if (id instanceof Integer) {
             return s.get((int) id, s);
         } else if (id instanceof String) {

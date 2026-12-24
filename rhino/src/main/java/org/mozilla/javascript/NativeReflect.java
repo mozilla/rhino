@@ -190,7 +190,7 @@ final class NativeReflect extends ScriptableObject {
         // [[Delete]] only looks at the own properties of the target;
         // ScriptableObject.deleteProperty can't be used here
         if (ScriptRuntime.isSymbol(key)) {
-            Symbol symbol = (Symbol) key;
+            SymbolKey symbol = (SymbolKey) key;
             if (!target.has(symbol, target)) {
                 return true;
             }
@@ -237,7 +237,7 @@ final class NativeReflect extends ScriptableObject {
 
         Object prop;
         if (ScriptRuntime.isSymbol(key)) {
-            prop = ScriptableObject.getSuperProperty(target, receiver, (Symbol) key);
+            prop = ScriptableObject.getSuperProperty(target, receiver, (SymbolKey) key);
         } else {
             StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
@@ -301,7 +301,7 @@ final class NativeReflect extends ScriptableObject {
         Object key = ScriptRuntime.toPropertyKey(args.length > 1 ? args[1] : Undefined.instance);
 
         if (ScriptRuntime.isSymbol(key)) {
-            return ScriptableObject.hasProperty(target, (Symbol) key);
+            return ScriptableObject.hasProperty(target, (SymbolKey) key);
         }
 
         StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
@@ -346,7 +346,7 @@ final class NativeReflect extends ScriptableObject {
             ids = target.getIds(map, true, true);
         }
         for (Object o : ids) {
-            if (o instanceof Symbol) {
+            if (o instanceof SymbolKey) {
                 symbols.add(o);
             } else {
                 strings.add(ScriptRuntime.toString(o));
@@ -407,7 +407,7 @@ final class NativeReflect extends ScriptableObject {
         if (receiver != target) {
             if (target instanceof NativeProxy) {
                 if (ScriptRuntime.isSymbol(key)) {
-                    target.put((Symbol) key, receiver, value);
+                    target.put((SymbolKey) key, receiver, value);
                 } else {
                     StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
                     if (soi.stringId == null) {
@@ -427,7 +427,7 @@ final class NativeReflect extends ScriptableObject {
         // delegate to [[Set]] on the receiver, which correctly fires any proxy
         // set trap when receiver/target is a Proxy.
         if (ScriptRuntime.isSymbol(key)) {
-            target.put((Symbol) key, receiver, value);
+            target.put((SymbolKey) key, receiver, value);
         } else {
             StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             if (soi.stringId == null) {
