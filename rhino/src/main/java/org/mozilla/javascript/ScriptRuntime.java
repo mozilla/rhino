@@ -3651,6 +3651,14 @@ public class ScriptRuntime {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
             }
+            if (NativeGlobal.isEvalFunction(fun)) {
+                // Found through a `with` object: it runs in the global scope like an indirect
+                // `eval`, but takes the strictness of its caller
+                TopLevel top =
+                        ScriptableObject.getTopLevelScope(((JSFunction) fun).getDeclarationScope());
+                return evalSpecial(
+                        cx, top, top.getGlobalThis(), args, "eval code", 1, cx.isStrictMode());
+            }
         } else {
             throw Kit.codeBug();
         }
@@ -3825,8 +3833,10 @@ public class ScriptRuntime {
         // mode.
         Consumer<CompilerEnvirons> compilerEnvironsProcessor =
                 compilerEnvs -> {
-                    // `eval` propagates strict mode
-                    compilerEnvs.setStrictMode(cx.isStrictMode());
+                    // A direct `eval` propagates strict mode
+                    if (isStrict) {
+                        compilerEnvs.setStrictMode(true);
+                    }
 
                     // If we are inside a method, we need to allow super. Methods have the home
                     // object set and propagated via the activation (i.e. the NativeCall),

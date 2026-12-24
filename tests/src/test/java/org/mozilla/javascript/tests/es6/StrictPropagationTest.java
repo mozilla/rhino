@@ -120,4 +120,191 @@ public class StrictPropagationTest {
                         + "caller()";
         Utils.assertWithAllModes_ES6("TypeError", script);
     }
+
+    @Test
+    public void strictIsNotPropagatedWhenRunningDynamically() {
+        final String outer = "function outer() { 'use strict'; return includeDynamic() } outer()";
+        final String nested = "var r;\n" + WRITE_TO_FROZEN + "r";
+
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initStandardObjects(new TopLevel());
+
+                    SerializableCallable includeDynamic =
+                            (cx2, scope2, thisObj, args) ->
+                                    cx2.evaluateString(scope2, nested, "nested", 1, null);
+                    scope.put(
+                            "includeDynamic",
+                            scope,
+                            new LambdaFunction(scope, "includeDynamic", 0, includeDynamic));
+
+                    Object res = cx.evaluateString(scope, outer, "outer", 1, null);
+                    assertEquals("ignored", res);
+
+                    return null;
+                });
+    }
+
+    private static final String WITH_STATEMENT = "with ({ a: 1 }) { a }";
+
+    private static String strictCaller(String body) {
+        return "function caller() {\n  'use strict';\n" + body + "}\ncaller()";
+    }
+
+    @Test
+    public void indirectEvalInStrictCallerIsSloppy() {
+        String script = strictCaller("  var e = eval;\n  return e('" + WITH_STATEMENT + "');\n");
+        Utils.assertWithAllModes_ES6(1, script);
+    }
+
+    @Test
+    public void optionalEvalCallInStrictCallerIsSloppy() {
+        String script = strictCaller("  return eval?.('" + WITH_STATEMENT + "');\n");
+        Utils.assertWithAllModes_ES6(1, script);
+    }
+
+    @Test
+    public void foldedEvalTargetInStrictCallerIsSloppy() {
+        String script = strictCaller("  return (1 && eval)('" + WITH_STATEMENT + "');\n");
+        Utils.assertWithAllModes_ES6(1, script);
+    }
+
+    @Test
+    public void parenthesizedEvalInStrictCallerIsStrict() {
+        String script =
+                strictCaller(
+                        "  try { return (eval)('"
+                                + WITH_STATEMENT
+                                + "'); } catch (e) { return e.name; }\n");
+        Utils.assertWithAllModes_ES6("SyntaxError", script);
+    }
+
+    @Test
+    public void evalThroughWithObjectInStrictCallerIsStrict() {
+        String script =
+                "with (Object.create(this)) {\n"
+                        + "  (function() {\n"
+                        + "    'use strict';\n"
+                        + "    try { return eval('"
+                        + WITH_STATEMENT
+                        + "'); } catch (e) { return e.name; }\n"
+                        + "  })();\n"
+                        + "}";
+        Utils.assertWithAllModes_ES6("SyntaxError", script);
+    }
+
+    @Test
+    public void evalThroughWithObjectInSloppyCallerIsSloppy() {
+        String script =
+                "with (Object.create(this)) {\n"
+                        + "  (function() { return eval('"
+                        + WITH_STATEMENT
+                        + "'); })();\n"
+                        + "}";
+        Utils.assertWithAllModes_ES6(1, script);
+    }
+
+    @Test
+    public void indirectEvalInStrictCallerRunsSloppy() {
+        String script = strictCaller("  return (0, eval)(`var r;\n" + WRITE_TO_FROZEN + "r`);\n");
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void strictEvalInSloppyCallerRunsStrict() {
+        String script = "eval(`'use strict'; var r;\n" + WRITE_TO_FROZEN + "r`)";
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void strictCallerAfterIndirectEval() {
+        String script =
+                strictCaller("  var r;\n  (0, eval)('1');\n" + WRITE_TO_FROZEN + "  return r;\n");
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void strictCallerAfterIndirectEvalThrew() {
+        String script =
+                strictCaller(
+                        "  var r;\n"
+                                + "  try { (0, eval)('throw 1'); } catch (e) {}\n"
+                                + WRITE_TO_FROZEN
+                                + "  return r;\n");
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void sloppyGeneratorResumedByStrictCaller() {
+        String script =
+                "function* g() {\n"
+                        + "  var r;\n"
+                        + "  yield 1;\n"
+                        + WRITE_TO_FROZEN
+                        + "  yield r;\n"
+                        + "}\n"
+                        + strictCaller("  var it = g();\n  it.next();\n  return it.next().value\n");
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void strictCallerAfterGeneratorFromIndirectEval() {
+        String script =
+                strictCaller(
+                        "  var r;\n"
+                                + "  var it = (0, eval)('(function*() { yield 1; })()');\n"
+                                + "  Array.from(it);\n"
+                                + WRITE_TO_FROZEN
+                                + "  return r;\n");
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void strictCallerAfterGeneratorFromIndirectEvalThrew() {
+        String script =
+                strictCaller(
+                        "  var r;\n"
+                                + "  var it = (0, eval)('(function*() { yield 1; throw 2; })()');\n"
+                                + "  try { Array.from(it); } catch (e) {}\n"
+                                + WRITE_TO_FROZEN
+                                + "  return r;\n");
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    private static String strictGenerator(String parameter) {
+        return "var g = (function() {\n"
+                + "  'use strict';\n"
+                + "  return function*("
+                + parameter
+                + ") { yield a; };\n"
+                + "})();\n";
+    }
+
+    @Test
+    public void strictGeneratorDefaultParameterIsStrict() {
+        String script =
+                strictGenerator("a = eval('" + WITH_STATEMENT + "')")
+                        + "var r;\n"
+                        + "try { r = g().next().value; } catch (e) { r = e.name; }\n"
+                        + "r";
+        Utils.assertWithAllModes_ES6("SyntaxError", script);
+    }
+
+    @Test
+    public void sloppyCallerAfterStrictGeneratorDefaultParameter() {
+        String script = strictGenerator("a = 1") + "var r;\ng();\n" + WRITE_TO_FROZEN + "r";
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void sloppyCallerAfterStrictGeneratorDefaultParameterThrew() {
+        String script =
+                strictGenerator("a = null.x")
+                        + "var r;\n"
+                        + "try { g(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "r";
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
 }
