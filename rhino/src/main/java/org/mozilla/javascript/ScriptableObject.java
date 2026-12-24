@@ -53,11 +53,7 @@ import org.mozilla.javascript.debug.DebuggableObject;
  * @author Norris Boyd
  */
 public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
-        implements Scriptable,
-                SymbolScriptable,
-                Serializable,
-                DebuggableObject,
-                ConstProperties<Scriptable> {
+        implements Scriptable, Serializable, DebuggableObject, ConstProperties<Scriptable> {
 
     @Serial private static final long serialVersionUID = 2829861078851942586L;
 
@@ -330,7 +326,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return putImpl(null, index, start, value, isThrow);
     }
 
-    /** Implementation of put required by SymbolScriptable objects. */
+    /** Implementation of put required by Scriptable objects. */
     @Override
     public boolean put(SymbolKey key, Scriptable start, Object value) {
         if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return true;
@@ -2084,13 +2080,6 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return (Scriptable) arg;
     }
 
-    protected static SymbolScriptable ensureSymbolScriptable(Object arg) {
-        if (!(arg instanceof SymbolScriptable))
-            throw ScriptRuntime.typeErrorById(
-                    "msg.object.not.symbolscriptable", ScriptRuntime.typeof(arg));
-        return (SymbolScriptable) arg;
-    }
-
     protected static ScriptableObject ensureScriptableObject(Object arg) {
         if (arg instanceof ScriptableObject) {
             return (ScriptableObject) arg;
@@ -2347,7 +2336,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Scriptable obj, Scriptable start, SymbolKey key) {
         Object result;
         do {
-            result = ensureSymbolScriptable(obj).get(key, start);
+            result = obj.get(key, start);
 
             // A Proxy's [[Get]] already covers the prototype chain of its target, so the walk stops
             // there instead of asking the Proxy for its prototype (the getPrototypeOf trap).
@@ -2818,7 +2807,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     static Scriptable getBase(Scriptable start, SymbolKey key) {
         Scriptable obj = start;
         do {
-            if (ensureSymbolScriptable(obj).has(key, start)) break;
+            if (obj.has(key, start)) break;
             obj = obj.getPrototype();
         } while (obj != null);
         return obj;

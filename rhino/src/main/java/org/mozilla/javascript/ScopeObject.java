@@ -89,7 +89,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
         return putImpl(null, index, start, value, isThrow);
     }
 
-    /** Implementation of put required by SymbolScriptable objects. */
+    /** Implementation of put required by Scriptable objects. */
     @Override
     public boolean put(SymbolKey key, VarScope start, Object value) {
         if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return true;

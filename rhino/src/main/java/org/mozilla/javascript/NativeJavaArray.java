@@ -20,7 +20,7 @@ import org.mozilla.javascript.lc.type.TypeInfoFactory;
  * @see NativeJavaObject
  * @see NativeJavaPackage
  */
-public class NativeJavaArray extends NativeJavaObject implements SymbolScriptable {
+public class NativeJavaArray extends NativeJavaObject {
     @Serial private static final long serialVersionUID = -924022554283675333L;
 
     @Override

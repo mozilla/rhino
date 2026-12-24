@@ -19,7 +19,6 @@ import org.mozilla.javascript.Ref;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.SymbolScriptable;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.WithScope;
@@ -151,9 +150,8 @@ abstract class XMLObjectImpl extends XMLObject {
     private static XMLLibImpl getLib(Object obj) {
         if (obj instanceof XMLObjectImpl) {
             return ((XMLObjectImpl) obj).lib;
-        } else if (obj instanceof SymbolScriptable) {
-            var sobj = (SymbolScriptable) obj;
-            var lib = sobj.get(XML.LIB_KEY, (Scriptable) obj);
+        } else if (obj instanceof Scriptable sobj) {
+            var lib = sobj.get(XML.LIB_KEY, sobj);
             if (lib instanceof XMLLibImpl) {
                 return (XMLLibImpl) lib;
             }

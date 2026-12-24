@@ -228,8 +228,8 @@ public interface Scriptable extends PropHolder<Scriptable> {
             v = get((String) key, this);
         } else if (key instanceof Number) {
             v = get(((Number) key).intValue(), this);
-        } else if (key instanceof SymbolKey sk && this instanceof SymbolScriptable ssThis) {
-            v = ssThis.get(sk, this);
+        } else if (key instanceof SymbolKey sk) {
+            v = get(sk, this);
         } else {
             v = NOT_FOUND;
         }
@@ -267,7 +267,7 @@ public interface Scriptable extends PropHolder<Scriptable> {
         } else if (key instanceof Number) {
             var k = ((Number) key).intValue();
             return put(k, this, desc.value);
-        } else if (key instanceof SymbolKey sk && this instanceof SymbolScriptable) {
+        } else if (key instanceof SymbolKey sk) {
             return put(sk, this, desc.value);
         }
         return false;
@@ -317,7 +317,6 @@ public interface Scriptable extends PropHolder<Scriptable> {
      * Set the prototype of the object.
      *
      * @param prototype the prototype to set
-     *
      * @return whether the prototype could be set.
      */
     public boolean setPrototype(Scriptable prototype);

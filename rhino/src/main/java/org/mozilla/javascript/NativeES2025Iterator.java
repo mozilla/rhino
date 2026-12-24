@@ -156,7 +156,7 @@ public final class NativeES2025Iterator extends ScriptableObject {
         }
         boolean hasOwn =
                 key instanceof SymbolKey
-                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, thisObj)
+                        ? thisObj.has((SymbolKey) key, thisObj)
                         : thisObj.has((String) key, thisObj);
         if (!hasOwn && thisObj instanceof ScriptableObject) {
             ((ScriptableObject) thisObj)

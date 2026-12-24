@@ -19,7 +19,7 @@ package org.mozilla.javascript;
  * @see Scriptable
  * @author Matthias Radestock
  */
-public class Delegator implements Function, SymbolScriptable {
+public class Delegator implements Function {
 
     protected Scriptable obj = null;
 
@@ -92,11 +92,7 @@ public class Delegator implements Function, SymbolScriptable {
 
     @Override
     public Object get(SymbolKey key, Scriptable start) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            return ((SymbolScriptable) delegee).get(key, start);
-        }
-        return Scriptable.NOT_FOUND;
+        return getDelegee().get(key, start);
     }
 
     /**
@@ -117,11 +113,7 @@ public class Delegator implements Function, SymbolScriptable {
 
     @Override
     public boolean has(SymbolKey key, Scriptable start) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            return ((SymbolScriptable) delegee).has(key, start);
-        }
-        return false;
+        return getDelegee().has(key, start);
     }
 
     /**
@@ -141,7 +133,7 @@ public class Delegator implements Function, SymbolScriptable {
     }
 
     /**
-     * @see org.mozilla.javascript.SymbolScriptable#put(SymbolKey, Scriptable, Object)
+     * @see org.mozilla.javascript.Scriptable#put(SymbolKey, Scriptable, Object)
      */
     @Override
     public boolean put(SymbolKey symbol, Scriptable start, Object value) {
