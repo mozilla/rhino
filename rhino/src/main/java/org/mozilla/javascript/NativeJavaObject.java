@@ -33,7 +33,7 @@ import org.mozilla.javascript.lc.type.TypeInfoFactory;
  * @see NativeJavaPackage
  * @see NativeJavaClass
  */
-public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, Serializable {
+public class NativeJavaObject implements Scriptable, Wrapper, Serializable {
 
     @Serial private static final long serialVersionUID = -6948590651130498591L;
 
@@ -130,10 +130,9 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
         if (prototype == null || members.has(name, false)) {
             members.put(this, parent, name, javaObject, value, false);
             return true;
-        } else if (prototype instanceof SymbolScriptable) {
+        } else {
             return prototype.put(symbol, prototype, value);
         }
-        return false;
     }
 
     @Override

@@ -2885,8 +2885,7 @@ public class ScriptRuntime {
     }
 
     private static Object enumInitInOrder(Context cx, IdEnumeration x) {
-        if (!(x.obj instanceof SymbolScriptable)
-                || !ScriptableObject.hasProperty(x.obj, SymbolKey.ITERATOR)) {
+        if (x.obj == null || !ScriptableObject.hasProperty(x.obj, SymbolKey.ITERATOR)) {
             throw typeErrorById("msg.not.iterable", toString(x.obj));
         }
 
@@ -3026,8 +3025,7 @@ public class ScriptRuntime {
         Object result;
 
         if (isSymbol(x.currentId)) {
-            SymbolScriptable so = ScriptableObject.ensureSymbolScriptable(x.obj);
-            result = so.get((SymbolKey) x.currentId, x.obj);
+            result = x.obj.get((SymbolKey) x.currentId, x.obj);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(x.currentId);
             if (s.stringId == null) {
@@ -4484,12 +4482,7 @@ public class ScriptRuntime {
         }
 
         final Scriptable s = (Scriptable) input;
-        // to be backward compatible: getProperty(Scriptable obj, SymbolKey key)
-        // throws if obj is not a SymbolScriptable
-        Object exoticToPrim = null;
-        if (s instanceof SymbolScriptable) {
-            exoticToPrim = ScriptableObject.getProperty(s, SymbolKey.TO_PRIMITIVE);
-        }
+        Object exoticToPrim = ScriptableObject.getProperty(s, SymbolKey.TO_PRIMITIVE);
         if (exoticToPrim instanceof Function) {
             final Function func = (Function) exoticToPrim;
             Context cx = Context.getCurrentContext();

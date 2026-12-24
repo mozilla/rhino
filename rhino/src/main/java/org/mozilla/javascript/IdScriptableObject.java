@@ -188,9 +188,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                     int nameSlot = (id - 1) * SLOT_SPAN + NAME_SLOT;
                     Object name = valueArray[nameSlot];
                     if (name instanceof SymbolKey) {
-                        if (start instanceof SymbolScriptable) {
-                            start.put((SymbolKey) name, start, value);
-                        }
+                        start.put((SymbolKey) name, start, value);
                     } else {
                         start.put((String) name, start, value);
                     }

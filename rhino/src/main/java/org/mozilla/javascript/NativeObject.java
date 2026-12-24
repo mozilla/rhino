@@ -193,7 +193,7 @@ public class NativeObject extends ScriptableObject implements Map {
 
         boolean result;
         if (ScriptRuntime.isSymbol(key)) {
-            result = ScriptableObject.ensureSymbolScriptable(so).has((SymbolKey) key, so);
+            result = so.has((SymbolKey) key, so);
             result = result && isEnumerable((SymbolKey) key, so);
         } else {
             StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
@@ -560,7 +560,7 @@ public class NativeObject extends ScriptableObject implements Map {
                 arg,
                 (rawKey, value) -> {
                     Object key = ScriptRuntime.toPropertyKey(rawKey);
-                    if (key instanceof SymbolKey && obj instanceof SymbolScriptable) {
+                    if (key instanceof SymbolKey) {
                         obj.put((SymbolKey) key, obj, value);
                     } else {
                         StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key);

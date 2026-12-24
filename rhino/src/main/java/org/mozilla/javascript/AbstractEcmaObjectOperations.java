@@ -53,7 +53,7 @@ public class AbstractEcmaObjectOperations {
         // using instanceof is correct here
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
         if (property instanceof SymbolKey) {
-            return ScriptableObject.ensureSymbolScriptable(o).has((SymbolKey) property, obj);
+            return obj.has((SymbolKey) property, obj);
         }
         ScriptRuntime.StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(property);
         if (s.stringId == null) {
