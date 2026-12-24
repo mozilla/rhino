@@ -114,6 +114,24 @@ public class SetMethodsTest {
     }
 
     @Test
+    public void testDifferenceUsesSnapshotWhenHasMutatesReceiver() {
+        final String script =
+                "var set = new Set([1, 2, 3]);"
+                        + "var visited = [];"
+                        + "var result = set.difference({"
+                        + "  size: 3,"
+                        + "  has: function(value) {"
+                        + "    visited.push(value);"
+                        + "    if (value === 1) { set.delete(2); set.add(4); }"
+                        + "    return value === 3;"
+                        + "  },"
+                        + "  keys: function() { throw new Error('unexpected keys call'); }"
+                        + "});"
+                        + "JSON.stringify([visited, Array.from(result), Array.from(set)])";
+        Utils.assertWithAllModes_ES6("[[1,2,3],[1,2],[1,3,4]]", script);
+    }
+
+    @Test
     public void testDifferenceEmptyResult() {
         final String script =
                 "var set1 = new Set([1, 2]);"
