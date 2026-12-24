@@ -23,9 +23,9 @@ public class IteratorLikeIterable implements Iterable<Object>, Closeable {
     private final Context cx;
     private final VarScope scope;
     private final Callable next;
-    private final Callable returnFunc;
     private final Scriptable iterator;
     private boolean closed;
+    private boolean exhausted;
 
     public IteratorLikeIterable(Context cx, VarScope scope, Object target) {
         this.cx = cx;
@@ -34,27 +34,27 @@ public class IteratorLikeIterable implements Iterable<Object>, Closeable {
         var nextCall = ScriptRuntime.getPropAndThis(target, ES6Iterator.NEXT_METHOD, cx, scope);
         next = nextCall.getCallable();
         iterator = nextCall.getThis();
-        Object retObj =
-                ScriptRuntime.getObjectPropNoWarn(target, ES6Iterator.RETURN_PROPERTY, cx, scope);
-        // We only care about "return" if it is not null or undefined
-        if ((retObj != null) && !Undefined.isUndefined(retObj)) {
-            if (!(retObj instanceof Callable)) {
-                throw ScriptRuntime.notFunctionError(target, retObj, ES6Iterator.RETURN_PROPERTY);
-            }
-            returnFunc = (Callable) retObj;
-        } else {
-            returnFunc = null;
-        }
     }
 
+    /**
+     * Close the iterator by calling its return method, if it has one. As in IteratorClose, the
+     * method is only looked up now, and nothing is done when next has thrown or reported done.
+     */
     @Override
     public void close() {
-        if (!closed) {
-            closed = true;
-            if (returnFunc != null) {
-                returnFunc.call(cx, scope, iterator, ScriptRuntime.emptyArgs);
-            }
+        if (closed || exhausted) {
+            return;
         }
+        closed = true;
+        Object retObj =
+                ScriptRuntime.getObjectPropNoWarn(iterator, ES6Iterator.RETURN_PROPERTY, cx, scope);
+        if (retObj == null || Undefined.isUndefined(retObj)) {
+            return;
+        }
+        if (!(retObj instanceof Callable)) {
+            throw ScriptRuntime.notFunctionError(iterator, retObj, ES6Iterator.RETURN_PROPERTY);
+        }
+        ((Callable) retObj).call(cx, scope, iterator, ScriptRuntime.emptyArgs);
     }
 
     @Override
@@ -71,6 +71,9 @@ public class IteratorLikeIterable implements Iterable<Object>, Closeable {
             if (isDone) {
                 return false;
             }
+            // Until a value is read, the iterator must not be closed: if next throws or reports
+            // done, there is nothing to close.
+            exhausted = true;
             Object val = next.call(cx, scope, iterator, ScriptRuntime.emptyArgs);
             // This will throw if "val" is not an object.
             // "getObjectPropNoWarn" won't, so do this as follows.
@@ -86,6 +89,7 @@ public class IteratorLikeIterable implements Iterable<Object>, Closeable {
                 return false;
             }
             nextVal = ScriptRuntime.getObjectPropNoWarn(val, ES6Iterator.VALUE_PROPERTY, cx, scope);
+            exhausted = false;
             return true;
         }
 
