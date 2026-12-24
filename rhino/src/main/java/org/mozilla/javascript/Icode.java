@@ -188,8 +188,11 @@ abstract class Icode {
             DUP_X1 = NUMERIC_INC_DEC - 1,
             DUP_X2 = DUP_X1 - 1,
 
+            // Pop the top of the stack into a local block register
+            LOCAL_STORE = DUP_X2 - 1,
+
             // Last icode
-            MIN_ICODE = DUP_X2;
+            MIN_ICODE = LOCAL_STORE;
 
     static String bytecodeName(int bytecode) {
         if (!validBytecode(bytecode)) {
@@ -215,6 +218,8 @@ abstract class Icode {
                 return "DUP_X1";
             case DUP_X2:
                 return "DUP_X2";
+            case LOCAL_STORE:
+                return "LOCAL_STORE";
             case SWAP:
                 return "SWAP";
             case POP:

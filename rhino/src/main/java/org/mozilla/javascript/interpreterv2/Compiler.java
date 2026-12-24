@@ -94,6 +94,7 @@ import org.mozilla.javascript.interpreterv2.instruction.LitSetAt;
 import org.mozilla.javascript.interpreterv2.instruction.LitSpread;
 import org.mozilla.javascript.interpreterv2.instruction.LocalClear;
 import org.mozilla.javascript.interpreterv2.instruction.LocalLoad;
+import org.mozilla.javascript.interpreterv2.instruction.LocalStore;
 import org.mozilla.javascript.interpreterv2.instruction.MethodExpression;
 import org.mozilla.javascript.interpreterv2.instruction.Mod;
 import org.mozilla.javascript.interpreterv2.instruction.Multiply;
@@ -591,7 +592,12 @@ public class Compiler<T extends ScriptOrFn<T>> {
                 {
                     updateLineNumber(node);
                     visitExpression(child, 0);
-                    addInstruction(PopResult.instance);
+                    if (node.getProp(Node.LOCAL_BLOCK_PROP) != null) {
+                        // the return value of a generator, see NodeTransformer
+                        addInstruction(new LocalStore(getLocalBlockRef(node)));
+                    } else {
+                        addInstruction(PopResult.instance);
+                    }
                     return;
                 }
             case Token.TRY:

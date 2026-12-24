@@ -321,6 +321,14 @@ public class CallFrameV2 extends ACallFrame<CallFrameV2, CompilerData<?>> implem
         stack[localShift + index] = value;
     }
 
+    /** Pops the top of the stack (including a double value) into the local. */
+    public void popToLocal(int index) {
+        stack[localShift + index] = stack[stackTop];
+        doubleStack[localShift + index] = doubleStack[stackTop];
+        stack[stackTop] = null;
+        stackTop -= 1;
+    }
+
     public void setResult(Object value) {
         result = value;
     }

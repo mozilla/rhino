@@ -15,6 +15,8 @@ import java.io.Serial;
 public final class ES6Generator extends ScriptableObject {
     @Serial private static final long serialVersionUID = -1617667918827493330L;
 
+    private static final String THROW_METHOD = "throw";
+
     static final SymbolKey GENERATOR_TAG = new SymbolKey("GeneratorPrototype", REGULAR);
 
     private static final ClassDescriptor DESCRIPTOR;
@@ -38,7 +40,11 @@ public final class ES6Generator extends ScriptableObject {
     private String lineSource;
     private int lineNumber;
     private State state = State.SUSPENDED_START;
-    private Object delegee;
+
+    /** The iterator of the 'yield*' the generator is suspended at and its 'next' method */
+    private Scriptable delegee;
+
+    private ScriptRuntime.LookupResult delegeeNext;
 
     static ScriptableObject init(Context cx, TopLevel scope, boolean sealed) {
 
@@ -96,30 +102,21 @@ public final class ES6Generator extends ScriptableObject {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         ES6Generator generator = realThis(thisObj);
         Object value = args.length >= 1 ? args[0] : Undefined.instance;
-        if (generator.delegee == null) {
-            return generator.resumeAbruptLocal(cx, s, NativeGenerator.GENERATOR_CLOSE, value);
-        }
-        return generator.resumeDelegeeReturn(cx, s, value);
+        return generator.resume(cx, s, NativeGenerator.GENERATOR_CLOSE, value);
     }
 
     private static Object js_next(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         ES6Generator generator = realThis(thisObj);
         Object value = args.length >= 1 ? args[0] : Undefined.instance;
-        if (generator.delegee == null) {
-            return generator.resumeLocal(cx, s, value);
-        }
-        return generator.resumeDelegee(cx, s, value);
+        return generator.resume(cx, s, NativeGenerator.GENERATOR_SEND, value);
     }
 
     private static Object js_throw(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         ES6Generator generator = realThis(thisObj);
         Object value = args.length >= 1 ? args[0] : Undefined.instance;
-        if (generator.delegee == null) {
-            return generator.resumeAbruptLocal(cx, s, NativeGenerator.GENERATOR_THROW, value);
-        }
-        return generator.resumeDelegeeThrow(cx, s, value);
+        return generator.resume(cx, s, NativeGenerator.GENERATOR_THROW, value);
     }
 
     private static Object js_iterator(
@@ -127,281 +124,172 @@ public final class ES6Generator extends ScriptableObject {
         return thisObj;
     }
 
-    private Scriptable resumeDelegee(Context cx, VarScope scope, Object value) {
-        try {
-            // Be super-careful and only pass an arg to next if it expects one
-            Object[] nextArgs =
-                    Undefined.isUndefined(value) ? ScriptRuntime.emptyArgs : new Object[] {value};
-
-            var nextFn = ScriptRuntime.getPropAndThis(delegee, ES6Iterator.NEXT_METHOD, cx, scope);
-            Object nr = nextFn.call(cx, scope, nextArgs);
-
-            Scriptable nextResult = ScriptableObject.ensureScriptable(nr);
-            if (ScriptRuntime.isIteratorDone(cx, nextResult)) {
-                // Iterator is "done".
-                delegee = null;
-                // Return a result to the original generator
-                return resumeLocal(
-                        cx,
-                        scope,
-                        ScriptableObject.getProperty(nextResult, ES6Iterator.VALUE_PROPERTY));
-            }
-            // Otherwise, we have a normal result and should continue
-            return nextResult;
-
-        } catch (RhinoException re) {
-            // Exceptions from the delegee should be handled by the enclosing
-            // generator, including if they're because functions can't be found.
-            delegee = null;
-            return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_THROW, re);
-        }
-    }
-
-    private Scriptable resumeDelegeeThrow(Context cx, VarScope scope, Object value) {
-        boolean returnCalled = false;
-        try {
-            // Delegate to "throw" method. If it's not defined we'll get an error here.
-            var throwFn = ScriptRuntime.getPropAndThis(delegee, "throw", cx, scope);
-            Object throwResult = throwFn.call(cx, scope, new Object[] {value});
-
-            if (ScriptRuntime.isIteratorDone(cx, throwResult)) {
-                // Iterator is "done".
-                try {
-                    // Return a result to the original generator, but first optionally call "return"
-                    returnCalled = true;
-                    callReturnOptionally(cx, scope, Undefined.instance);
-                } finally {
-                    delegee = null;
-                }
-                return resumeLocal(
-                        cx,
-                        scope,
-                        ScriptRuntime.getObjectProp(
-                                throwResult, ES6Iterator.VALUE_PROPERTY, cx, scope));
-            }
-            // Otherwise, we have a normal result and should continue
-            return ensureScriptable(throwResult);
-
-        } catch (RhinoException re) {
-            // Handle all exceptions, including missing methods, by delegating to original.
-            try {
-                if (!returnCalled) {
-                    try {
-                        callReturnOptionally(cx, scope, Undefined.instance);
-                    } catch (RhinoException re2) {
-                        return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_THROW, re2);
-                    }
-                }
-            } finally {
-                delegee = null;
-            }
-            return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_THROW, re);
-        }
-    }
-
-    private Scriptable resumeDelegeeReturn(Context cx, VarScope scope, Object value) {
-        try {
-            // Call "return" but don't throw if it can't be found
-            Object retResult = callReturnOptionally(cx, scope, value);
-            // See https://tc39.es/ecma262/#sec-iteratorclose (2026, 7.4.11, 4b)
-            // This calls GetMethod: https://tc39.es/ecma262/#sec-getmethod (2026, 7.3.10, 2)
-            // We need to check if the return value is present and after the call
-            // if return value is not undefined treat it same as null
-            if (retResult != null && !Undefined.isUndefined(retResult)) {
-                if (ScriptRuntime.isIteratorDone(cx, retResult)) {
-                    // Iterator is "done".
-                    delegee = null;
-                    // Return a result to the original generator
-                    return resumeAbruptLocal(
-                            cx,
-                            scope,
-                            NativeGenerator.GENERATOR_CLOSE,
-                            ScriptRuntime.getObjectPropNoWarn(
-                                    retResult, ES6Iterator.VALUE_PROPERTY, cx, scope));
-                } else {
-                    // Not actually done yet!
-                    return ensureScriptable(retResult);
-                }
-            }
-
-            // No "return" -- let the original iterator return the value.
-            delegee = null;
-            return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_CLOSE, value);
-
-        } catch (RhinoException re) {
-            // Exceptions from the delegee should be handled by the enclosing
-            // generator, including if they're because functions can't be found.
-            delegee = null;
-            return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_THROW, re);
-        }
-    }
-
-    private Scriptable resumeLocal(Context cx, VarScope scope, Object value) {
-        if (state == State.COMPLETED) {
-            return ES6Iterator.makeIteratorResult(cx, scope, Boolean.TRUE);
-        }
+    /**
+     * Resumes the generator with a next (GENERATOR_SEND), throw (GENERATOR_THROW) or return
+     * (GENERATOR_CLOSE) and runs it until the next yield or until it is completed.
+     */
+    private Scriptable resume(Context cx, VarScope scope, int operation, Object value) {
         if (state == State.EXECUTING) {
             throw ScriptRuntime.typeErrorById("msg.generator.executing");
         }
-
-        Scriptable result = ES6Iterator.makeIteratorResult(cx, scope, Boolean.FALSE);
-        state = State.EXECUTING;
-
-        try {
-            Object r =
-                    function.resumeGenerator(
-                            cx, scope, NativeGenerator.GENERATOR_SEND, savedState, value);
-
-            if (r instanceof YieldStarResult) {
-                // This special result tells us that we are executing a "yield *"
-                state = State.SUSPENDED_YIELD;
-                YieldStarResult ysResult = (YieldStarResult) r;
-                try {
-                    delegee = ScriptRuntime.callIterator(ysResult.getResult(), cx, scope);
-                } catch (RhinoException re) {
-                    // Need to handle exceptions if the iterator cannot be called.
-                    return resumeAbruptLocal(cx, scope, NativeGenerator.GENERATOR_THROW, re);
-                }
-
-                Scriptable delResult;
-                try {
-                    // Re-execute but update state in case we end up back here
-                    // Value shall be Undefined based on the very complex spec!
-                    delResult = resumeDelegee(cx, scope, Undefined.instance);
-                } finally {
-                    state = State.EXECUTING;
-                }
-                if (ScriptRuntime.isIteratorDone(cx, delResult)) {
-                    state = State.COMPLETED;
-                }
-                return delResult;
-            }
-
-            ScriptableObject.putProperty(result, ES6Iterator.VALUE_PROPERTY, r);
-
-        } catch (NativeGenerator.GeneratorClosedException gce) {
-            state = State.COMPLETED;
-        } catch (JavaScriptException jse) {
-            state = State.COMPLETED;
-            if (jse.getValue() instanceof NativeIterator.StopIteration) {
-                ScriptableObject.putProperty(
-                        result,
-                        ES6Iterator.VALUE_PROPERTY,
-                        ((NativeIterator.StopIteration) jse.getValue()).getValue());
-            } else {
-                lineNumber = jse.lineNumber();
-                lineSource = jse.lineSource();
-                if (jse.getValue() instanceof RhinoException) {
-                    throw (RhinoException) jse.getValue();
-                }
-                throw jse;
-            }
-        } catch (RhinoException re) {
-            lineNumber = re.lineNumber();
-            lineSource = re.lineSource();
-            throw re;
-        } finally {
-            if (state == State.COMPLETED) {
-                ScriptableObject.putProperty(result, ES6Iterator.DONE_PROPERTY, Boolean.TRUE);
-            } else {
-                state = State.SUSPENDED_YIELD;
-            }
-        }
-        return result;
-    }
-
-    private Scriptable resumeAbruptLocal(Context cx, VarScope scope, int op, Object value) {
-        if (state == State.EXECUTING) {
-            throw ScriptRuntime.typeErrorById("msg.generator.executing");
-        }
-        if (state == State.SUSPENDED_START) {
-            // Throw right away if we never started
+        if (state == State.SUSPENDED_START && operation != NativeGenerator.GENERATOR_SEND) {
+            // the body never started
             state = State.COMPLETED;
         }
-
-        Scriptable result = ES6Iterator.makeIteratorResult(cx, scope, Boolean.FALSE);
         if (state == State.COMPLETED) {
-            if (op == NativeGenerator.GENERATOR_THROW) {
+            if (operation == NativeGenerator.GENERATOR_THROW) {
                 throw new JavaScriptException(value, lineSource, lineNumber);
             }
-            ScriptableObject.putProperty(result, ES6Iterator.VALUE_PROPERTY, value);
-            ScriptableObject.putProperty(result, ES6Iterator.DONE_PROPERTY, Boolean.TRUE);
-            return result;
+            return ES6Iterator.makeIteratorResult(
+                    cx,
+                    scope,
+                    Boolean.TRUE,
+                    operation == NativeGenerator.GENERATOR_CLOSE ? value : Undefined.instance);
         }
 
+        // Every exception (also a Java one) that is not handled by the generator completes it
+        State nextState = State.COMPLETED;
         state = State.EXECUTING;
-
-        Object throwValue = value;
-        if (op == NativeGenerator.GENERATOR_CLOSE) {
-            if (!(value instanceof NativeGenerator.GeneratorClosedException)) {
-                throwValue = new NativeGenerator.GeneratorClosedException(value);
-            }
-        } else {
-            if (value instanceof JavaScriptException) {
-                throwValue = ((JavaScriptException) value).getValue();
-            } else if (value instanceof RhinoException) {
-                throwValue = ScriptRuntime.wrapException((Throwable) value, scope, cx);
-            }
-        }
-
         try {
-            Object r = function.resumeGenerator(cx, scope, op, savedState, throwValue);
-            ScriptableObject.putProperty(result, ES6Iterator.VALUE_PROPERTY, r);
-            // If we get here without an exception we can still run.
-            state = State.SUSPENDED_YIELD;
-
-        } catch (NativeGenerator.GeneratorClosedException gce) {
-            state = State.COMPLETED;
-            ScriptableObject.putProperty(result, ES6Iterator.VALUE_PROPERTY, gce.getValue());
-        } catch (JavaScriptException jse) {
-            state = State.COMPLETED;
-            if (jse.getValue() instanceof NativeIterator.StopIteration) {
-                ScriptableObject.putProperty(
-                        result,
-                        ES6Iterator.VALUE_PROPERTY,
-                        ((NativeIterator.StopIteration) jse.getValue()).getValue());
-            } else {
-                lineNumber = jse.lineNumber();
-                lineSource = jse.lineSource();
-                if (jse.getValue() instanceof RhinoException) {
-                    throw (RhinoException) jse.getValue();
+            // A 'yield*' whose iterator is done (or fails) continues the body immediately; this has
+            // to be a loop, the body may do this any number of times without a real yield.
+            while (true) {
+                if (delegee != null) {
+                    try {
+                        Scriptable delegeeResult = resumeDelegee(cx, scope, operation, value);
+                        if (delegeeResult != null
+                                && !ScriptRuntime.isIteratorDone(cx, delegeeResult)) {
+                            nextState = State.SUSPENDED_YIELD;
+                            return delegeeResult;
+                        }
+                        if (delegeeResult != null) {
+                            value =
+                                    ScriptRuntime.getObjectProp(
+                                            delegeeResult, ES6Iterator.VALUE_PROPERTY, cx, scope);
+                            if (operation == NativeGenerator.GENERATOR_THROW) {
+                                // the iterator handled the exception
+                                operation = NativeGenerator.GENERATOR_SEND;
+                            }
+                        }
+                    } catch (RhinoException re) {
+                        // Exceptions from the delegee (including missing methods) are thrown
+                        // at the 'yield*' and can be handled by the generator.
+                        operation = NativeGenerator.GENERATOR_THROW;
+                        value = getThrownValue(cx, scope, re);
+                    }
+                    delegee = null;
                 }
-                throw jse;
+
+                Object result;
+                try {
+                    result =
+                            function.resumeGenerator(
+                                    cx,
+                                    scope,
+                                    operation,
+                                    savedState,
+                                    operation == NativeGenerator.GENERATOR_CLOSE
+                                            ? new NativeGenerator.GeneratorClosedException(value)
+                                            : value);
+                } catch (NativeGenerator.GeneratorClosedException gce) {
+                    return ES6Iterator.makeIteratorResult(cx, scope, Boolean.TRUE, gce.getValue());
+                } catch (JavaScriptException jse) {
+                    if (jse.getValue() instanceof NativeIterator.StopIteration) {
+                        return ES6Iterator.makeIteratorResult(
+                                cx,
+                                scope,
+                                Boolean.TRUE,
+                                ((NativeIterator.StopIteration) jse.getValue()).getValue());
+                    }
+                    throw jse;
+                }
+
+                if (!(result instanceof YieldStarResult)) {
+                    nextState = State.SUSPENDED_YIELD;
+                    return ES6Iterator.makeIteratorResult(cx, scope, Boolean.FALSE, result);
+                }
+
+                // This special result tells us that we are executing a "yield *"
+                try {
+                    Object iterator =
+                            ScriptRuntime.callIterator(
+                                    ((YieldStarResult) result).getResult(), cx, scope);
+                    delegeeNext =
+                            ScriptRuntime.getPropAndThis(
+                                    iterator, ES6Iterator.NEXT_METHOD, cx, scope);
+                    delegee = ensureScriptable(iterator);
+                    operation = NativeGenerator.GENERATOR_SEND;
+                    value = Undefined.instance;
+                } catch (RhinoException re) {
+                    // Need to handle exceptions if the iterator cannot be called.
+                    operation = NativeGenerator.GENERATOR_THROW;
+                    value = getThrownValue(cx, scope, re);
+                }
             }
         } catch (RhinoException re) {
-            state = State.COMPLETED;
             lineNumber = re.lineNumber();
             lineSource = re.lineSource();
             throw re;
         } finally {
-            // After an abrupt completion we are always, umm, complete,
-            // and we will never delegate to the delegee again
+            state = nextState;
             if (state == State.COMPLETED) {
                 delegee = null;
-                ScriptableObject.putProperty(result, ES6Iterator.DONE_PROPERTY, Boolean.TRUE);
+                delegeeNext = null;
             }
         }
-        return result;
     }
 
-    private Object callReturnOptionally(Context cx, VarScope scope, Object value) {
-        Object[] retArgs =
-                Undefined.isUndefined(value) ? ScriptRuntime.emptyArgs : new Object[] {value};
-        // Delegate to "return" method. If it's not defined we ignore it
-        Object retFnObj =
-                ScriptRuntime.getObjectPropNoWarn(delegee, ES6Iterator.RETURN_METHOD, cx, scope);
-        // Treat a return method that's null or undefined as if it doesn't exist
-        // See https://tc39.es/ecma262/#sec-getmethod (2026, 7.3.10, 2)
-        if (retFnObj != null && !Undefined.isUndefined(retFnObj)) {
-            if (!(retFnObj instanceof Callable)) {
-                throw ScriptRuntime.typeErrorById(
-                        "msg.isnt.function",
-                        ES6Iterator.RETURN_METHOD,
-                        ScriptRuntime.typeof(retFnObj));
-            }
-            return ((Callable) retFnObj).call(cx, scope, ensureScriptable(delegee), retArgs);
+    /**
+     * Forwards the operation to the iterator of the current 'yield*'. See
+     * https://tc39.es/ecma262/#sec-generator-function-definitions-runtime-semantics-evaluation
+     * (YieldExpression : yield * AssignmentExpression).
+     *
+     * @return the result object of the iterator or null if the iterator has no 'return' method
+     */
+    private Scriptable resumeDelegee(Context cx, VarScope scope, int operation, Object value) {
+        Object[] args = {value};
+        if (operation == NativeGenerator.GENERATOR_SEND) {
+            return ensureScriptable(delegeeNext.call(cx, scope, args));
         }
-        return null;
+
+        if (operation == NativeGenerator.GENERATOR_CLOSE) {
+            Callable returnFn = getDelegeeMethod(cx, scope, ES6Iterator.RETURN_METHOD);
+            return returnFn == null
+                    ? null
+                    : ensureScriptable(returnFn.call(cx, scope, delegee, args));
+        }
+
+        Callable throwFn = getDelegeeMethod(cx, scope, THROW_METHOD);
+        if (throwFn == null) {
+            // The iterator violates the yield* protocol. Give it a chance to clean up; this may
+            // throw as well.
+            Callable returnFn = getDelegeeMethod(cx, scope, ES6Iterator.RETURN_METHOD);
+            if (returnFn != null) {
+                ensureScriptable(returnFn.call(cx, scope, delegee, ScriptRuntime.emptyArgs));
+            }
+            throw ScriptRuntime.typeErrorById("msg.function.not.found", THROW_METHOD);
+        }
+        return ensureScriptable(throwFn.call(cx, scope, delegee, args));
+    }
+
+    /** See https://tc39.es/ecma262/#sec-getmethod; returns null for undefined and null. */
+    private Callable getDelegeeMethod(Context cx, VarScope scope, String name) {
+        Object method = ScriptRuntime.getObjectPropNoWarn(delegee, name, cx, scope);
+        if (method == null || Undefined.isUndefined(method)) {
+            return null;
+        }
+        if (!(method instanceof Callable)) {
+            throw ScriptRuntime.typeErrorById(
+                    "msg.isnt.function", name, ScriptRuntime.typeof(method));
+        }
+        return (Callable) method;
+    }
+
+    private static Object getThrownValue(Context cx, VarScope scope, RhinoException re) {
+        if (re instanceof JavaScriptException) {
+            return ((JavaScriptException) re).getValue();
+        }
+        return ScriptRuntime.wrapException(re, scope, cx);
     }
 
     enum State {

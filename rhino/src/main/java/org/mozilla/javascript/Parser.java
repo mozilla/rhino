@@ -139,6 +139,8 @@ public class Parser {
 
     protected int nestingOfFunction;
     protected int nestingOfFunctionParams;
+    // true inside of the parameter list, but not inside of a function body nested there
+    private boolean inFormalParameters;
     private LabeledStatement currentLabel;
     private boolean inDestructuringAssignment;
     protected boolean inUseStrictDirective;
@@ -763,6 +765,8 @@ public class Parser {
         // that begins with a Directive Prologue that contains a Use Strict Directive.
         boolean inDirectivePrologue = true;
         boolean savedStrictMode = inUseStrictDirective;
+        boolean savedInFormalParameters = inFormalParameters;
+        inFormalParameters = false;
 
         pn.setLineColumnNumber(lineNumber(), columnNumber());
         try {
@@ -829,6 +833,7 @@ public class Parser {
         } finally {
             --nestingOfFunction;
             inUseStrictDirective = savedStrictMode;
+            inFormalParameters = savedInFormalParameters;
         }
 
         getAndResetJsDoc();
@@ -847,6 +852,8 @@ public class Parser {
 
     private void parseFunctionParams(FunctionNode fnNode) throws IOException {
         ++nestingOfFunctionParams;
+        boolean savedInFormalParameters = inFormalParameters;
+        inFormalParameters = true;
         try {
             if (matchToken(Token.RP, true)) {
                 fnNode.setRp(ts.tokenBeg - fnNode.getPosition());
@@ -996,6 +1003,7 @@ public class Parser {
                 fnNode.setRp(ts.tokenBeg - fnNode.getPosition());
             }
         } finally {
+            inFormalParameters = savedInFormalParameters;
             --nestingOfFunctionParams;
         }
     }
@@ -1151,6 +1159,9 @@ public class Parser {
         int baseLineno = lineNumber(); // line number where source starts
         int functionSourceStart =
                 params != null ? params.getPosition() : -1; // start of "function" kwd
+        if (params != null) {
+            checkNoYieldInArrowFunctionParams(params);
+        }
 
         FunctionNode fnNode = new FunctionNode(functionSourceStart);
         fnNode.setFunctionType(FunctionNode.ARROW_FUNCTION);
@@ -1223,6 +1234,24 @@ public class Parser {
         fnNode.setLineColumnNumber(startLine, startColumn);
 
         return fnNode;
+    }
+
+    /**
+     * The parameters of an arrow function are parsed as expression of the enclosing function, a
+     * yield is already part of the enclosing generator.
+     */
+    private void checkNoYieldInArrowFunctionParams(AstNode params) {
+        if (!(currentScriptOrFn instanceof FunctionNode)
+                || !((FunctionNode) currentScriptOrFn).isGenerator()) {
+            return;
+        }
+        params.visit(
+                node -> {
+                    if (node instanceof Yield) {
+                        reportError("msg.bad.yield", node.getAbsolutePosition(), node.getLength());
+                    }
+                    return !(node instanceof FunctionNode);
+                });
     }
 
     private void arrowFunctionParams(
@@ -1525,8 +1554,19 @@ public class Parser {
                 return pn;
 
             case Token.RETURN:
-            case Token.YIELD:
                 pn = returnOrYield(tt, false);
+                break;
+
+            case Token.YIELD:
+                if (compilerEnv.getLanguageVersion() >= Context.VERSION_ES6) {
+                    // since ES6 yield is an expression; 'yield a, yield b;' is a comma expression
+                    lineno = ts.getLineno();
+                    column = ts.getTokenColumn();
+                    pn = new ExpressionStatement(expr(false), !insideFunctionBody());
+                    pn.setLineColumnNumber(lineno, column);
+                } else {
+                    pn = returnOrYield(tt, false);
+                }
                 break;
 
             case Token.DEBUGGER:
@@ -2386,33 +2426,53 @@ public class Parser {
         int lineno = lineNumber(), column = columnNumber(), pos = ts.tokenBeg, end = ts.tokenEnd;
 
         boolean yieldStar = false;
+        // 'yield [no LineTerminator here] * AssignmentExpression'
         if ((tt == Token.YIELD)
                 && (compilerEnv.getLanguageVersion() >= Context.VERSION_ES6)
-                && (peekToken() == Token.MUL)) {
+                && (peekTokenOrEOL() == Token.MUL)) {
             yieldStar = true;
             consumeToken();
         }
 
+        // since ES6 the operand of yield is an AssignmentExpression (and not an Expression);
+        // 'yield a, b' is a comma expression and 'yield, b' or 'c ? yield : d' have no operand
+        final boolean es6Yield =
+                tt == Token.YIELD && compilerEnv.getLanguageVersion() >= Context.VERSION_ES6;
+
         AstNode e = null;
-        // This is ugly, but we don't want to require a semicolon.
-        switch (peekTokenOrEOL()) {
-            case Token.SEMI:
-            case Token.RC:
-            case Token.RB:
-            case Token.RP:
-            case Token.EOF:
-            case Token.EOL:
-            case Token.ERROR:
-                break;
-            case Token.YIELD:
-                if (compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
-                    // Take extra care to preserve language compatibility
+        if (yieldStar) {
+            // the operand of yield* is required; it may start on the next line
+            e = assignExpr();
+            end = getNodeEnd(e);
+        } else {
+            // This is ugly, but we don't want to require a semicolon.
+            switch (peekTokenOrEOL()) {
+                case Token.SEMI:
+                case Token.RC:
+                case Token.RB:
+                case Token.RP:
+                case Token.EOF:
+                case Token.EOL:
+                case Token.ERROR:
                     break;
-                }
-            // fallthrough
-            default:
-                e = expr(false);
-                end = getNodeEnd(e);
+                case Token.COMMA:
+                case Token.COLON:
+                    if (es6Yield) {
+                        break;
+                    }
+                    e = expr(false);
+                    end = getNodeEnd(e);
+                    break;
+                case Token.YIELD:
+                    if (compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
+                        // Take extra care to preserve language compatibility
+                        break;
+                    }
+                // fallthrough
+                default:
+                    e = es6Yield ? assignExpr() : expr(false);
+                    end = getNodeEnd(e);
+            }
         }
 
         int before = endFlags;
@@ -2426,7 +2486,11 @@ public class Parser {
             if (nowAllSet(before, endFlags, Node.END_RETURNS | Node.END_RETURNS_VALUE))
                 addStrictWarning("msg.return.inconsistent", "", pos, end - pos);
         } else {
-            if (!insideFunctionBody()) reportError("msg.bad.yield");
+            if (!insideFunctionBody()) {
+                reportError("msg.bad.yield");
+            } else if (es6Yield && inFormalParameters) {
+                reportError("msg.bad.yield", pos, end - pos);
+            }
             endFlags |= Node.END_YIELDS;
             ret = new Yield(pos, end - pos, e, yieldStar);
             setRequiresActivation();
@@ -3004,7 +3068,11 @@ public class Parser {
             int opPos = ts.tokenBeg;
             if (compilerEnv.isStrictMode() && !pn.hasSideEffects())
                 addStrictWarning("msg.no.side.effects", "", pos, nodeEnd(pn) - pos);
-            if (peekToken() == Token.YIELD) reportError("msg.yield.parenthesized");
+            // since ES6 a yield expression is an AssignmentExpression
+            if (peekToken() == Token.YIELD
+                    && compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
+                reportError("msg.yield.parenthesized");
+            }
             if (allowTrailingComma && peekToken() == Token.RP) {
                 pn.putIntProp(Node.TRAILING_COMMA, 1);
                 return pn;
@@ -3410,7 +3478,9 @@ public class Parser {
                     // Quick fix to handle scenario like f1(a,); but not f1(a,b
                     break;
                 }
-                if (peekToken() == Token.YIELD) {
+                // since ES6 a yield expression is an AssignmentExpression
+                if (peekToken() == Token.YIELD
+                        && compilerEnv.getLanguageVersion() < Context.VERSION_ES6) {
                     reportError("msg.yield.parenthesized");
                 }
                 AstNode en = assignExpr();
@@ -4606,6 +4676,10 @@ public class Parser {
                     int lineno = lineNumber();
                     int column = columnNumber();
                     pname = objliteralProperty();
+                    if (pname == null) {
+                        // no method name; the caller reports the error
+                        return null;
+                    }
 
                     pname = new GeneratorMethodDefinition(pos, ts.tokenEnd - pos, pname);
                     pname.setLineColumnNumber(lineno, column);

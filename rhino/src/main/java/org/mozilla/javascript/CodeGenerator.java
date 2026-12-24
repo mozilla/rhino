@@ -460,7 +460,12 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
             case Token.EXPR_RESULT:
                 updateLineNumber(node);
                 visitExpression(child, 0);
-                addIcode((type == Token.EXPR_VOID) ? Icode.POP : Icode.POP_RESULT);
+                if (type == Token.EXPR_RESULT && node.getProp(Node.LOCAL_BLOCK_PROP) != null) {
+                    // the return value of a generator, see NodeTransformer
+                    addIndexOp(Icode.LOCAL_STORE, getLocalBlockRef(node));
+                } else {
+                    addIcode((type == Token.EXPR_VOID) ? Icode.POP : Icode.POP_RESULT);
+                }
                 stackChange(-1);
                 break;
 

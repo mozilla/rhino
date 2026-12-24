@@ -484,7 +484,14 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
             GeneratorState generatorState = new GeneratorState(operation, value);
             if (operation == NativeGenerator.GENERATOR_CLOSE) {
                 try {
-                    return interpretLoop(cx, activeFrame, generatorState);
+                    Object result = interpretLoop(cx, activeFrame, generatorState);
+                    if (generatorState.returnedException != null
+                            && frame.fnOrScript.getDescriptor().isES6Generator()) {
+                        // a return statement inside of a finally block
+                        throw generatorState.returnedException;
+                    }
+                    // a yield inside of a finally block suspends an ES6 generator
+                    return result;
                 } catch (NativeGenerator.GeneratorClosedException e) {
                     // Re-throw GeneratorClosedException so ES6Generator can catch and complete
                     throw e;
@@ -717,6 +724,7 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         instructionObjs[base + Icode.REF_INC_DEC] = new DoRefIncDec();
         instructionObjs[base + Token.LOCAL_LOAD] = new DoLocalLoad();
         instructionObjs[base + Icode.LOCAL_CLEAR] = new DoLocalClear();
+        instructionObjs[base + Icode.LOCAL_STORE] = new DoLocalStore();
         instructionObjs[base + Icode.NAME_AND_THIS] = new DoNameAndThis();
         instructionObjs[base + Icode.NAME_AND_THIS_OPTIONAL] = new DoNameAndThisOptional();
         instructionObjs[base + Icode.PROP_AND_THIS] = new DoPropAndThis();
@@ -942,6 +950,10 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
                 if (generatorState != null
                         && generatorState.operation == NativeGenerator.GENERATOR_CLOSE
                         && throwable == generatorState.value) {
+                    exState = EX_FINALLY_STATE;
+                } else if (throwable instanceof NativeGenerator.GeneratorClosedException) {
+                    // generator.return() of an ES6 generator, rethrown at the end of a finally
+                    // block that yielded; only finally blocks may run
                     exState = EX_FINALLY_STATE;
                 } else if (throwable instanceof JavaScriptException) {
                     exState = EX_CATCH_STATE;
@@ -1220,8 +1232,10 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
             InterpreterState state,
             GeneratorState generatorState,
             boolean yieldStar) {
-        if (generatorState.operation == NativeGenerator.GENERATOR_CLOSE) {
-            // Error: no yields when generator is closing
+        if (generatorState.operation == NativeGenerator.GENERATOR_CLOSE
+                && !frame.fnOrScript.getDescriptor().isES6Generator()) {
+            // Error: no yields when a (legacy) generator is closing; an ES6 generator may
+            // yield inside of a finally block during generator.return()
             throw ScriptRuntime.typeErrorById("msg.yield.closing");
         }
         // return to our caller (which should be a method of NativeGenerator)
@@ -2495,6 +2509,21 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
             state.indexReg += compilerData.maxVars;
             stack[frame.stackTop] = stack[state.indexReg];
             sDbl[frame.stackTop] = sDbl[state.indexReg];
+            return null;
+        }
+    }
+
+    private static class DoLocalStore extends InstructionClass {
+        @Override
+        NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
+            final Object[] stack = frame.stack;
+            final double[] sDbl = frame.doubleStack;
+            final InterpreterData compilerData = frame.compilerData;
+            state.indexReg += compilerData.maxVars;
+            stack[state.indexReg] = stack[frame.stackTop];
+            sDbl[state.indexReg] = sDbl[frame.stackTop];
+            stack[frame.stackTop] = null;
+            --frame.stackTop;
             return null;
         }
     }
