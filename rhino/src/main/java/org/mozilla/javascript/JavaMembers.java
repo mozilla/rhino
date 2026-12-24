@@ -23,9 +23,11 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.mozilla.javascript.lc.ReflectUtils;
 import org.mozilla.javascript.lc.member.ExecutableBox;
@@ -725,9 +727,11 @@ class JavaMembers {
             try {
                 List<Field> fieldsList = new ArrayList<>();
 
-                // walk up superclass chain and grab fields. No need to deal specially with
-                // interfaces, since they can't have fields
-                for (var c = cl; c != null; c = c.getSuperclass()) {
+                Set<Class<?>> hierarchy = new LinkedHashSet<>();
+                collectHierarchy(cl, hierarchy);
+
+                // walk up superclass chain and interfaces and grab fields
+                for (Class<?> c : hierarchy) {
                     // get all declared fields in this class, make them
                     // accessible, and save
                     for (Field field : c.getDeclaredFields()) {
@@ -750,6 +754,16 @@ class JavaMembers {
             }
         }
         return Arrays.asList(cl.getFields());
+    }
+
+    private static void collectHierarchy(Class<?> type, Set<Class<?>> hierarchy) {
+        if (type == null || !hierarchy.add(type)) {
+            return;
+        }
+        collectHierarchy(type.getSuperclass(), hierarchy);
+        for (Class<?> iface : type.getInterfaces()) {
+            collectHierarchy(iface, hierarchy);
+        }
     }
 
     private static ExecutableBox extractGetMethod(ExecutableBox[] methods, boolean isStatic) {

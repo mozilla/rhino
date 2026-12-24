@@ -83,6 +83,15 @@ public class JavaAcessibilityTest {
     }
 
     @Test
+    public void accessingInterfaceConstants() {
+        Object result = runScript(importClass + "PrivateAccessClass.INTERFACE_CONSTANT");
+        assertEquals(Integer.valueOf(7), result);
+
+        result = runScript(importClass + "PrivateAccessClass.PARENT_INTERFACE_CONSTANT");
+        assertEquals(Integer.valueOf(8), result);
+    }
+
+    @Test
     public void accessingMethods() {
         Object result = runScript(importClass + "PrivateAccessClass.staticPackagePrivateMethod()");
         assertEquals(Integer.valueOf(0), result);
