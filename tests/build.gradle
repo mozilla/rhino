@@ -90,6 +90,34 @@ tasks.withType(JavaCompile) {
     ]
 }
 
+// Converts a test262 config between the .properties and .json formats, e.g.
+//   ./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.json -PconfigOut=/tmp/test262.properties
+tasks.register('convertTest262Config', JavaExec) {
+    group = 'other'
+    description = 'Converts a test262 config between .properties and .json'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.mozilla.javascript.tests.Test262ConfigConverter'
+    if (project.hasProperty('configIn') && project.hasProperty('configOut')) {
+        // relative paths are taken from the root of the repository
+        args = [rootProject.file(project.property('configIn')).path,
+                rootProject.file(project.property('configOut')).path]
+    }
+    doFirst {
+        if (args.isEmpty()) {
+            throw new GradleException('Pass -PconfigIn=<file> and -PconfigOut=<file>')
+        }
+    }
+}
+
+// Prints a markdown table of passing and failing test262 tests per top-level group, e.g.
+//   ./gradlew -q :tests:test262Stats
+tasks.register('test262Stats', JavaExec) {
+    group = 'other'
+    description = 'Prints test262 pass/fail counts per top-level group as a markdown table'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.mozilla.javascript.tests.Test262Stats'
+}
+
 tasks.register('integrationTest', Test) {
     description = 'Runs JPMS and OSGi integration tests against the built JARs.'
     group = 'verification'

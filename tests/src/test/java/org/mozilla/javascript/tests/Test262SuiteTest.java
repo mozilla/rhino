@@ -30,14 +30,11 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -96,7 +93,6 @@ public class Test262SuiteTest {
     private static final boolean updateTest262Properties;
     private static final boolean validateTest262Properties;
     private static final boolean rollUpEnabled;
-    private static final boolean statsEnabled;
     private static final boolean includeUnsupported;
 
     static final Map<String, Script> HARNESS_SCRIPT_CACHE = new ConcurrentHashMap<>();
@@ -139,7 +135,7 @@ public class Test262SuiteTest {
         testProperties =
                 propFile != null && !propFile.equals("")
                         ? propFile
-                        : TestSource.resolve("testsrc/test262.properties");
+                        : TestSource.resolve("testsrc/test262.json");
 
         String updateProps = System.getProperty("updateTest262properties");
         boolean debug = System.getProperty("runTest262Debug") != null;
@@ -153,19 +149,18 @@ public class Test262SuiteTest {
 
             switch (updateProps) {
                 case "all":
-                    rollUpEnabled = statsEnabled = includeUnsupported = true;
+                    rollUpEnabled = includeUnsupported = true;
                     break;
                 case "none":
-                    rollUpEnabled = statsEnabled = includeUnsupported = false;
+                    rollUpEnabled = includeUnsupported = false;
                     break;
                 default:
                     rollUpEnabled = updateProps.isEmpty() || updateProps.indexOf("rollup") != -1;
-                    statsEnabled = updateProps.isEmpty() || updateProps.indexOf("stats") != -1;
                     includeUnsupported =
                             updateProps.isEmpty() || updateProps.indexOf("unsupported") != -1;
             }
         } else {
-            updateTest262Properties = rollUpEnabled = statsEnabled = includeUnsupported = false;
+            updateTest262Properties = rollUpEnabled = includeUnsupported = false;
             normalEnabled = normal;
             debugEnabled = debug;
         }
@@ -282,14 +277,14 @@ public class Test262SuiteTest {
         }
 
         if (updateTest262Properties) {
-            // Regenerate .properties file
+            // Regenerate the test262 configuration file
             Test262SuitePropertiesBuilder builder =
                     new Test262SuitePropertiesBuilder(testDir.toPath());
             for (Entry<Test262Case, TestResultTracker> entry : RESULT_TRACKERS.entrySet()) {
                 builder.addTest(entry.getKey(), entry.getValue());
             }
             try (BufferedWriter writer = new BufferedWriter(new FileWriter(testProperties))) {
-                builder.write(writer, statsEnabled, rollUpEnabled);
+                builder.write(writer, rollUpEnabled);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -309,44 +304,6 @@ public class Test262SuiteTest {
             }
         }
         return ret;
-    }
-
-    /*
-     * Regex breakdown:
-     * Group 1:
-     * 	topLevel folder exclusion marker - ~
-     *  OR
-     *  comment marker: optional whitespace + (! OR #) + optional whitespace - (?:\\s*)(?:!|#)(?:\\s*)
-     *  OR
-     *  preceding whitespace indicating subsolder/file: whitespace - \\s+
-     * Group 2:
-     * 	folder/filePath - (\\S+)
-     * Group 3 (non-capturing):
-     *  stats for directories (2/8 (25%)) OR failure info (strict OR non-strict OR non-interpreted OR {...}) for .js files >
-     * Group 4
-     *  optionally comment
-     */
-    private static final Pattern LINE_SPLITTER =
-            Pattern.compile(
-                    "(~|(?:\\s*)(?:!|#)(?:\\s*)|\\s+)?(\\S+)(?:[^\\S\\r\\n]+"
-                            + "(?:"
-                            + buildTestModeNames()
-                            + "\\d+/\\d+ \\(\\d+(?:\\.\\d+)?%%\\)|\\{(?:(?:"
-                            + buildTestModeNames()
-                            + "|unsupported: \\[.*\\]),?)+\\}))?[^\\S\\r\\n]*(.*)");
-
-    private static String buildTestModeNames() {
-        var sb = new StringBuilder();
-        sb.append("strict|non-strict");
-        for (var mode : TestMode.values()) {
-            if (mode.shouldRun()) {
-                sb.append('|');
-                sb.append(mode.keyPart()).append("-strict").append('|');
-                sb.append(mode.keyPart()).append("-non-strict").append('|');
-                sb.append(mode.keyPart());
-            }
-        }
-        return sb.toString();
     }
 
     /**
@@ -564,154 +521,106 @@ public class Test262SuiteTest {
         }
     }
 
-    private static void addTestFiles(List<File> testFiles, Map<File, String> filesExpectedToFail)
+    static void addTestFiles(
+            Path configFile, List<File> testFiles, Map<File, String> filesExpectedToFail)
             throws IOException {
         List<File> topLevelFolderContents = new LinkedList<File>();
         Map<String, File> fileLookup = new HashMap<>();
-        File topLevelFolder = null;
-        boolean excludeTopLevelFolder = false;
 
-        int lineNo = 0;
-        String line;
-        String path;
-        String comment;
+        for (var folderEntry : Test262Properties.read(configFile).folders().entrySet()) {
+            String folderPath = folderEntry.getKey();
+            Test262Properties.Entry folderConfig = folderEntry.getValue();
 
-        try (Scanner scanner = new Scanner(new File(testProperties))) {
-            while (scanner.hasNextLine()) {
-                line = scanner.nextLine();
-                Matcher splitLine = LINE_SPLITTER.matcher(line);
-                lineNo++;
+            File topLevelFolder = new File(testDir, folderPath);
+            if (!topLevelFolder.exists()) {
+                throw new RuntimeException(
+                        "Non-existing top level folder '" + folderPath + "' in " + configFile);
+            } else if (!topLevelFolder.isDirectory()) {
+                throw new RuntimeException(
+                        "Unexpected file '" + folderPath + "' at the top level in " + configFile);
+            }
 
-                if (!splitLine.matches()) {
-                    if (line.length() > 0) {
-                        System.err.format(
-                                "WARN: Unexpected content '%s' at line #%d%n", line, lineNo);
-                    }
+            topLevelFolderContents.clear();
+            recursiveListFilesHelper(topLevelFolder, JS_FILE_FILTER, topLevelFolderContents);
+            fileLookup.clear();
+            for (File file : topLevelFolderContents) {
+                fileLookup.put(
+                        topLevelFolder
+                                .toPath()
+                                .relativize(file.toPath())
+                                .toString()
+                                .replaceAll("\\\\", "/"),
+                        file);
+            }
 
-                    continue;
-                }
+            if (updateTest262Properties) {
+                // Make sure files are always sorted the same way, alphabetically, with
+                // subdirectories first as to make sure that the output is stable when
+                // (re)generating the configuration file
+                topLevelFolderContents.sort(
+                        (f1, f2) -> { // return -1: before, 0: equal, 1: after
+                            String p1 = f1.getParent();
+                            String p2 = f2.getParent();
 
-                path = splitLine.group(2);
-                comment = splitLine.group(3);
+                            // making sure files come after subdirectories
+                            if (!p1.equals(p2) && (p1.startsWith(p2) || p2.startsWith(p1))) {
+                                return p1.startsWith(p2) ? -1 : 1;
+                            }
 
-                if (splitLine.group(1) == null || splitLine.group(1).equals("~")) {
-                    // apparent topLevel folder match
+                            return f1.toString()
+                                    .replaceFirst("\\.js$", "")
+                                    .compareToIgnoreCase(f2.toString().replaceFirst("\\.js$", ""));
+                        });
+            }
 
-                    topLevelFolder = new File(testDir, path);
+            boolean excludeTopLevelFolder = folderConfig.excluded();
+            if (excludeTopLevelFolder) {
+                // Adding just the folder itself, needed when regenerating the configuration file
+                testFiles.add(topLevelFolder);
+                filesExpectedToFail.put(topLevelFolder, folderConfig.comment());
+            } else {
+                testFiles.addAll(topLevelFolderContents);
+            }
 
-                    if (!topLevelFolder.exists()) {
-                        throw new RuntimeException(
-                                "Non-existing '"
-                                        + path
-                                        + "' at the line #"
-                                        + lineNo
-                                        + " topLevel = "
-                                        + topLevelFolder);
-                    } else if (!topLevelFolder.isDirectory()) {
-                        throw new RuntimeException(
-                                "Unexpected file '"
-                                        + path
-                                        + "' at the top level at the line #"
-                                        + lineNo);
-                    }
+            // Now onto the files and folders listed under the topLevel folder
+            for (var testEntry : folderConfig.tests().entrySet()) {
+                String path = testEntry.getKey();
+                Test262Properties.Entry test = testEntry.getValue();
+                String location = folderPath + " / " + path;
 
-                    excludeTopLevelFolder =
-                            splitLine.group(1) != null && splitLine.group(1).equals("~");
-
-                    topLevelFolderContents.clear();
-                    recursiveListFilesHelper(
-                            topLevelFolder, JS_FILE_FILTER, topLevelFolderContents);
-                    fileLookup.clear();
-                    for (File file : topLevelFolderContents) {
-                        fileLookup.put(
-                                topLevelFolder
-                                        .toPath()
-                                        .relativize(file.toPath())
-                                        .toString()
-                                        .replaceAll("\\\\", "/"),
-                                file);
-                    }
-
-                    if (updateTest262Properties) {
-                        // Make sure files are always sorted the same way, alphabetically, with
-                        // subdirectories first
-                        // as to make sure that the output is stable when (re)generating the
-                        // test262.properties file
-                        topLevelFolderContents.sort(
-                                (f1, f2) -> { // return -1: before, 0: equal, 1: after
-                                    String p1 = f1.getParent();
-                                    String p2 = f2.getParent();
-
-                                    // making sure files come after subdirectories
-                                    if (!p1.equals(p2)
-                                            && (p1.startsWith(p2) || p2.startsWith(p1))) {
-                                        return p1.startsWith(p2) ? -1 : 1;
-                                    }
-
-                                    return f1.toString()
-                                            .replaceFirst("\\.js$", "")
-                                            .compareToIgnoreCase(
-                                                    f2.toString().replaceFirst("\\.js$", ""));
-                                });
-                    }
-
-                    if (excludeTopLevelFolder) {
-                        // Adding just the folder itself, needed when regenerating the .properties
-                        // file
-                        testFiles.add(topLevelFolder);
-                        filesExpectedToFail.put(topLevelFolder, comment);
-                    } else {
-                        testFiles.addAll(topLevelFolderContents);
-                    }
-
-                    continue;
-                } else if (splitLine.group(1).trim().length() > 0) {
-                    // comments
-
-                    continue;
-                } else if (topLevelFolder == null) {
-                    throw new RuntimeException(
-                            "Gotten to file '"
-                                    + splitLine.group(2)
-                                    + "' at the line #"
-                                    + lineNo
-                                    + " without encountering a top level");
-                }
-
-                // Now onto the files and folders listed under the topLevel folder
                 if (path.endsWith(".js")) {
                     File file = fileLookup.get(path);
                     if (file != null) {
-                        filesExpectedToFail.put(file, comment);
+                        filesExpectedToFail.put(file, test.comment());
                         if (excludeTopLevelFolder) {
-                            /* adding paths listed in the .properties file under the topLevel folder marked to skip
-                             * to testFiles, in order to be able to not loose then when regenerate the .properties file
-                             *
-                             * Want to keep track of these files as they apparently failed at the time when the directory was marked to be skipped
-                             */
+                            // Adding paths listed under a top level folder marked to skip to
+                            // testFiles, in order to not lose them when regenerating the
+                            // configuration file.
+                            //
+                            // Want to keep track of these files as they apparently failed at the
+                            // time when the directory was marked to be skipped
                             testFiles.add(file);
                         }
                     } else {
                         System.err.format(
-                                "WARN: Exclusion '%s' at line #%d doesn't exclude anything%n",
-                                path, lineNo);
+                                "WARN: Exclusion '%s' doesn't exclude anything%n", location);
                     }
-                } else {
+                } else if (test.all()) {
                     File subFolder = new File(topLevelFolder, path);
 
                     if (!subFolder.exists()) {
                         System.err.format(
-                                "WARN: Exclusion '%s' at line #%d doesn't exclude anything%n",
-                                path, lineNo);
+                                "WARN: Exclusion '%s' doesn't exclude anything%n", location);
                     }
 
-                    topLevelFolderContents.stream()
-                            .forEach(
-                                    file -> {
-                                        if (file.toPath().getParent().equals(subFolder.toPath())) {
-                                            filesExpectedToFail.put(file, null);
-                                        }
-                                    });
+                    for (File file : topLevelFolderContents) {
+                        if (file.toPath().getParent().equals(subFolder.toPath())) {
+                            filesExpectedToFail.put(file, null);
+                        }
+                    }
+                } else {
+                    System.err.format(
+                            "WARN: '%s' is not a .js file and is not marked \"all\"%n", location);
                 }
             }
         }
@@ -723,7 +632,7 @@ public class Test262SuiteTest {
 
         List<File> testFiles = new LinkedList<File>();
         Map<File, String> failingFiles = new HashMap<File, String>();
-        addTestFiles(testFiles, failingFiles);
+        addTestFiles(Path.of(testProperties), testFiles, failingFiles);
 
         var shards = Sharding.getSharding();
         System.out.println("Sharding: " + shards);
@@ -1059,7 +968,8 @@ public class Test262SuiteTest {
             modes.get(makeKey(mode, useStrict)).set(true);
         }
 
-        public String getResult(Test262Case tc) {
+        /** The configuration entry describing the failure, or null if the test passed. */
+        public Test262Properties.Entry getResult(Test262Case tc) {
             // success on all optLevels in both strict and non-strict mode
             if (expectationsMet()) {
                 return null;
@@ -1085,7 +995,7 @@ public class Test262SuiteTest {
                     feats.add("async");
                 }
 
-                return "{unsupported: " + Arrays.toString(feats.toArray()) + "}";
+                return new Test262Properties.Entry(false, false, null, feats, comment, null);
             }
 
             boolean allFailed = modes.entrySet().stream().allMatch(e -> !e.getValue().get());
@@ -1093,7 +1003,7 @@ public class Test262SuiteTest {
 
             // failure on all optLevels in both strict and non-strict mode
             if (allCovered && allFailed) {
-                return "";
+                return new Test262Properties.Entry(false, false, null, null, comment, null);
             }
 
             // simplify the output for some cases
@@ -1102,10 +1012,6 @@ public class Test262SuiteTest {
                             .filter(e -> !e.getValue().get())
                             .map(e -> e.getKey())
                             .collect(Collectors.toList());
-            System.out.println("Initial list...");
-            for (var e : res) {
-                System.out.printf("  %s\n", e);
-            }
             if (containsAllModes(res, false)) {
                 removeAllModes(res, false);
                 res.add("non-strict");
@@ -1124,10 +1030,8 @@ public class Test262SuiteTest {
                 }
             }
 
-            if (res.size() > 1) {
-                return '{' + String.join(",", res) + '}';
-            }
-            return String.join(",", res);
+            return new Test262Properties.Entry(
+                    false, false, String.join(",", res), null, comment, null);
         }
 
         public boolean containsAllStrictType(List<String> desc, TestMode mode) {
@@ -1182,9 +1086,7 @@ public class Test262SuiteTest {
                 Test262SuiteTest.TestResultTracker resultTracker) {
             Path testFilePath = testDir.relativize(testCase.file.toPath());
             if (testCase.file.isDirectory()) {
-                List<File> excludedFiles = new ArrayList<>();
-                TestUtils.recursiveListFilesHelper(testCase.file, JS_FILE_FILTER, excludedFiles);
-                buildNodeTree(testFilePath, (p) -> new ExcludeNode(p, excludedFiles.size()), true);
+                buildNodeTree(testFilePath, (p) -> new ExcludeNode(p, resultTracker.comment), true);
                 return;
             }
 
@@ -1197,10 +1099,16 @@ public class Test262SuiteTest {
             parentNode.count(isFailure);
         }
 
-        void write(Writer writer, boolean statsEnabled, boolean rollUpEnabled) throws IOException {
-            writer.write(
-                    "# This is a configuration file for Test262SuiteTest.java. See ./README.md for more info about this file\n");
-            rootNode.writeChildNodes(writer, null, statsEnabled, rollUpEnabled, false);
+        void write(Writer writer, boolean rollUpEnabled) throws IOException {
+            List<String> lines = new ArrayList<>();
+            rootNode.writeChildNodes(lines, null, rollUpEnabled, false);
+            writer.write("{\n");
+            writer.write(Node.INDENT + "\"tests\": {\n");
+            for (String line : lines) {
+                writer.write(Node.INDENT + Node.INDENT + line + "\n");
+            }
+            writer.write(Node.INDENT + "},\n");
+            writer.write("}\n");
         }
 
         private DirectoryNode buildNodeTree(
@@ -1234,9 +1142,12 @@ public class Test262SuiteTest {
             return path;
         }
 
-        abstract void write(
-                Writer writer, DirectoryNode refParent, boolean statsEnabled, boolean rollUpEnabled)
-                throws IOException;
+        /**
+         * Adds the lines for this node to the members of the configuration object that is being
+         * written. Lines are not indented, except for the nesting of the members of the lines
+         * themselves.
+         */
+        abstract void write(List<String> lines, DirectoryNode refParent, boolean rollUpEnabled);
 
         protected String buildRelativePath(Path parent, Path path) {
             return normalizePath(parent.relativize(path));
@@ -1278,9 +1189,7 @@ public class Test262SuiteTest {
         }
 
         @Override
-        void write(
-                Writer writer, DirectoryNode refParent, boolean statsEnabled, boolean rollUpEnabled)
-                throws IOException {
+        void write(List<String> lines, DirectoryNode refParent, boolean rollUpEnabled) {
             int pathNameCount = 1;
             String normalizedPath = normalizePath(getPath());
             if ("language/expressions".equals(normalizedPath)
@@ -1291,16 +1200,16 @@ public class Test262SuiteTest {
                 if (testCount == 0
                         && failureDeepCount > 0
                         && getPath().getNameCount() == pathNameCount) {
-                    writeChildNodes(writer, null, statsEnabled, rollUpEnabled, false);
+                    writeChildNodes(lines, null, rollUpEnabled, false);
                     return;
                 }
 
-                writer.write('\n');
-                writer.write(normalizePath(getPath()));
-                writer.write(statsText(statsEnabled, testDeepCount, failureDeepCount));
-                writer.write('\n');
-
-                writeChildNodes(writer, this, statsEnabled, rollUpEnabled, false);
+                List<String> children = new ArrayList<>();
+                writeChildNodes(children, this, rollUpEnabled, false);
+                writeTopLevel(
+                        lines,
+                        new Test262Properties.Entry(false, false, null, null, null, null),
+                        children);
                 return;
             }
 
@@ -1309,68 +1218,67 @@ public class Test262SuiteTest {
             }
 
             if (rollUpEnabled && testCount > 1 && failureCount == testCount) {
-                writer.write(INDENT);
-                writer.write(buildRelativePath(refParent.getPath(), getPath()));
-                writer.write(statsText(statsEnabled, testCount, failureCount));
-                writer.write('\n');
+                lines.add(
+                        Test262Properties.quote(buildRelativePath(refParent.getPath(), getPath()))
+                                + ": "
+                                + new Test262Properties.Entry(false, true, null, null, null, null)
+                                        .toInlineJson()
+                                + ",");
 
-                writeChildNodes(writer, refParent, statsEnabled, rollUpEnabled, true);
+                writeChildNodes(lines, refParent, rollUpEnabled, true);
                 return;
             }
 
-            writeChildNodes(writer, refParent, statsEnabled, rollUpEnabled, false);
+            writeChildNodes(lines, refParent, rollUpEnabled, false);
         }
 
-        private void writeChildNodes(
-                Writer writer,
+        void writeTopLevel(
+                List<String> lines, Test262Properties.Entry entry, List<String> children) {
+            String key = Test262Properties.quote(normalizePath(getPath())) + ": ";
+            if (children.isEmpty()) {
+                lines.add(key + entry.toInlineJson() + ",");
+                return;
+            }
+
+            lines.add(key + "{");
+            for (String member : entry.memberJson()) {
+                lines.add(INDENT + member + ",");
+            }
+            lines.add(INDENT + "\"tests\": {");
+            for (String child : children) {
+                lines.add(INDENT + INDENT + child);
+            }
+            lines.add(INDENT + "},");
+            lines.add("},");
+        }
+
+        void writeChildNodes(
+                List<String> lines,
                 DirectoryNode refParent,
-                boolean statsEnabled,
                 boolean rollUpEnabled,
-                boolean onlyDirectories)
-                throws IOException {
+                boolean onlyDirectories) {
             for (Node node : childNodes.values()) {
                 if (!onlyDirectories || node instanceof DirectoryNode) {
-                    node.write(writer, refParent, statsEnabled, rollUpEnabled);
+                    node.write(lines, refParent, rollUpEnabled);
                 }
             }
-        }
-
-        static String statsText(boolean statsEnabled, long tests, long failures) {
-            if (!statsEnabled) {
-                return "";
-            }
-
-            String output = " " + failures + "/" + tests;
-            if (failures == tests) {
-                return output + " (100.0%)";
-            }
-
-            double failurePercentage = 0d;
-            if (tests > 0) {
-                failurePercentage = failures * 100d / tests;
-                failurePercentage = Math.round(failurePercentage * 100) / 100d;
-            }
-
-            return output + " (" + failurePercentage + "%)";
         }
     }
 
     private static final class ExcludeNode extends DirectoryNode {
-        long excludedFilesCount;
+        private final String comment;
 
-        ExcludeNode(Path path, int excludedFilesCount) {
+        ExcludeNode(Path path, String comment) {
             super(path);
-            this.excludedFilesCount = excludedFilesCount;
+            this.comment = comment;
         }
 
         @Override
-        void write(
-                Writer writer, DirectoryNode refParent, boolean statsEnabled, boolean rollUpEnabled)
-                throws IOException {
-            writer.write("\n~");
-            writer.write(normalizePath(getPath()));
-            writer.write(statsText(statsEnabled, excludedFilesCount, excludedFilesCount));
-            writer.write('\n');
+        void write(List<String> lines, DirectoryNode refParent, boolean rollUpEnabled) {
+            writeTopLevel(
+                    lines,
+                    new Test262Properties.Entry(true, false, null, null, comment, null),
+                    List.of());
         }
     }
 
@@ -1389,25 +1297,17 @@ public class Test262SuiteTest {
         }
 
         @Override
-        void write(
-                Writer writer, DirectoryNode refParent, boolean statsEnabled, boolean rollUpEnabled)
-                throws IOException {
-            String testResult = resultTracker.getResult(testCase);
-            if (testResult == null) {
+        void write(List<String> lines, DirectoryNode refParent, boolean rollUpEnabled) {
+            Test262Properties.Entry result = resultTracker.getResult(testCase);
+            if (result == null) {
                 return;
             }
 
-            writer.write(INDENT);
-            writer.write(buildRelativePath(refParent.getPath(), getPath()));
-            if (statsEnabled && !testResult.isEmpty()) {
-                writer.write(" ");
-                writer.write(testResult);
-            }
-            if (resultTracker.comment != null && !resultTracker.comment.isEmpty()) {
-                writer.write(" ");
-                writer.write(resultTracker.comment);
-            }
-            writer.write('\n');
+            lines.add(
+                    Test262Properties.quote(buildRelativePath(refParent.getPath(), getPath()))
+                            + ": "
+                            + result.toInlineJson()
+                            + ",");
         }
     }
 
