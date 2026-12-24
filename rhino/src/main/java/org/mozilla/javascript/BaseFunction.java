@@ -448,12 +448,17 @@ public class BaseFunction extends ScriptableObject implements Function {
         int argc = args.length;
         final Scriptable boundThis;
         final Object[] boundArgs;
-        if (argc > 0) {
-            boundThis = ScriptRuntime.toObjectOrNull(cx, args[0], s);
+        Object thisArg = argc > 0 ? args[0] : Undefined.instance;
+        if (thisArg == Undefined.instance && !cx.hasFeature(Context.FEATURE_OLD_UNDEF_NULL_THIS)) {
+            // keep undefined (instead of null) for strict targets, like Function.prototype.call
+            boundThis = Undefined.SCRIPTABLE_UNDEFINED;
+        } else {
+            boundThis = ScriptRuntime.toObjectOrNull(cx, thisArg, s);
+        }
+        if (argc > 1) {
             boundArgs = new Object[argc - 1];
             System.arraycopy(args, 1, boundArgs, 0, argc - 1);
         } else {
-            boundThis = null;
             boundArgs = ScriptRuntime.emptyArgs;
         }
         return new BoundFunction(cx, s, targetFunction, boundThis, boundArgs);
