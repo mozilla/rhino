@@ -212,7 +212,7 @@ class Arguments extends ScriptableObject {
     }
 
     @Override
-    Object[] getIds(
+    protected Object[] getIds(
             CompoundOperationMap<Scriptable> map, boolean getNonEnumerable, boolean getSymbols) {
         Object[] ids = super.getIds(map, getNonEnumerable, getSymbols);
         if (args.length != 0) {

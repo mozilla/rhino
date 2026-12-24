@@ -28,6 +28,7 @@ import org.mozilla.javascript.ArrayLikeAbstractOperations.IterativeOperation;
 import org.mozilla.javascript.ArrayLikeAbstractOperations.ReduceOperation;
 import org.mozilla.javascript.Callable;
 import org.mozilla.javascript.ClassDescriptor;
+import org.mozilla.javascript.CompoundOperationMap;
 import org.mozilla.javascript.Constructable;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ExternalArrayData;
@@ -242,13 +243,29 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
-    public Object[] getIds() {
-        int len = getLength();
-        Object[] ret = new Object[len];
+    protected Object[] getIds(
+            CompoundOperationMap<Scriptable> map, boolean getNonEnumerable, boolean getSymbols) {
+        Object[] superIds = super.getIds(map, getNonEnumerable, getSymbols);
+        int len = isTypedArrayOutOfBounds() ? 0 : getLength();
+        Object[] ret = new Object[len + superIds.length];
         for (int i = 0; i < len; i++) {
             ret[i] = Integer.valueOf(i);
         }
+        System.arraycopy(superIds, 0, ret, len, superIds.length);
         return ret;
+    }
+
+    @Override
+    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+        if (!ScriptRuntime.isSymbol(id)) {
+            Optional<Double> num =
+                    ScriptRuntime.canonicalNumericIndexString(ScriptRuntime.toString(id));
+            if (num.isPresent()) {
+                int idx = toIndex(num.get());
+                return checkIndex(idx) ? null : buildDataDescriptor(js_get(idx), EMPTY);
+            }
+        }
+        return super.getOwnPropertyDescriptor(cx, id);
     }
 
     private boolean isFixedLength() {
