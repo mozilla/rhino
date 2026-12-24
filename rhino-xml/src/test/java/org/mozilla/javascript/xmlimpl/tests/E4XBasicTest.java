@@ -24,6 +24,34 @@ public class E4XBasicTest {
     }
 
     @Test
+    public void literalInElementContentOfLiteral() {
+        String source = "XML.prettyPrinting = false;\n<div>{<span></span>}</div>.toXMLString()";
+        Utils.assertWithAllModes("<div><span/></div>", source);
+    }
+
+    @Test
+    public void literalInAttributeValueOfLiteral() {
+        String source = "XML.prettyPrinting = false;\n<a x={<b>t</b>}/>.toXMLString()";
+        Utils.assertWithAllModes("<a x=\"t\"/>", source);
+    }
+
+    @Test
+    public void literalsInSeveralLevelsOfLiterals() {
+        String source =
+                "XML.prettyPrinting = false;\n"
+                        + "<a>{<b x={<c>t</c>}>{<d y={1}/>}u</b>}{<e/>}</a>.toXMLString()";
+        Utils.assertWithAllModes("<a><b x=\"t\"><d y=\"1\"/>u</b><e/></a>", source);
+    }
+
+    @Test
+    public void literalAfterEmptyElementWithAttribute() {
+        String source =
+                "XML.prettyPrinting = false;\n"
+                        + "<div><img src=\"x\"/>{<span>hi</span>}</div>.toXMLString()";
+        Utils.assertWithAllModes("<div><img src=\"x\"/><span>hi</span></div>", source);
+    }
+
+    @Test
     public void parseErrorIfFeatureIsDisabledOnAttribute() {
         String source = "v.@name";
 

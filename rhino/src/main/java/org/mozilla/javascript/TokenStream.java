@@ -1868,6 +1868,21 @@ class TokenStream implements Parser.CurrentPositionReporter {
         return xmlIsAttribute;
     }
 
+    /**
+     * Returns the state of the XML literal being read. An XML literal inside one of its expressions
+     * resets it, and {@link #setXMLState} brings it back.
+     */
+    long getXMLState() {
+        int flags = (xmlIsTagContent ? 2 : 0) | (xmlIsAttribute ? 1 : 0);
+        return ((long) xmlOpenTagsCount << 2) | flags;
+    }
+
+    void setXMLState(long state) {
+        xmlOpenTagsCount = (int) (state >> 2);
+        xmlIsTagContent = (state & 2) != 0;
+        xmlIsAttribute = (state & 1) != 0;
+    }
+
     int getFirstXMLToken() throws IOException {
         xmlOpenTagsCount = 0;
         xmlIsAttribute = false;
@@ -1897,6 +1912,7 @@ class TokenStream implements Parser.CurrentPositionReporter {
                             c = getChar();
                             addToString(c);
                             xmlIsTagContent = false;
+                            xmlIsAttribute = false;
                             xmlOpenTagsCount--;
                         }
                         break;

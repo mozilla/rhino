@@ -3383,10 +3383,12 @@ public class Parser {
                     pn.addFragment(new XmlString(ts.tokenBeg, ts.getString()));
                     mustMatchToken(Token.LC, "msg.syntax", true);
                     int beg = ts.tokenBeg;
+                    long xmlState = ts.getXMLState();
                     AstNode expr =
                             (peekToken() == Token.RC)
                                     ? new EmptyExpression(beg, ts.tokenEnd - beg)
                                     : expr(false);
+                    ts.setXMLState(xmlState);
                     mustMatchToken(Token.RC, "msg.syntax", true);
                     XmlExpression xexpr = new XmlExpression(beg, expr);
                     xexpr.setIsXmlAttribute(ts.isXMLAttribute());
