@@ -188,9 +188,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                     int nameSlot = (id - 1) * SLOT_SPAN + NAME_SLOT;
                     Object name = valueArray[nameSlot];
                     if (name instanceof SymbolKey) {
-                        if (start instanceof SymbolScriptable) {
-                            ((SymbolScriptable) start).put((SymbolKey) name, start, value);
-                        }
+                        start.put((SymbolKey) name, start, value);
                     } else {
                         start.put((String) name, start, value);
                     }
@@ -438,7 +436,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
     }
 
     @Override
-    public void put(String name, Scriptable start, Object value) {
+    public boolean put(String name, Scriptable start, Object value) {
         int info = findInstanceIdInfo(name);
         if (info != 0) {
             if (start == this && isSealed()) {
@@ -453,7 +451,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                     start.put(name, start, value);
                 }
             }
-            return;
+            return false;
         }
         if (prototypeValues != null) {
             int id = prototypeValues.findId(name);
@@ -462,14 +460,14 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                     throw Context.reportRuntimeErrorById("msg.modify.sealed", name);
                 }
                 prototypeValues.set(id, start, value);
-                return;
+                return true;
             }
         }
-        super.put(name, start, value);
+        return super.put(name, start, value);
     }
 
     @Override
-    public void put(SymbolKey key, Scriptable start, Object value) {
+    public boolean put(SymbolKey key, Scriptable start, Object value) {
         int info = findInstanceIdInfo(key);
         if (info != 0) {
             if (start == this && isSealed()) {
@@ -480,11 +478,12 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                 if (start == this) {
                     int id = (info & 0xFFFF);
                     setInstanceIdValue(id, value);
+                    return true;
                 } else {
-                    ensureSymbolScriptable(start).put(key, start, value);
+                    return start.put(key, start, value);
                 }
             }
-            return;
+            return false;
         }
         if (prototypeValues != null) {
             int id = prototypeValues.findId(key);
@@ -493,10 +492,10 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                     throw Context.reportRuntimeErrorById("msg.modify.sealed");
                 }
                 prototypeValues.set(id, start, value);
-                return;
+                return true;
             }
         }
-        super.put(key, start, value);
+        return super.put(key, start, value);
     }
 
     @Override
@@ -875,8 +874,8 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
     }
 
     @Override
-    protected boolean defineOwnProperty(
-            Context cx, Object key, DescriptorInfo desc, boolean checkValid) {
+    public boolean defineOwnProperty(
+            Context cx, Object key, PropertyDescriptor desc, boolean checkValid) {
         if (key instanceof CharSequence) {
             String name = key.toString();
             int info = findInstanceIdInfo(name);
@@ -941,7 +940,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
     }
 
     @Override
-    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+    public PropertyDescriptor getOwnPropertyDescriptor(Context cx, Object id) {
         var desc = super.getOwnPropertyDescriptor(cx, id);
         if (desc == null) {
             if (id instanceof String) {
@@ -969,9 +968,9 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
         return slot;
     }
 
-    private DescriptorInfo getBuiltInDataDescriptor(String name) {
+    private PropertyDescriptor getBuiltInDataDescriptor(String name) {
         var slot = getBuiltInSlot(name);
-        return slot == null ? null : new DescriptorInfo(slot.value, slot.getAttributes(), true);
+        return slot == null ? null : new PropertyDescriptor(slot.value, slot.getAttributes(), true);
     }
 
     private Slot<?> getBuiltInSlot(String name) {
@@ -997,9 +996,9 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
         return null;
     }
 
-    private DescriptorInfo getBuiltInDataDescriptor(SymbolKey key) {
+    private PropertyDescriptor getBuiltInDataDescriptor(SymbolKey key) {
         var slot = getBuiltInSlot(key);
-        return slot == null ? null : new DescriptorInfo(slot.value, slot.getAttributes(), true);
+        return slot == null ? null : new PropertyDescriptor(slot.value, slot.getAttributes(), true);
     }
 
     private StandardSlot getBuiltInSlot(SymbolKey key) {

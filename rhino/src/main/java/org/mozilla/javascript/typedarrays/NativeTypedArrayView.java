@@ -39,6 +39,7 @@ import org.mozilla.javascript.NativeArray;
 import org.mozilla.javascript.NativeArrayIterator;
 import org.mozilla.javascript.NativeArrayIterator.ARRAY_ITERATOR_TYPE;
 import org.mozilla.javascript.NativeObject;
+import org.mozilla.javascript.PropertyDescriptor;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
@@ -208,20 +209,22 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
-    public void put(int index, Scriptable start, Object val) {
+    public boolean put(int index, Scriptable start, Object val) {
         js_set(index, val);
+        return true;
     }
 
     @Override
-    public void put(String name, Scriptable start, Object val) {
+    public boolean put(String name, Scriptable start, Object val) {
         Optional<Double> num = ScriptRuntime.canonicalNumericIndexString(name);
         if (num.isPresent()) {
             int ix = toIndex(num.get());
             if (ix >= 0) {
                 js_set(ix, val);
             }
+            return true;
         } else {
-            super.put(name, start, val);
+            return super.put(name, start, val);
         }
     }
 
@@ -264,8 +267,8 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
-    protected boolean defineOwnProperty(
-            Context cx, Object id, DescriptorInfo desc, boolean checkValid) {
+    public boolean defineOwnProperty(
+            Context cx, Object id, PropertyDescriptor desc, boolean checkValid) {
         if (id instanceof CharSequence) {
             // Definition of [[DefineOwnProperty]] for typed array from the spec
             Optional<Double> num = ScriptRuntime.canonicalNumericIndexString(id.toString());

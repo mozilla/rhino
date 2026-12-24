@@ -19,7 +19,7 @@ package org.mozilla.javascript;
  * @see Scriptable
  * @author Matthias Radestock
  */
-public class Delegator implements Function, SymbolScriptable {
+public class Delegator implements Function {
 
     protected Scriptable obj = null;
 
@@ -92,11 +92,7 @@ public class Delegator implements Function, SymbolScriptable {
 
     @Override
     public Object get(SymbolKey key, Scriptable start) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            return ((SymbolScriptable) delegee).get(key, start);
-        }
-        return Scriptable.NOT_FOUND;
+        return getDelegee().get(key, start);
     }
 
     /**
@@ -117,11 +113,7 @@ public class Delegator implements Function, SymbolScriptable {
 
     @Override
     public boolean has(SymbolKey key, Scriptable start) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            return ((SymbolScriptable) delegee).has(key, start);
-        }
-        return false;
+        return getDelegee().has(key, start);
     }
 
     /**
@@ -136,27 +128,24 @@ public class Delegator implements Function, SymbolScriptable {
      * @see org.mozilla.javascript.Scriptable#put(String, Scriptable, Object)
      */
     @Override
-    public void put(String name, Scriptable start, Object value) {
-        getDelegee().put(name, start, value);
+    public boolean put(String name, Scriptable start, Object value) {
+        return getDelegee().put(name, start, value);
     }
 
     /**
-     * @see org.mozilla.javascript.SymbolScriptable#put(SymbolKey, Scriptable, Object)
+     * @see org.mozilla.javascript.Scriptable#put(SymbolKey, Scriptable, Object)
      */
     @Override
-    public void put(SymbolKey symbol, Scriptable start, Object value) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            ((SymbolScriptable) delegee).put(symbol, start, value);
-        }
+    public boolean put(SymbolKey symbol, Scriptable start, Object value) {
+        return getDelegee().put(symbol, start, value);
     }
 
     /**
      * @see org.mozilla.javascript.Scriptable#put(int, Scriptable, Object)
      */
     @Override
-    public void put(int index, Scriptable start, Object value) {
-        getDelegee().put(index, start, value);
+    public boolean put(int index, Scriptable start, Object value) {
+        return getDelegee().put(index, start, value);
     }
 
     /**
@@ -192,8 +181,8 @@ public class Delegator implements Function, SymbolScriptable {
      * @see org.mozilla.javascript.Scriptable#setPrototype
      */
     @Override
-    public void setPrototype(Scriptable prototype) {
-        getDelegee().setPrototype(prototype);
+    public boolean setPrototype(Scriptable prototype) {
+        return getDelegee().setPrototype(prototype);
     }
 
     /**

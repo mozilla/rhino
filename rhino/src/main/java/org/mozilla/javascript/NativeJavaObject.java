@@ -33,7 +33,7 @@ import org.mozilla.javascript.lc.type.TypeInfoFactory;
  * @see NativeJavaPackage
  * @see NativeJavaClass
  */
-public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, Serializable {
+public class NativeJavaObject implements Scriptable, Wrapper, Serializable {
 
     @Serial private static final long serialVersionUID = -6948590651130498591L;
 
@@ -109,30 +109,34 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
     }
 
     @Override
-    public void put(String name, Scriptable start, Object value) {
+    public boolean put(String name, Scriptable start, Object value) {
         // We could be asked to modify the value of a property in the
         // prototype. Since we can't add a property to a Java object,
         // we modify it in the prototype rather than copy it down.
-        if (prototype == null || members.has(name, false))
+        if (prototype == null || members.has(name, false)) {
             members.put(this, parent, name, javaObject, value, false);
-        else prototype.put(name, prototype, value);
+            return true;
+        } else {
+            return prototype.put(name, prototype, value);
+        }
     }
 
     @Override
-    public void put(SymbolKey symbol, Scriptable start, Object value) {
+    public boolean put(SymbolKey symbol, Scriptable start, Object value) {
         // We could be asked to modify the value of a property in the
         // prototype. Since we can't add a property to a Java object,
         // we modify it in the prototype rather than copy it down.
         String name = symbol.toString();
         if (prototype == null || members.has(name, false)) {
             members.put(this, parent, name, javaObject, value, false);
-        } else if (prototype instanceof SymbolScriptable) {
-            ((SymbolScriptable) prototype).put(symbol, prototype, value);
+            return true;
+        } else {
+            return prototype.put(symbol, prototype, value);
         }
     }
 
     @Override
-    public void put(int index, Scriptable start, Object value) {
+    public boolean put(int index, Scriptable start, Object value) {
         throw members.reportMemberNotFound(Integer.toString(index));
     }
 
@@ -168,8 +172,9 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
 
     /** Sets the prototype of the object. */
     @Override
-    public void setPrototype(Scriptable m) {
+    public boolean setPrototype(Scriptable m) {
         prototype = m;
+        return true;
     }
 
     /** Returns the parent (enclosing) scope of the object. */
