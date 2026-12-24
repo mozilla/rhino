@@ -19,9 +19,9 @@ import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * This class implements the Date native object. See ECMA 15.9.
@@ -948,84 +948,21 @@ final class NativeDate extends ScriptableObject {
         return System.currentTimeMillis();
     }
 
-    private static double DaylightSavingTA(Context cx, double t) {
-        // Times this far out of range become NaN in TimeClip() anyway,
-        // and the year math below can't handle them.
-        if (Math.abs(t) > HalfTimeDomain + msPerDay) {
-            return 0;
-        }
-        // Another workaround!  The JRE doesn't seem to know about DST
-        // before year 1 AD, so we map to equivalent dates for the
-        // purposes of finding DST. To be safe, we do this for years
-        // before 1970.
-        if (t < 0.0) {
-            int year = EquivalentYear(YearFromTime(t));
-            double day = MakeDay(year, MonthFromTime(t), DateFromTime(t));
-            t = MakeDate(day, TimeWithinDay(t));
-        }
-        Date date = new Date((long) t);
-        if (cx.getTimeZone().inDaylightTime(date)) return msPerHour;
-        return 0;
-    }
-
-    /*
-     * Find a year for which any given date will fall on the same weekday.
-     *
-     * This function should be used with caution when used other than
-     * for determining DST; it hasn't been proven not to produce an
-     * incorrect year for times near year boundaries.
-     */
-    private static int EquivalentYear(int year) {
-        int day = (int) DayFromYear(year) + 4;
-        day = day % 7;
-        if (day < 0) day += 7;
-        // Years and leap years on which Jan 1 is a Sunday, Monday, etc.
-        if (IsLeapYear(year)) {
-            switch (day) {
-                case 0:
-                    return 1984;
-                case 1:
-                    return 1996;
-                case 2:
-                    return 1980;
-                case 3:
-                    return 1992;
-                case 4:
-                    return 1976;
-                case 5:
-                    return 1988;
-                case 6:
-                    return 1972;
-            }
-        } else {
-            switch (day) {
-                case 0:
-                    return 1978;
-                case 1:
-                    return 1973;
-                case 2:
-                    return 1985;
-                case 3:
-                    return 1986;
-                case 4:
-                    return 1981;
-                case 5:
-                    return 1971;
-                case 6:
-                    return 1977;
-            }
-        }
-        // Unreachable
-        throw Kit.codeBug();
-    }
-
     private static double LocalTime(Context cx, double t) {
-        return t + cx.getTimeZone().getRawOffset() + DaylightSavingTA(cx, t);
+        return t + cx.getTimeZone().getOffset((long) t);
     }
 
     private static double internalUTC(Context cx, double t) {
-        double local = t - cx.getTimeZone().getRawOffset();
-        return local - DaylightSavingTA(cx, local);
+        TimeZone tz = cx.getTimeZone();
+        // A local time that is skipped or repeated when the offset changes uses the offset from
+        // before the change. No offset is as large as a day, so look a day back and a day ahead.
+        int before = tz.getOffset((long) (t - msPerDay));
+        double utc = t - before;
+        if (tz.getOffset((long) utc) != before) {
+            double utcAfter = t - tz.getOffset((long) (t + msPerDay));
+            if (LocalTime(cx, utcAfter) == t) return utcAfter;
+        }
+        return utc;
     }
 
     private static int HourFromTime(double t) {
@@ -1329,7 +1266,7 @@ final class NativeDate extends ScriptableObject {
 
                 // browsers doing this now
                 if (timeSpecified) {
-                    date -= cx.getTimeZone().getRawOffset() + DaylightSavingTA(cx, date);
+                    date = internalUTC(cx, date);
                 }
             } else {
                 date -= (tzhour * 60 + tzmin) * msPerMinute * tzmod;
@@ -1602,11 +1539,7 @@ final class NativeDate extends ScriptableObject {
 
             // offset from GMT in minutes.  The offset includes daylight
             // savings, if it applies.
-            int minutes =
-                    (int)
-                            Math.floor(
-                                    (cx.getTimeZone().getRawOffset() + DaylightSavingTA(cx, t))
-                                            / msPerMinute);
+            int minutes = (int) ((local - t) / msPerMinute);
             // map 510 minutes to 0830 hours
             int offset = (minutes / 60) * 100 + minutes % 60;
             if (offset > 0) {
@@ -1617,13 +1550,6 @@ final class NativeDate extends ScriptableObject {
             }
             append0PaddedUint(result, offset, 4);
 
-            // Find an equivalent year before getting the timezone
-            // comment.  See DaylightSavingTA.
-            if (t < 0.0) {
-                int equiv = EquivalentYear(YearFromTime(local));
-                double day = MakeDay(equiv, MonthFromTime(t), DateFromTime(t));
-                t = MakeDate(day, TimeWithinDay(t));
-            }
             result.append(" (");
             final ZoneId zoneid = cx.getTimeZone().toZoneId();
             result.append(timeZoneFormatter.format(Instant.ofEpochMilli((long) t).atZone(zoneid)));
