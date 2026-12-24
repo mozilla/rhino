@@ -18,6 +18,7 @@ import java.lang.constant.DynamicConstantDesc;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 import org.mozilla.javascript.Kit;
 import org.mozilla.javascript.config.RhinoConfig;
 
@@ -261,6 +262,7 @@ public class ClassFileWriter {
         int typeIndex = itsConstantPool.addUtf8(type);
         itsCurrentMethod = new ClassFileMethod(methodName, methodNameIndex, type, typeIndex, flags);
         itsJumpFroms = new HashMap<>();
+        itsFrameTracker = null;
         itsMethods.add(itsCurrentMethod);
         addSuperBlockStart(0);
     }
@@ -518,6 +520,7 @@ public class ClassFileWriter {
                         if ((theOperand < 0) || (theOperand > 65535))
                             throw new IllegalArgumentException("Bad label for branch");
                     }
+                    trackFrame();
                     int branchPC = itsCodeBufferTop;
                     addToCodeBuffer(theOpCode);
                     if ((theOperand & 0x80000000) != 0x80000000) {
@@ -548,6 +551,8 @@ public class ClassFileWriter {
                             addToCodeInt16(0);
                         }
                     }
+                    trackBranch(
+                            branchPC, (theOperand & 0x80000000) == 0x80000000 ? theOperand : -1);
                 }
                 break;
 
@@ -1269,6 +1274,7 @@ public class ClassFileWriter {
         int newStack = itsStackTop + stackChange(ByteCode.TABLESWITCH);
         if (newStack < 0 || Short.MAX_VALUE < newStack) badStack(newStack);
 
+        trackFrame();
         int entryCount = high - low + 1;
         int padSize = 3 & ~itsCodeBufferTop; // == 3 - itsCodeBufferTop % 4
 
@@ -1289,17 +1295,20 @@ public class ClassFileWriter {
             System.err.println(
                     "After " + bytecodeStr(ByteCode.TABLESWITCH) + " stack = " + itsStackTop);
         }
+        trackTableSwitch(switchStart);
 
         return switchStart;
     }
 
     public final void markTableSwitchDefault(int switchStart) {
+        trackSwitchCase(switchStart);
         addSuperBlockStart(itsCodeBufferTop);
         itsJumpFroms.put(itsCodeBufferTop, switchStart);
         setTableSwitchJump(switchStart, -1, itsCodeBufferTop);
     }
 
     public final void markTableSwitchCase(int switchStart, int caseIndex) {
+        trackSwitchCase(switchStart);
         addSuperBlockStart(itsCodeBufferTop);
         itsJumpFroms.put(itsCodeBufferTop, switchStart);
         setTableSwitchJump(switchStart, caseIndex, itsCodeBufferTop);
@@ -1309,6 +1318,7 @@ public class ClassFileWriter {
         if (!(0 <= stackTop && stackTop <= itsMaxStack))
             throw new IllegalArgumentException("Bad stack index: " + stackTop);
         itsStackTop = (short) stackTop;
+        trackSwitchCase(switchStart);
         addSuperBlockStart(itsCodeBufferTop);
         itsJumpFroms.put(itsCodeBufferTop, switchStart);
         setTableSwitchJump(switchStart, caseIndex, itsCodeBufferTop);
@@ -1377,6 +1387,9 @@ public class ClassFileWriter {
         }
 
         itsLabelTable[label] = itsCodeBufferTop;
+        if (itsFrameTracker != null) {
+            trackJumpTarget(itsLabelFrames.remove(label));
+        }
     }
 
     public void markLabel(int label, int stackTop) {
@@ -1387,6 +1400,12 @@ public class ClassFileWriter {
     public void markHandler(int theLabel) {
         itsStackTop = 1;
         markLabel(theLabel);
+        if (itsFrameTracker != null) {
+            // The types of the locals depend on the code the handler covers, but
+            // the stack only holds the exception.
+            loadUnknownLocals();
+            itsFrameTracker.push(TypeInfo.OBJECT("java/lang/Throwable", itsConstantPool));
+        }
     }
 
     public int getLabelPC(int label) {
@@ -1449,6 +1468,470 @@ public class ClassFileWriter {
 
     public int getStackTop() {
         return itsStackTop;
+    }
+
+    /**
+     * The verification types of the local variables and operand stack at a point in the code, as
+     * tracked while the code is emitted. Frames with the same types are equal.
+     */
+    public static final class Frame {
+        private final int[] locals;
+        private final int[] stack;
+        private final boolean unknown;
+        // Locals that have not been stored to since the types were last known are unknown
+        private final boolean localsUnknown;
+
+        private Frame() {
+            locals = stack = new int[0];
+            unknown = true;
+            localsUnknown = true;
+        }
+
+        private Frame(int[] locals, int localsTop, int[] stack, int stackTop) {
+            this(locals, localsTop, stack, stackTop, false);
+        }
+
+        private Frame(
+                int[] locals, int localsTop, int[] stack, int stackTop, boolean localsUnknown) {
+            this.unknown = false;
+            this.localsUnknown = localsUnknown;
+            while (localsTop > 0 && locals[localsTop - 1] == TypeInfo.TOP) {
+                localsTop--;
+            }
+            this.locals = Arrays.copyOf(locals, localsTop);
+            this.stack = Arrays.copyOf(stack, stackTop);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Frame
+                    && unknown == ((Frame) o).unknown
+                    && localsUnknown == ((Frame) o).localsUnknown
+                    && Arrays.equals(locals, ((Frame) o).locals)
+                    && Arrays.equals(stack, ((Frame) o).stack);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Arrays.hashCode(locals) + Arrays.hashCode(stack);
+        }
+    }
+
+    private StackMapTable itsFrameTracker;
+    private int itsFrameState;
+    private int itsNoFrameLabelPC;
+    private int itsTrackedPC;
+    private boolean itsTrackedWide;
+    // Types at labels and table switches, recorded from jumps to them that come first
+    private HashMap<Integer, Frame> itsLabelFrames;
+    private HashMap<Integer, Frame> itsSwitchFrames;
+
+    // Tracking states: the types at the current point are known, the current
+    // point can't be reached by falling through, or the types are unknown.
+    private static final int FRAME_KNOWN = 0;
+    private static final int FRAME_NONE = 1;
+    private static final int FRAME_UNKNOWN = 2;
+
+    // Recorded for a jump target when a jump to it is made with unknown types
+    private static final Frame UNKNOWN_FRAME = new Frame();
+
+    // The type of a local that is not known, or of a value loaded from one
+    private static final int UNKNOWN_TYPE = 0xFF;
+
+    /**
+     * Track the types of the local variables and operand stack while the code of the current method
+     * is emitted, so that they can be queried with {@link #getCurrentFrame()}. This must be called
+     * before any code is added to the method.
+     *
+     * <p>Types are tracked along the code as it is emitted, using the types recorded for forward
+     * jumps at labels. Where they can't be determined, for example at an exception handler or a
+     * label only reached by jumps that are added later, they are unknown until {@link
+     * #setCurrentFrame} is called.
+     */
+    public void enableFrameTracking() {
+        if (itsCodeBufferTop != 0) throw new IllegalStateException("Code already added");
+        itsFrameTracker = new StackMapTable();
+        int[] initialLocals = createInitialLocals(itsCurrentMethod.getType().length() + 1);
+        loadFrame(new Frame(initialLocals, initialLocals.length, new int[0], 0));
+        itsTrackedPC = 0;
+        itsTrackedWide = false;
+        itsNoFrameLabelPC = -1;
+        itsLabelFrames = new HashMap<>();
+        itsSwitchFrames = new HashMap<>();
+    }
+
+    /**
+     * Get the types at the current point in the code.
+     *
+     * @return the frame, or null if the types are not known
+     */
+    public Frame getCurrentFrame() {
+        if (itsFrameTracker == null) throw new IllegalStateException("Frames are not tracked");
+        trackFrame();
+        if (itsFrameState != FRAME_KNOWN) {
+            return null;
+        }
+        int words = 0;
+        for (int i = 0; i < itsFrameTracker.stackTop; i++) {
+            words += TypeInfo.isTwoWords(itsFrameTracker.stack[i]) ? 2 : 1;
+        }
+        if (words != itsStackTop) {
+            // The stack depth has been set to something the tracked types don't match
+            return null;
+        }
+        Frame frame = snapshotFrame();
+        if (frame.localsUnknown) {
+            return null;
+        }
+        return frame;
+    }
+
+    /**
+     * Get the types of the values on the operand stack at the current point in the code, from the
+     * bottom of the stack to the top. These can be known where the types of the locals are not, for
+     * example in an exception handler.
+     *
+     * <p>Each type is the descriptor of a primitive type ({@code "I"}, {@code "F"}, {@code "J"} or
+     * {@code "D"}), the internal name of a class or array type, {@code "null"} for the type of
+     * {@code null}, or {@code null} if the type of the value is not known.
+     *
+     * @return the types, or null if the stack is not known
+     * @throws IllegalStateException if an object on the stack has not been initialized
+     */
+    public String[] getCurrentStackTypes() {
+        if (itsFrameTracker == null) throw new IllegalStateException("Frames are not tracked");
+        trackFrame();
+        if (itsFrameState != FRAME_KNOWN) {
+            return null;
+        }
+        StackMapTable t = itsFrameTracker;
+        String[] types = new String[t.stackTop];
+        int words = 0;
+        for (int i = 0; i < t.stackTop; i++) {
+            int type = t.stack[i];
+            words += TypeInfo.isTwoWords(type) ? 2 : 1;
+            types[i] = describeType(type);
+        }
+        if (words != itsStackTop) {
+            return null;
+        }
+        return types;
+    }
+
+    /**
+     * Get the types of local variables at the current point in the code. These are described as for
+     * {@link #getCurrentStackTypes()}, with {@code "top"} for a local that holds no value, or the
+     * second word of a long or double.
+     *
+     * @return the types, or null if they are not known
+     * @throws IllegalStateException if a local holds an object that has not been initialized
+     */
+    public String[] getCurrentLocalTypes(int[] localIndexes) {
+        if (itsFrameTracker == null) throw new IllegalStateException("Frames are not tracked");
+        trackFrame();
+        if (itsFrameState != FRAME_KNOWN) {
+            return null;
+        }
+        String[] types = new String[localIndexes.length];
+        for (int i = 0; i < localIndexes.length; i++) {
+            int index = localIndexes[i];
+            boolean secondWord =
+                    index > 0 && TypeInfo.isTwoWords(itsFrameTracker.getLocal(index - 1));
+            types[i] = secondWord ? "top" : describeType(itsFrameTracker.getLocal(index));
+        }
+        return types;
+    }
+
+    private String describeType(int type) {
+        if (type == UNKNOWN_TYPE) {
+            return null;
+        }
+        switch (TypeInfo.getTag(type)) {
+            case TypeInfo.TOP:
+                return "top";
+            case TypeInfo.INTEGER:
+                return "I";
+            case TypeInfo.FLOAT:
+                return "F";
+            case TypeInfo.LONG:
+                return "J";
+            case TypeInfo.DOUBLE:
+                return "D";
+            case TypeInfo.NULL:
+                return "null";
+            case TypeInfo.OBJECT_TAG:
+                return getSlashedForm(TypeInfo.getPayloadAsType(type, itsConstantPool));
+            default:
+                throw new IllegalStateException("Uninitialized object");
+        }
+    }
+
+    /** Set the types at the current point in the code, which must be known to be correct. */
+    public void setCurrentFrame(Frame frame) {
+        if (itsFrameTracker == null) throw new IllegalStateException("Frames are not tracked");
+        trackFrame();
+        loadFrame(frame);
+    }
+
+    /**
+     * Set the types at the current point in the code to an empty stack, and locals whose types are
+     * not known. This suits code only reached from an exception handler that has emptied the stack.
+     */
+    public void setCurrentFrameWithUnknownLocals() {
+        if (itsFrameTracker == null) throw new IllegalStateException("Frames are not tracked");
+        trackFrame();
+        loadUnknownLocals();
+    }
+
+    private void loadUnknownLocals() {
+        StackMapTable t = itsFrameTracker;
+        t.locals = new int[0];
+        t.localsTop = 0;
+        t.localsUnknown = true;
+        t.stack = new int[4];
+        t.stackTop = 0;
+        itsFrameState = FRAME_KNOWN;
+    }
+
+    /**
+     * Get a copy of a frame in which the given local variables hold values of the given types,
+     * described as for {@link #getCurrentLocalTypes}. A local whose type is not known holds an
+     * Object.
+     */
+    public Frame frameWithLocals(Frame frame, int[] localIndexes, String[] types) {
+        int localsTop = frame.locals.length;
+        for (int index : localIndexes) {
+            localsTop = Math.max(localsTop, index + 2);
+        }
+        int[] locals = Arrays.copyOf(frame.locals, localsTop);
+        for (int i = 0; i < localIndexes.length; i++) {
+            int index = localIndexes[i];
+            String type = types[i];
+            if (type == null) {
+                locals[index] = TypeInfo.OBJECT("java/lang/Object", itsConstantPool);
+                continue;
+            }
+            switch (type) {
+                case "top":
+                    locals[index] = TypeInfo.TOP;
+                    break;
+                case "I":
+                    locals[index] = TypeInfo.INTEGER;
+                    break;
+                case "F":
+                    locals[index] = TypeInfo.FLOAT;
+                    break;
+                case "J":
+                    locals[index] = TypeInfo.LONG;
+                    locals[index + 1] = TypeInfo.TOP;
+                    break;
+                case "D":
+                    locals[index] = TypeInfo.DOUBLE;
+                    locals[index + 1] = TypeInfo.TOP;
+                    break;
+                case "null":
+                    locals[index] = TypeInfo.NULL;
+                    break;
+                default:
+                    locals[index] = TypeInfo.OBJECT(type, itsConstantPool);
+                    break;
+            }
+        }
+        return new Frame(locals, localsTop, frame.stack, frame.stack.length);
+    }
+
+    private Frame snapshotFrame() {
+        StackMapTable t = itsFrameTracker;
+        return new Frame(t.locals, t.localsTop, t.stack, t.stackTop, t.localsUnknown);
+    }
+
+    private void loadFrame(Frame frame) {
+        StackMapTable t = itsFrameTracker;
+        t.localsUnknown = frame.localsUnknown;
+        t.locals = Arrays.copyOf(frame.locals, frame.locals.length);
+        t.localsTop = frame.locals.length;
+        t.stack = Arrays.copyOf(frame.stack, Math.max(frame.stack.length, 4));
+        t.stackTop = frame.stack.length;
+        itsFrameState = FRAME_KNOWN;
+    }
+
+    /** Update the tracked types for the code added since they were last updated. */
+    private void trackFrame() {
+        if (itsFrameTracker == null) return;
+        while (itsTrackedPC < itsCodeBufferTop) {
+            int bci = itsTrackedPC;
+            int bc = itsCodeBuffer[bci] & 0xFF;
+            int length = 0;
+            if (itsFrameState == FRAME_KNOWN) {
+                itsFrameTracker.wide = itsTrackedWide;
+                try {
+                    length = itsFrameTracker.execute(bci);
+                } catch (RuntimeException e) {
+                    itsFrameState = FRAME_UNKNOWN;
+                }
+            }
+            if (length == 0) {
+                length = trackedInstructionLength(bci, bc);
+            }
+            itsTrackedWide = bc == ByteCode.WIDE;
+            itsTrackedPC = bci + length;
+            if (endsFlow(bc)) {
+                itsFrameState = FRAME_NONE;
+            }
+        }
+    }
+
+    private int trackedInstructionLength(int bci, int bc) {
+        if (bc == ByteCode.TABLESWITCH) {
+            int switchStart = bci + 1 + (3 & ~bci);
+            int low = getInt32(itsCodeBuffer, switchStart + 4);
+            int high = getInt32(itsCodeBuffer, switchStart + 8);
+            return 4 * (high - low + 4) + switchStart - bci;
+        }
+        return opcodeLength(bc, itsTrackedWide);
+    }
+
+    private static int getInt32(byte[] buffer, int offset) {
+        return ((buffer[offset] & 0xFF) << 24)
+                | ((buffer[offset + 1] & 0xFF) << 16)
+                | ((buffer[offset + 2] & 0xFF) << 8)
+                | (buffer[offset + 3] & 0xFF);
+    }
+
+    private static boolean endsFlow(int bc) {
+        switch (bc) {
+            case ByteCode.ARETURN:
+            case ByteCode.DRETURN:
+            case ByteCode.FRETURN:
+            case ByteCode.IRETURN:
+            case ByteCode.LRETURN:
+            case ByteCode.RETURN:
+            case ByteCode.ATHROW:
+            case ByteCode.GOTO:
+            case ByteCode.GOTO_W:
+            case ByteCode.TABLESWITCH:
+            case ByteCode.LOOKUPSWITCH:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Track a branch just added at branchPC, recording the types for its target label. */
+    private void trackBranch(int branchPC, int label) {
+        if (itsFrameTracker == null) return;
+        if (itsTrackedPC != branchPC) throw new IllegalStateException("Untracked code");
+        int bc = itsCodeBuffer[branchPC] & 0xFF;
+        if (itsFrameState == FRAME_KNOWN) {
+            try {
+                itsFrameTracker.execute(branchPC);
+            } catch (RuntimeException e) {
+                itsFrameState = FRAME_UNKNOWN;
+            }
+        }
+        if (label != -1 && getLabelPC(label) == -1 && itsFrameState != FRAME_NONE) {
+            recordFrame(itsLabelFrames, label & 0x7FFFFFFF);
+        }
+        itsTrackedWide = false;
+        itsTrackedPC = itsCodeBufferTop;
+        if (endsFlow(bc)) {
+            itsFrameState = FRAME_NONE;
+        }
+    }
+
+    /** Track a table switch just added, recording the types for its cases. */
+    private void trackTableSwitch(int switchStart) {
+        if (itsFrameTracker == null) return;
+        if (itsTrackedPC != switchStart) throw new IllegalStateException("Untracked code");
+        if (itsFrameState == FRAME_KNOWN) {
+            try {
+                itsFrameTracker.execute(switchStart);
+            } catch (RuntimeException e) {
+                itsFrameState = FRAME_UNKNOWN;
+            }
+        }
+        if (itsFrameState != FRAME_NONE) {
+            recordFrame(itsSwitchFrames, switchStart);
+        }
+        itsTrackedWide = false;
+        itsTrackedPC = itsCodeBufferTop;
+        itsFrameState = FRAME_NONE;
+    }
+
+    private void recordFrame(Map<Integer, Frame> frames, int key) {
+        Frame frame = itsFrameState == FRAME_KNOWN ? snapshotFrame() : UNKNOWN_FRAME;
+        Frame existing = frames.get(key);
+        frames.put(key, existing == null ? frame : mergeFrames(existing, frame));
+    }
+
+    /** Update the tracked types for a jump target at the current point. */
+    private void trackJumpTarget(Frame incoming) {
+        if (itsFrameTracker == null) return;
+        trackFrame();
+        if (itsFrameState == FRAME_UNKNOWN && itsNoFrameLabelPC == itsCodeBufferTop) {
+            // Another label here had no types for it, but this one may
+            itsFrameState = FRAME_NONE;
+        }
+        if (incoming == null) {
+            if (itsFrameState == FRAME_NONE) {
+                // Only reached by jumps that have not been added yet
+                itsFrameState = FRAME_UNKNOWN;
+                itsNoFrameLabelPC = itsCodeBufferTop;
+            }
+        } else if (itsFrameState == FRAME_NONE) {
+            if (incoming.unknown) {
+                itsFrameState = FRAME_UNKNOWN;
+            } else {
+                loadFrame(incoming);
+            }
+        } else if (itsFrameState == FRAME_KNOWN) {
+            Frame merged = mergeFrames(snapshotFrame(), incoming);
+            if (merged.unknown) {
+                itsFrameState = FRAME_UNKNOWN;
+            } else {
+                loadFrame(merged);
+            }
+        }
+    }
+
+    private int mergeTypes(int a, int b) {
+        if (a == UNKNOWN_TYPE || b == UNKNOWN_TYPE) {
+            return a == b || TypeInfo.isTwoWords(a) == TypeInfo.isTwoWords(b)
+                    ? UNKNOWN_TYPE
+                    : TypeInfo.TOP;
+        }
+        return TypeInfo.merge(a, b, itsConstantPool);
+    }
+
+    private void trackSwitchCase(int switchStart) {
+        if (itsFrameTracker == null) return;
+        Frame frame = itsSwitchFrames.get(switchStart);
+        trackJumpTarget(frame == null ? UNKNOWN_FRAME : frame);
+    }
+
+    private Frame mergeFrames(Frame a, Frame b) {
+        if (a.unknown || b.unknown || a.stack.length != b.stack.length) {
+            return UNKNOWN_FRAME;
+        }
+        try {
+            int localsTop = Math.max(a.locals.length, b.locals.length);
+            int[] locals = new int[localsTop];
+            for (int i = 0; i < localsTop; i++) {
+                int aType = i < a.locals.length ? a.locals[i] : TypeInfo.TOP;
+                int bType = i < b.locals.length ? b.locals[i] : TypeInfo.TOP;
+                if (i >= a.locals.length && a.localsUnknown) aType = UNKNOWN_TYPE;
+                if (i >= b.locals.length && b.localsUnknown) bType = UNKNOWN_TYPE;
+                locals[i] = mergeTypes(aType, bType);
+            }
+            int[] stack = new int[a.stack.length];
+            for (int i = 0; i < stack.length; i++) {
+                stack[i] = mergeTypes(a.stack[i], b.stack[i]);
+            }
+            return new Frame(
+                    locals, localsTop, stack, stack.length, a.localsUnknown || b.localsUnknown);
+        } catch (RuntimeException e) {
+            return UNKNOWN_FRAME;
+        }
     }
 
     public void setStackTop(short n) {
@@ -1799,11 +2282,20 @@ public class ClassFileWriter {
 
             // Remove any exception table entry whose handler is the killed
             // block. This removes block dependencies to make stack maps for
-            // dead blocks easier to create.
+            // dead blocks easier to create. Entries starting at the killed
+            // block that extend past it are trimmed to start after it, so
+            // they still cover the live code.
             for (int i = 0; i < itsExceptionTableTop; i++) {
                 ExceptionTableEntry ete = itsExceptionTable[i];
                 int eteStart = getLabelPC(ete.itsStartLabel);
-                if (eteStart == sb.getStart() || getLabelPC(ete.itsHandlerLabel) == sb.getStart()) {
+                int handlerPC = getLabelPC(ete.itsHandlerLabel);
+                if (eteStart == sb.getStart()
+                        && handlerPC != sb.getStart()
+                        && getLabelPC(ete.itsEndLabel) > sb.getEnd()) {
+                    int newStart = acquireLabel();
+                    itsLabelTable[newStart & 0x7FFFFFFF] = sb.getEnd();
+                    ete.itsStartLabel = newStart;
+                } else if (eteStart == sb.getStart() || handlerPC == sb.getStart()) {
                     for (int j = i + 1; j < itsExceptionTableTop; j++) {
                         itsExceptionTable[j - 1] = itsExceptionTable[j];
                     }
@@ -2470,7 +2962,8 @@ public class ClassFileWriter {
             if (tag == TypeInfo.OBJECT_TAG
                     || tag == TypeInfo.UNINITIALIZED_THIS
                     || tag == TypeInfo.UNINITIALIZED_VAR_TAG
-                    || tag == TypeInfo.NULL) {
+                    || tag == TypeInfo.NULL
+                    || type == UNKNOWN_TYPE) {
                 push(type);
             } else {
                 throw new IllegalStateException(
@@ -2508,13 +3001,16 @@ public class ClassFileWriter {
             if (localIndex < localsTop) {
                 return locals[localIndex];
             }
-            return TypeInfo.TOP;
+            return localsUnknown ? UNKNOWN_TYPE : TypeInfo.TOP;
         }
 
         private void setLocal(int localIndex, int typeInfo) {
             if (localIndex >= localsTop) {
                 int[] tmp = new int[localIndex + 1];
                 System.arraycopy(locals, 0, tmp, 0, localsTop);
+                if (localsUnknown) {
+                    Arrays.fill(tmp, localsTop, localIndex, UNKNOWN_TYPE);
+                }
                 locals = tmp;
                 localsTop = localIndex + 1;
             }
@@ -2742,6 +3238,9 @@ public class ClassFileWriter {
         private int localsTop;
         private int[] stack;
         private int stackTop;
+        // Only used when tracking types as code is emitted: locals past
+        // localsTop have unknown types, rather than being unset.
+        private boolean localsUnknown;
 
         private SuperBlock[] workList;
         private int workListTop;
@@ -2821,7 +3320,11 @@ public class ClassFileWriter {
      * parameters in the method.
      */
     private int[] createInitialLocals() {
-        int[] initialLocals = new int[itsMaxLocals];
+        return createInitialLocals(itsMaxLocals);
+    }
+
+    private int[] createInitialLocals(int size) {
+        int[] initialLocals = new int[size];
         int localsTop = 0;
         // Instance methods require the first local variable in the array
         // to be "this". However, if the method being created is a
