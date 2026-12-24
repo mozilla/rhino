@@ -9,7 +9,7 @@ import java.util.List;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.Symbol;
+import org.mozilla.javascript.SymbolKey;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.VarScope;
 
@@ -187,7 +187,7 @@ public class Matrix implements Scriptable {
      * <p>This method shouldn't even be called since we define all properties as PERMANENT.
      */
     @Override
-    public boolean delete(Symbol id) {
+    public boolean delete(SymbolKey id) {
         return false;
     }
 

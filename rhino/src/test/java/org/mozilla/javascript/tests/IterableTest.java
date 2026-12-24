@@ -261,7 +261,7 @@ public class IterableTest {
         }
 
         @Override
-        public boolean delete(Symbol name) {
+        public boolean delete(SymbolKey name) {
             throw new UnsupportedOperationException("Not supported yet.");
         }
 
