@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -78,7 +79,7 @@ public class FunctionObject extends BaseFunction {
      * @see org.mozilla.javascript.Scriptable
      */
     public FunctionObject(String name, Member methodOrConstructor, VarScope scope) {
-        super(scope);
+        super(scope, name == null ? "" : name, lengthOf(methodOrConstructor));
         if (methodOrConstructor instanceof Constructor) {
             member = new MemberBox(scope, (Constructor<?>) methodOrConstructor);
             isStatic = true; // well, doesn't take a 'this'
@@ -201,6 +202,13 @@ public class FunctionObject extends BaseFunction {
         }
     }
 
+    /** The number of parameters of the member, or 1 if it is of a "varargs" form. */
+    private static int lengthOf(Member methodOrConstructor) {
+        Class<?>[] types = ((Executable) methodOrConstructor).getParameterTypes();
+        boolean varargs = types.length == 4 && (types[1].isArray() || types[2].isArray());
+        return varargs ? 1 : types.length;
+    }
+
     /**
      * Return the value defined by the method used to construct the object (number of parameters of
      * the method, or 1 if the method is a "varargs" form).
@@ -208,12 +216,6 @@ public class FunctionObject extends BaseFunction {
     @Override
     public int getArity() {
         return parmsLength < 0 ? 1 : parmsLength;
-    }
-
-    /** Return the same value as {@link #getArity()}. */
-    @Override
-    public int getLength() {
-        return getArity();
     }
 
     @Override

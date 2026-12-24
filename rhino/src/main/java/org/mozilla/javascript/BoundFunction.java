@@ -7,6 +7,7 @@
 package org.mozilla.javascript;
 
 import java.io.Serial;
+import java.math.BigInteger;
 
 /**
  * The class for results of the Function.bind() operation EcmaScript 5 spec, 15.3.4.5
@@ -20,7 +21,6 @@ public class BoundFunction extends BaseFunction {
     private final Callable targetFunction;
     private final Scriptable boundThis;
     private final Object[] boundArgs;
-    private final int length;
 
     public BoundFunction(
             Context cx,
@@ -28,15 +28,26 @@ public class BoundFunction extends BaseFunction {
             Callable targetFunction,
             Scriptable boundThis,
             Object[] boundArgs) {
-        super(scope);
+        this(
+                cx,
+                scope,
+                targetFunction,
+                boundThis,
+                boundArgs,
+                boundLength(cx, targetFunction, boundArgs.length));
+    }
+
+    private BoundFunction(
+            Context cx,
+            VarScope scope,
+            Callable targetFunction,
+            Scriptable boundThis,
+            Object[] boundArgs,
+            Number length) {
+        super(scope, boundName(targetFunction), length);
         this.targetFunction = targetFunction;
         this.boundThis = boundThis;
         this.boundArgs = boundArgs;
-        if (targetFunction instanceof BaseFunction) {
-            length = Math.max(0, ((BaseFunction) targetFunction).getLength() - boundArgs.length);
-        } else {
-            length = 0;
-        }
 
         ScriptRuntime.setFunctionProtoAndParent(this, cx, scope, false);
 
@@ -47,6 +58,29 @@ public class BoundFunction extends BaseFunction {
         if (cx.getLanguageVersion() < Context.VERSION_ES6) {
             defineOwnProperty(cx, "arguments", throwing, false);
         }
+    }
+
+    private static Number boundLength(Context cx, Callable target, int boundArgCount) {
+        if (target instanceof Scriptable
+                && AbstractEcmaObjectOperations.hasOwnProperty(cx, target, "length")) {
+            Object length = ScriptableObject.getProperty((Scriptable) target, "length");
+            if (length instanceof Number && !(length instanceof BigInteger)) {
+                double left = Math.max(0, ScriptRuntime.toInteger(length) - boundArgCount);
+                if (left <= Integer.MAX_VALUE) {
+                    return (int) left;
+                }
+                return left;
+            }
+        }
+        return 0;
+    }
+
+    private static String boundName(Callable target) {
+        Object name =
+                target instanceof Scriptable
+                        ? ScriptableObject.getProperty((Scriptable) target, "name")
+                        : null;
+        return "bound " + (name instanceof CharSequence ? name : "");
     }
 
     @Override
@@ -83,19 +117,6 @@ public class BoundFunction extends BaseFunction {
             return ((Function) targetFunction).hasInstance(instance);
         }
         throw ScriptRuntime.typeErrorById("msg.not.ctor");
-    }
-
-    @Override
-    public int getLength() {
-        return length;
-    }
-
-    @Override
-    public String getFunctionName() {
-        if (targetFunction instanceof BaseFunction) {
-            return "bound " + ((BaseFunction) targetFunction).getFunctionName();
-        }
-        return "";
     }
 
     private static Object[] concat(Object[] first, Object[] second) {
