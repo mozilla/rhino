@@ -271,9 +271,9 @@ public class NativePromise extends ScriptableObject {
                     new PromiseAllResolver(iterator, (Scriptable) thisObj, cap, failFast);
             try {
                 return resolver.resolve(cx, scope);
-            } catch (RhinoException re) {
-                closeAfterError(iterable, iterator, re);
-                throw re;
+            } catch (RuntimeException | Error e) {
+                closeAfterError(iterable, iterator, e);
+                throw e;
             }
         } catch (RhinoException re) {
             cap.reject.call(
@@ -287,15 +287,16 @@ public class NativePromise extends ScriptableObject {
 
     /**
      * Close the iterator after an error, as IteratorClose does: an error from closing it is not
-     * thrown instead of re.
+     * thrown instead of the original one. This is done for every exception and error, as the
+     * finally block it replaces did, so that a stack overflow still closes the iterator.
      */
     private static void closeAfterError(
-            IteratorLikeIterable iterable, IteratorLikeIterable.Itr iterator, RhinoException re) {
+            IteratorLikeIterable iterable, IteratorLikeIterable.Itr iterator, Throwable error) {
         if (!iterator.isDone()) {
             try {
                 iterable.close();
-            } catch (RhinoException closeError) {
-                re.addSuppressed(closeError);
+            } catch (RuntimeException | Error closeError) {
+                error.addSuppressed(closeError);
             }
         }
     }
@@ -336,9 +337,9 @@ public class NativePromise extends ScriptableObject {
         try {
             try {
                 return performRace(cx, fscope, iterator, thisObj, cap);
-            } catch (RhinoException re) {
-                closeAfterError(iterable, iterator, re);
-                throw re;
+            } catch (RuntimeException | Error e) {
+                closeAfterError(iterable, iterator, e);
+                throw e;
             }
         } catch (RhinoException re) {
             cap.reject.call(
@@ -414,9 +415,9 @@ public class NativePromise extends ScriptableObject {
                     new PromiseAnyRejector(iterator, (Scriptable) thisObj, cap);
             try {
                 return rejector.reject(cx, fscope);
-            } catch (RhinoException re) {
-                closeAfterError(iterable, iterator, re);
-                throw re;
+            } catch (RuntimeException | Error e) {
+                closeAfterError(iterable, iterator, e);
+                throw e;
             }
         } catch (RhinoException re) {
             cap.reject.call(

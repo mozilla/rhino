@@ -4,7 +4,15 @@
 
 package org.mozilla.javascript.tests.es6;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.LambdaFunction;
+import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.TopLevel;
+import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.testutils.Utils;
 
 /** Built-ins that consume an iterator only close it when they stop early (GH #2627). */
@@ -109,5 +117,67 @@ public class IteratorCloseTest {
                         + "  Promise.all.call(C, source([1], { returnGetterThrows: true }));\n"
                         + "});\n"
                         + "out.replace('undefined', rejected)");
+    }
+
+    @Test
+    public void promiseCombinatorClosesAfterJavaException() {
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initStandardObjects();
+                    ScriptableObject.putProperty(
+                            scope,
+                            "javaResolve",
+                            new LambdaFunction(
+                                    scope,
+                                    "javaResolve",
+                                    1,
+                                    (lcx, lscope, thisObj, args) -> {
+                                        throw new IllegalStateException("resolve failed");
+                                    }));
+                    assertThrows(
+                            IllegalStateException.class,
+                            () -> promiseAllWithResolve(cx, scope, "javaResolve"));
+                    assertEquals("next, get return, return", log(cx, scope));
+                    return null;
+                });
+    }
+
+    @Test
+    public void promiseCombinatorClosesAfterStackOverflow() {
+        // In the interpreter, deep recursion uses the heap rather than the Java stack.
+        Utils.runWithMode(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initStandardObjects();
+                    cx.evaluateString(
+                            scope, "function recurse() { return recurse() + 1; }", "test", 1, null);
+                    assertThrows(
+                            StackOverflowError.class,
+                            () -> promiseAllWithResolve(cx, scope, "recurse"));
+                    assertEquals("next, get return, return", log(cx, scope));
+                    return null;
+                },
+                Context.EvaluationMethod.Compiler);
+    }
+
+    /** Runs Promise.all on a one-value source, with a constructor whose resolve is given. */
+    private static void promiseAllWithResolve(Context cx, VarScope scope, String resolve) {
+        cx.evaluateString(
+                scope,
+                SOURCE
+                        + "log = [];\n"
+                        + "function C(executor) { executor(function () {}, function () {}); }\n"
+                        + "C.resolve = "
+                        + resolve
+                        + ";\n"
+                        + "Promise.all.call(C, source([1], {}));",
+                "test",
+                1,
+                null);
+    }
+
+    private static String log(Context cx, VarScope scope) {
+        return Context.toString(cx.evaluateString(scope, "log.join(', ')", "log", 1, null));
     }
 }
