@@ -291,7 +291,7 @@ public class NativeArrayBuffer extends ScriptableObject {
      * this implementation can hold. Without the check, {@link ScriptRuntime#toIndex} would silently
      * clamp such values to {@link Integer#MAX_VALUE}.
      */
-    private static int toIndexBounded(Object val) {
+    static int toIndexBounded(Object val) {
         double length = ScriptRuntime.toNumber(val);
         if (length > (double) Integer.MAX_VALUE) {
             throw ScriptRuntime.rangeErrorById("msg.arraybuf.range.toobig");
