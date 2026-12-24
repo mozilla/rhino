@@ -226,6 +226,24 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
+    protected boolean putOwnProperty(int index, Scriptable start, Object val, boolean isThrow) {
+        if (start != this) {
+            return super.putOwnProperty(index, start, val, isThrow);
+        }
+        put(index, start, val);
+        return true;
+    }
+
+    @Override
+    protected boolean putOwnProperty(String name, Scriptable start, Object val, boolean isThrow) {
+        if (start != this || !ScriptRuntime.canonicalNumericIndexString(name).isPresent()) {
+            return super.putOwnProperty(name, start, val, isThrow);
+        }
+        put(name, start, val);
+        return true;
+    }
+
+    @Override
     public boolean delete(int index) {
         return arrayBuffer.isDetached() || index < 0 || index >= getLength();
     }

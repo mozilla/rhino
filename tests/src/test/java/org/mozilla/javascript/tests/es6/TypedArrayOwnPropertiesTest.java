@@ -31,6 +31,22 @@ public class TypedArrayOwnPropertiesTest {
     }
 
     @Test
+    public void objectAssignToTypedArray() {
+        Utils.assertWithAllModes_ES6(
+                "{\"0\":9,\"1\":2,\"foo\":3}",
+                "JSON.stringify(Object.assign(\n"
+                        + "  new Uint8Array([1, 2]), [9], {2: 5, '-0': 5, '1.5': 5, foo: 3}))");
+    }
+
+    @Test
+    public void objectAssignToObjectWithTypedArrayPrototype() {
+        Utils.assertWithAllModes_ES6(
+                "1,9",
+                "var ta = new Uint8Array([1, 2]);\n"
+                        + "[ta[0], Object.assign(Object.create(ta), [9])[0]].join()");
+    }
+
+    @Test
     public void getOwnPropertyDescriptor() {
         Utils.assertWithAllModes_ES6(
                 "{\"value\":7,\"writable\":true,\"enumerable\":true,\"configurable\":true}",
