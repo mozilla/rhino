@@ -284,6 +284,10 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
 
     @Override
     public Iterator<Entry> iterator() {
+        if (first == null) {
+            // Give the iterator a placeholder that the next put() can link to the new entry
+            first = last = makeDummy();
+        }
         return new Iter(first);
     }
 
