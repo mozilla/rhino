@@ -453,6 +453,9 @@ public class ScriptRuntime {
                 double d = ((Number) val).doubleValue();
                 return (!Double.isNaN(d) && d != 0.0);
             }
+            if (val instanceof SymbolKey) {
+                return true;
+            }
             if (val instanceof Scriptable) {
                 if (val instanceof ScriptableObject
                         && ((ScriptableObject) val).avoidObjectDetection()) {
@@ -1322,6 +1325,18 @@ public class ScriptRuntime {
             result.append("(");
         }
         result.append('{');
+
+        // This used to work only because Scriptable Undefined was an
+        // instance of Scriptable. That was probably a mistake, but
+        // lets maintain that beahviour...
+
+        if (thisObj == Undefined.instance) {
+            result.append('}');
+            if (toplevel) {
+                result.append(')');
+            }
+            return result.toString();
+        }
 
         // Make sure cx.iterating is set to null when done
         // so we don't leak memory
@@ -2475,8 +2490,7 @@ public class ScriptRuntime {
             boolean asFunctionCall,
             boolean isOptionalChainingCall) {
         Object result;
-        Scriptable thisObj =
-                Undefined.SCRIPTABLE_UNDEFINED; // It is used only if asFunctionCall==true.
+        Object thisObj = Undefined.instance; // It is used only if asFunctionCall==true.
 
         XMLObject firstXMLObject = null;
         for (; ; ) {
@@ -2560,7 +2574,7 @@ public class ScriptRuntime {
             String name,
             boolean isOptionalChainingCall) {
         Object result;
-        Scriptable thisObj = Undefined.SCRIPTABLE_UNDEFINED;
+        Object thisObj = Undefined.instance;
 
         XMLObject firstXMLObject = null;
         for (; ; ) {
@@ -3187,7 +3201,7 @@ public class ScriptRuntime {
             // Top scope is not a with scope or an activation frame,
             // the called function will resolve `globalThis` in its
             // realm.
-            storeScriptable(cx, Undefined.SCRIPTABLE_UNDEFINED);
+            storeScriptable(cx, Undefined.instance);
             return (Callable) result;
         }
 
@@ -3233,7 +3247,7 @@ public class ScriptRuntime {
                     result,
                     scope instanceof WithScope
                             ? ((WithScope) scope).getObject()
-                            : Undefined.SCRIPTABLE_UNDEFINED,
+                            : Undefined.instance,
                     name);
         }
 
@@ -3505,7 +3519,7 @@ public class ScriptRuntime {
                         || Undefined.isUndefined(value))) {
             return null;
         }
-        return new LookupResult(value, thisObj, property);
+        return new LookupResult(value, obj, property);
     }
 
     /**
@@ -3543,7 +3557,7 @@ public class ScriptRuntime {
         }
 
         Callable f = (Callable) value;
-        storeScriptable(cx, Undefined.SCRIPTABLE_UNDEFINED);
+        storeScriptable(cx, Undefined.instance);
         return f;
     }
 
@@ -3572,7 +3586,7 @@ public class ScriptRuntime {
         }
 
         Callable f = (Callable) value;
-        return new LookupResult(f, Undefined.SCRIPTABLE_UNDEFINED, value);
+        return new LookupResult(f, Undefined.instance, value);
     }
 
     /**
@@ -3583,7 +3597,7 @@ public class ScriptRuntime {
     public static Object callIterator(Object obj, Context cx, VarScope scope) {
         final Callable getIterator =
                 ScriptRuntime.getElemFunctionAndThis(obj, SymbolKey.ITERATOR, cx, scope);
-        final Scriptable iterable = ScriptRuntime.lastStoredScriptable(cx);
+        final Object iterable = ScriptRuntime.lastStoredScriptable(cx);
         return getIterator.call(cx, scope, iterable, ScriptRuntime.emptyArgs);
     }
 
@@ -3634,7 +3648,7 @@ public class ScriptRuntime {
     public static Object callSpecial(
             Context cx,
             Callable fun,
-            Scriptable thisObj,
+            Object thisObj,
             Object[] args,
             VarScope scope,
             Object callerThis,
@@ -3647,7 +3661,10 @@ public class ScriptRuntime {
         }
 
         if (callType == Node.SPECIALCALL_EVAL) {
-            if (thisObj.getParentScope() == null && NativeGlobal.isEvalFunction(fun)) {
+            if (NativeGlobal.isEvalFunction(fun)
+                    && (Undefined.isUndefined(thisObj)
+                            || !(thisObj instanceof Scriptable)
+                            || ((Scriptable) thisObj).getParentScope() == null)) {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
             }
@@ -3681,7 +3698,7 @@ public class ScriptRuntime {
         int L = args.length;
         Callable function = getCallable(thisObj);
 
-        Scriptable callThis =
+        Object callThis =
                 getApplyOrCallThis(cx, scope, L == 0 ? null : args[0], L, (Function) function);
 
         Object[] callArgs;
@@ -3701,9 +3718,9 @@ public class ScriptRuntime {
         return function.call(cx, scope, callThis, callArgs);
     }
 
-    public static Scriptable getApplyOrCallThis(
+    public static Object getApplyOrCallThis(
             Context cx, VarScope scope, Object arg0, int l, Function target) {
-        Scriptable callThis;
+        Object callThis;
         if (cx.hasFeature(Context.FEATURE_OLD_UNDEF_NULL_THIS)) {
             // Legacy behavior
             if (l != 0) {
@@ -3719,12 +3736,9 @@ public class ScriptRuntime {
         } else {
             // Spec-compliant behavior
             if (l != 0) {
-                callThis =
-                        arg0 == Undefined.instance
-                                ? Undefined.SCRIPTABLE_UNDEFINED
-                                : toObjectOrNull(cx, arg0, scope);
+                callThis = arg0;
             } else {
-                callThis = Undefined.SCRIPTABLE_UNDEFINED;
+                callThis = Undefined.instance;
             }
         }
 
@@ -3848,10 +3862,8 @@ public class ScriptRuntime {
                         1,
                         null,
                         compilerEnvironsProcessor);
-        Scriptable thisObject =
-                thisArg == Undefined.instance
-                        ? Undefined.SCRIPTABLE_UNDEFINED
-                        : (Scriptable) thisArg;
+        Object thisObject =
+                thisArg == Undefined.instance ? Undefined.instance : (Scriptable) thisArg;
         VarScope evalScope;
         if (isStrict
                 || (script instanceof JSScript && ((JSScript) script).getDescriptor().isStrict())) {
@@ -4581,6 +4593,8 @@ public class ScriptRuntime {
                 }
                 double d = by ? 1.0 : 0.0;
                 return eqNumber(d, x);
+            } else if (y instanceof CharSequence) {
+                return eqString((CharSequence) y, x);
             } else if (y instanceof BigInteger by) {
                 return eqBigInt(by, x);
             } else if (y instanceof Number ny) {
@@ -6269,15 +6283,15 @@ public class ScriptRuntime {
     }
 
     @Deprecated(since = "1.8.1", forRemoval = true)
-    private static void storeScriptable(Context cx, Scriptable value) {
+    private static void storeScriptable(Context cx, Object value) {
         // The previously stored scratchScriptable should be consumed
         if (cx.scratchScriptable != null) throw new IllegalStateException();
         cx.scratchScriptable = value;
     }
 
     @Deprecated(since = "1.8.1", forRemoval = true)
-    public static Scriptable lastStoredScriptable(Context cx) {
-        Scriptable result = cx.scratchScriptable;
+    public static Object lastStoredScriptable(Context cx) {
+        Object result = cx.scratchScriptable;
         cx.scratchScriptable = null;
         return result;
     }
@@ -6401,9 +6415,9 @@ public class ScriptRuntime {
         }
     }
 
-    public static Scriptable getThisForScope(VarScope scope, Object callThisArg) {
+    public static Object getThisForScope(VarScope scope, Object callThisArg) {
         if (Undefined.isUndefined(callThisArg)) {
-            return Undefined.SCRIPTABLE_UNDEFINED;
+            return Undefined.instance;
         }
         if (callThisArg == null) {
             return null;
@@ -6420,10 +6434,10 @@ public class ScriptRuntime {
         private static final long serialVersionUID = 8491017987326545970L;
 
         private final Object result;
-        private final Scriptable thisObj;
+        private final Object thisObj;
         private final Object name;
 
-        LookupResult(Object result, Scriptable thisObj, Object name) {
+        LookupResult(Object result, Object thisObj, Object name) {
             this.result = result;
             this.thisObj = thisObj;
             this.name = name;
@@ -6433,7 +6447,7 @@ public class ScriptRuntime {
             return result;
         }
 
-        public Scriptable getThis() {
+        public Object getThis() {
             return thisObj;
         }
 
