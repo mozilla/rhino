@@ -968,4 +968,84 @@ public class NativeDateTest {
                     return null;
                 });
     }
+
+    @Test
+    public void timeZoneWithChangedStandardOffset() {
+        // UTC+2 in January 2015, UTC+3 all year since September 2016
+        String tz = "Europe/Istanbul";
+        inTimeZone(tz, "2015-01-15T10:00:00.000Z", "new Date(2015, 0, 15, 12).toISOString()");
+        inTimeZone(tz, "2015-01-15T10:00:00.000Z", "new Date('2015-01-15T12:00').toISOString()");
+        inTimeZone(tz, "2015-01-15T10:00:00.000Z", "new Date('Jan 15 2015 12:00').toISOString()");
+        inTimeZone(tz, "12", "String(new Date('2015-01-15T10:00Z').getHours())");
+        inTimeZone(tz, "-120", "String(new Date('2015-01-15T10:00Z').getTimezoneOffset())");
+        inTimeZone(
+                tz,
+                "Thu Jan 15 2015 12:00:00 GMT+0200",
+                "new Date('2015-01-15T10:00Z').toString().slice(0, 33)");
+        inTimeZone(
+                tz,
+                "2015-01-15T06:00:00.000Z",
+                "var d = new Date('2015-01-15T10:00Z'); d.setHours(8); d.toISOString()");
+        inTimeZone(tz, "2024-01-15T09:00:00.000Z", "new Date(2024, 0, 15, 12).toISOString()");
+
+        // UTC+4 from 2011 to 2014, UTC+3 since then
+        inTimeZone(
+                "Europe/Moscow",
+                "2012-01-15T08:00:00.000Z",
+                "new Date(2012, 0, 15, 12).toISOString()");
+
+        // skipped 30 December 2011
+        tz = "Pacific/Apia";
+        inTimeZone(tz, "2011-12-30T09:00:00.000Z", "new Date(2011, 11, 29, 23).toISOString()");
+        inTimeZone(tz, "2011-12-30T11:00:00.000Z", "new Date(2011, 11, 31, 1).toISOString()");
+    }
+
+    @Test
+    public void timeZoneWithHalfHourDaylightSaving() {
+        inTimeZone(
+                "Australia/Lord_Howe",
+                "2020-01-15T01:00:00.000Z",
+                "new Date(2020, 0, 15, 12).toISOString()");
+    }
+
+    @Test
+    public void daylightSavingBefore1970() {
+        // issue #384
+        inTimeZone(
+                "Asia/Shanghai",
+                "Sun May 04 1969 12:00:00 GMT+0800",
+                "new Date(1969, 4, 4, 12).toString().slice(0, 33)");
+        inTimeZone(
+                "Europe/Berlin",
+                "Sun May 04 1969 00:00:00 GMT+0100",
+                "new Date(1969, 4, 4).toString().slice(0, 33)");
+        inTimeZone(
+                "America/New_York",
+                "Fri Jul 04 1969 00:00:00 GMT-0400",
+                "new Date(1969, 6, 4).toString().slice(0, 33)");
+    }
+
+    @Test
+    public void localTimeSkippedOrRepeated() {
+        String tz = "America/New_York";
+        inTimeZone(tz, "2020-03-08T06:59:00.000Z", "new Date(2020, 2, 8, 1, 59).toISOString()");
+        inTimeZone(tz, "2020-03-08T07:30:00.000Z", "new Date(2020, 2, 8, 2, 30).toISOString()");
+        inTimeZone(tz, "2020-03-08T07:30:00.000Z", "new Date('2020-03-08T02:30').toISOString()");
+        inTimeZone(tz, "2020-03-08T07:00:00.000Z", "new Date(2020, 2, 8, 3).toISOString()");
+        inTimeZone(tz, "2020-11-01T05:30:00.000Z", "new Date(2020, 10, 1, 1, 30).toISOString()");
+        inTimeZone(tz, "2020-11-01T07:00:00.000Z", "new Date(2020, 10, 1, 2).toISOString()");
+    }
+
+    private static void inTimeZone(final String tz, final String expected, final String js) {
+        Utils.runWithAllModes(
+                cx -> {
+                    TopLevel scope = cx.initStandardObjects();
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    cx.setTimeZone(TimeZone.getTimeZone(tz));
+
+                    final Object res = cx.evaluateString(scope, js, "test.js", 0, null);
+                    assertEquals(expected, res);
+                    return null;
+                });
+    }
 }
