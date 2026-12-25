@@ -119,4 +119,43 @@ public class NativeBigInt2Test {
                 "\u0661\u0660\u066c\u0660\u0660\u0660",
                 "let n = 10000n; n.toLocaleString('ar-SA')");
     }
+
+    @Test
+    public void numbersAreNotConvertedToBigInt() {
+        String[] scripts = {
+            "BigInt.asIntN(8, 5)",
+            "BigInt.asUintN(8, 5)",
+            "BigInt.asUintN(8, 1.5)",
+            "BigInt.asUintN(8, NaN)",
+            "BigInt.asUintN(8, Object(5))",
+            "new BigInt64Array([1])",
+            "BigUint64Array.of(1)",
+            "new BigInt64Array(1)[0] = 1",
+            "new BigUint64Array(1)[0] = 1",
+            "new BigInt64Array(1).fill(1)",
+            "new BigInt64Array(1).set([1])",
+            "new DataView(new ArrayBuffer(8)).setBigInt64(0, 1)",
+        };
+        for (String script : scripts) {
+            Utils.assertWithAllModes_ES6(
+                    script,
+                    "TypeError",
+                    "var r; try { " + script + "; r = 'ok'; } catch (e) { r = e.name; } r");
+        }
+    }
+
+    @Test
+    public void bigIntFunctionAcceptsIntegers() {
+        Utils.assertWithAllModes_ES6("5", "BigInt(5).toString()");
+        Utils.assertWithAllModes_ES6("5", "BigInt(Object(5)).toString()");
+        Utils.assertWithAllModes_ES6(
+                "RangeError", "var r; try { BigInt(1.5) } catch (e) { r = e.name; } r");
+    }
+
+    @Test
+    public void numberPassedToJavaBigInteger() {
+        Utils.assertWithAllModes_ES6(
+                "6", "'' + new java.math.BigInteger('1').add(java.math.BigInteger.valueOf(5))");
+        Utils.assertWithAllModes_ES6("6", "'' + new java.math.BigInteger('1').add(5)");
+    }
 }

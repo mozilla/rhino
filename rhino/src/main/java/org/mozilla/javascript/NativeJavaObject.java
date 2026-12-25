@@ -709,7 +709,7 @@ public class NativeJavaObject implements Scriptable, SymbolScriptable, Wrapper, 
             if (valueClass == BigInteger.class) {
                 return value;
             }
-            return ScriptRuntime.toBigInt(value);
+            return ScriptRuntime.toBigIntFromNumeric(value);
         }
 
         if (type.isFloat()) {
