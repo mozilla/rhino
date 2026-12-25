@@ -760,10 +760,11 @@ class JavaMembers {
         if (type == null || !hierarchy.add(type)) {
             return;
         }
-        collectHierarchy(type.getSuperclass(), hierarchy);
+        // same order as Class.getFields(): interfaces before the superclass
         for (Class<?> iface : type.getInterfaces()) {
             collectHierarchy(iface, hierarchy);
         }
+        collectHierarchy(type.getSuperclass(), hierarchy);
     }
 
     private static ExecutableBox extractGetMethod(ExecutableBox[] methods, boolean isStatic) {

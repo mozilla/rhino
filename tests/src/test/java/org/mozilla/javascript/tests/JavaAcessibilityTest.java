@@ -91,6 +91,23 @@ public class JavaAcessibilityTest {
         assertEquals(Integer.valueOf(8), result);
     }
 
+    public interface ClashingConstants {
+        int CLASHING = 1;
+    }
+
+    public static class ClashingBase {
+        public static int CLASHING = 2;
+    }
+
+    public static class ClashingFields extends ClashingBase implements ClashingConstants {}
+
+    /** A superclass field wins over an interface constant, like without enhanced access. */
+    @Test
+    public void superclassFieldWinsOverInterfaceConstant() {
+        String script = "Packages." + ClashingFields.class.getName() + ".CLASHING";
+        assertEquals(Integer.valueOf(2), runScript(script));
+    }
+
     @Test
     public void accessingMethods() {
         Object result = runScript(importClass + "PrivateAccessClass.staticPackagePrivateMethod()");
