@@ -2131,10 +2131,13 @@ public class NativeRegExp extends ScriptableObject {
                                     reportError("msg.invalid.class", "");
                                 }
                             } else {
-                                // if we have a '-' after this and we're in unicode mode, we fail
-                                if (state.cp < state.cpend
+                                // an escape can't start a range in unicode mode, but a '-' at the
+                                // end of the class is a literal
+                                if (params.unicodeMode
+                                        && state.cp < state.cpend
                                         && src[state.cp] == '-'
-                                        && params.unicodeMode) {
+                                        && (state.cp + 1 == state.cpend
+                                                || src[state.cp + 1] != ']')) {
                                     reportError("msg.invalid.class", "");
                                 }
                             }

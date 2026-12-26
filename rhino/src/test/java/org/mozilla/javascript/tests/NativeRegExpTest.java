@@ -998,6 +998,26 @@ public class NativeRegExpTest {
         Utils.assertWithAllModes_ES6("true-true-true-false", script);
     }
 
+    @Test
+    public void hyphenAtEndOfClassAfterEscapeInUnicodeMode() {
+        Utils.assertWithAllModes_ES6("a-b_c", "/[\\w-]+/u.exec('!a-b_c d')[0]");
+        Utils.assertWithAllModes_ES6("a-b_c", "new RegExp('[\\\\w-]+', 'u').exec('!a-b_c d')[0]");
+        Utils.assertWithAllModes_ES6("2024-01-02", "/[\\d-]+/u.exec('on 2024-01-02')[0]");
+        Utils.assertWithAllModes_ES6("é-ß", "/[\\p{L}-]+/u.exec('1é-ß2')[0]");
+        Utils.assertWithAllModes_ES6("A-b", "/[_\\w-]+/iu.exec('A-b')[0]");
+        Utils.assertWithAllModes_ES6(" .", "/[^\\w-]+/u.exec('a-b .c')[0]");
+    }
+
+    @Test
+    public void escapeAsRangeBoundInUnicodeMode() {
+        final String expected = "SyntaxError: Invalid character class";
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-a]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w--]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-\\\\d]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[a-\\\\d]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-', 'u')");
+    }
+
     // The spec says that \\u and \\x should be followed by exactly 4 and 2 hex digits respectively
     // for them to be valid unicode escapes. Rhino allows them to be followed by less than 4 or 2
     @Test
