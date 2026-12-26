@@ -18,6 +18,7 @@ import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,6 +163,7 @@ public class NativeRegExp extends ScriptableObject {
     private static final byte REOP_END = REOP_ASSERTBACKNOTTEST + 1;
 
     private static final int ANCHOR_BOL = -2;
+    private static final int MIN_UNCACHED_LOOP_ROUNDS = 1000;
 
     private static final ClassDescriptor DESCRIPTOR;
     private static final JSDescriptor<JSFunction> EXEC_DESCRIPTOR;
@@ -1023,6 +1025,8 @@ public class NativeRegExp extends ScriptableObject {
             prettyPrintRE(regexp);
         }
         regexp.parenCount = state.parenCount;
+        regexp.canCacheFailedLoops =
+                state.maxBackReference == 0 && state.namedCaptureBackRefs.isEmpty();
 
         // If re starts with literal, init anchorCh accordingly
         switch (regexp.program[0]) {
@@ -3949,9 +3953,11 @@ public class NativeRegExp extends ScriptableObject {
                                     pc += getOffset(program, pc);
                                     break switchStatement;
                                 }
-                                if (state.min == 0 && (gData.cp == state.index || state.max == 0)) {
-                                    // matched an empty string or an {0} quantifier, that'll get us
-                                    // nowhere
+                                if ((state.min == 0 && (gData.cp == state.index || state.max == 0))
+                                        || (--gData.uncachedLoopRounds < 0
+                                                && gData.hasLoopFailedHere(state, pc, end))) {
+                                    // matched an empty string or an {0} quantifier, or failed here
+                                    // before, that'll get us nowhere
                                     result = false;
                                     continuationPc = state.continuationPc;
                                     continuationOp = state.continuationOp;
@@ -4072,8 +4078,11 @@ public class NativeRegExp extends ScriptableObject {
                                 continuationOp = state.continuationOp;
                                 break;
                             }
-                            if (state.min == 0 && gData.cp == state.index) {
-                                // Matched an empty string, that'll get us nowhere.
+                            if ((state.min == 0 && gData.cp == state.index)
+                                    || (--gData.uncachedLoopRounds < 0
+                                            && gData.hasLoopFailedHere(state, pc, end))) {
+                                // Matched an empty string or failed here before, that'll get us
+                                // nowhere.
                                 result = false;
                                 continuationPc = state.continuationPc;
                                 continuationOp = state.continuationOp;
@@ -4163,6 +4172,13 @@ public class NativeRegExp extends ScriptableObject {
 
         gData.multiline = multiline || (re.flags & JSREG_MULTILINE) != 0;
         gData.regexp = re;
+        // Atomic loops are compiled for the pattern's own flag, RegExp.multiline can break them
+        boolean canCacheFailedLoops =
+                re.canCacheFailedLoops && gData.multiline == ((re.flags & JSREG_MULTILINE) != 0);
+        gData.uncachedLoopRounds =
+                canCacheFailedLoops
+                        ? 8L * (end - start) + MIN_UNCACHED_LOOP_ROUNDS
+                        : Long.MAX_VALUE;
 
         int anchorCodePoint = gData.regexp.anchorCodePoint;
         //
@@ -5137,6 +5153,7 @@ class RECompiled implements Serializable {
     int classCount; /* count [...] bitmaps */
     RECharSet[] classList; /* list of [...] bitmaps */
     int anchorCodePoint = -1; /* if >= 0, then re starts with this literal char */
+    boolean canCacheFailedLoops; /* no back references, so captures can't change the outcome */
 
     RECompiled(String str) {
         this.source = str.toCharArray();
@@ -5293,6 +5310,8 @@ class REBackTrackData {
 }
 
 class REGlobalData {
+    private static final long MAX_FAILED_LOOP_BITS = 1L << 26;
+
     boolean multiline;
     RECompiled regexp; /* the RE in execution */
     int skipped; /* chars skipped anchoring this r.e. */
@@ -5303,6 +5322,37 @@ class REGlobalData {
     REProgState stateStackTop; /* stack of state of current ancestors */
 
     REBackTrackData backTrackStackTop; /* last matched-so-far position */
+
+    long uncachedLoopRounds; /* loop rounds left before failed loops are recorded */
+    private int cachedLoops;
+    private BitSet[] failedLoops; /* positions where a loop was tried, by the loop's pc */
+
+    /**
+     * Whether an open-ended loop already got to the current position in the same state. A match
+     * ends the search, so that attempt failed, and so would this one. Records the position if not.
+     */
+    boolean hasLoopFailedHere(REProgState loop, int pc, int end) {
+        if (loop.max != -1 || loop.min > 1) return false;
+
+        // The outcome also depends on the enclosing loops: on the rounds that a counted loop has
+        // left, and on whether the current round is still empty. Assertions have max == 0.
+        for (REProgState outer = loop.previous; outer != null; outer = outer.previous) {
+            boolean fixedRounds = outer.max == -1 || outer.max == 1;
+            boolean acceptsRound = outer.min == 1 || (outer.min == 0 && outer.index != cp);
+            if (!fixedRounds || !acceptsRound) return false;
+        }
+
+        if (failedLoops == null) failedLoops = new BitSet[regexp.program.length];
+        BitSet positions = failedLoops[pc];
+        if (positions == null) {
+            if ((cachedLoops + 1) * (end + 1L) > MAX_FAILED_LOOP_BITS) return false;
+            cachedLoops++;
+            positions = failedLoops[pc] = new BitSet(end + 1);
+        }
+        if (positions.get(cp)) return true;
+        positions.set(cp);
+        return false;
+    }
 
     /** Get start of parenthesis capture contents, -1 for empty. */
     int parensIndex(int i) {
