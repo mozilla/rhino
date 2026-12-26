@@ -2114,11 +2114,6 @@ public final class IRFactory {
             result.addChildToBack(ifNotTarget);
         }
 
-        if (cond.getFirstChild() != null) {
-            Node conditionalChild = cond.getFirstChild();
-            result.setLineColumnNumber(conditionalChild.getLineno(), conditionalChild.getColumn());
-        }
-
         return result;
     }
 
