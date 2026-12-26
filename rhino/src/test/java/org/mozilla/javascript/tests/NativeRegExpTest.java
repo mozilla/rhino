@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.regexp.NativeRegExp;
 import org.mozilla.javascript.testutils.Utils;
@@ -1284,6 +1287,54 @@ public class NativeRegExpTest {
                         + "/.*$/s.exec('a\\nb').index,"
                         + "/[a\\nb]*$/s.exec('a\\nb')[0]"
                         + "].join('-')");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/^[A-Z]+\\.([A-Z]+)*$/.exec('ABCDEFV.' + 'A'.repeat(100) + '@B.COM')",
+                "/^(a|aa)+$/.exec('a'.repeat(100) + '!')",
+                "/^(a*)*$/.exec('a'.repeat(100) + '!')",
+                "/^(a+?)+?$/.exec('a'.repeat(100) + '!')",
+                "/^(?:(?:a+)+b?)?$/.exec('a'.repeat(100) + '!')",
+                "/^(?=a)(a+)+(?!!)$/.exec('a'.repeat(100) + '!')",
+                "/a.*b.*c/.exec('ab'.repeat(1000))"
+            })
+    public void nestedLoopsFailWithoutRetryingTheSamePositions(String script) {
+        assertEquals("null", evaluateWithStepLimit(script));
+    }
+
+    @Test
+    public void nestedLoopsKeepCapturesAfterManyFailures() {
+        String input = "'a'.repeat(100) + 'c'";
+        assertEquals(
+                "[\"" + "a".repeat(100) + "c\",null,\"" + "a".repeat(100) + "\"]",
+                evaluateWithStepLimit("JSON.stringify(/^(?:(a+)+b|(a+)+c)$/.exec(" + input + "))"));
+        assertEquals(
+                "[\"" + "a".repeat(100) + "c\",\"a\"]",
+                evaluateWithStepLimit(
+                        "JSON.stringify(/^(?:(?:a+)+b|(?:(a)|b)+c)$/.exec(" + input + "))"));
+    }
+
+    private static String evaluateWithStepLimit(String script) {
+        ContextFactory factory =
+                new ContextFactory() {
+                    @Override
+                    protected void observeInstructionCount(Context cx, int instructionCount) {
+                        throw new AssertionError("Too many steps: " + script);
+                    }
+                };
+        String[] result = new String[1];
+        Utils.runWithAllModes(
+                factory,
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    cx.setInstructionObserverThreshold(1_000_000);
+                    TopLevel scope = cx.initStandardObjects();
+                    result[0] = Context.toString(cx.evaluateString(scope, script, "test", 1, null));
+                    return null;
+                });
+        return result[0];
     }
 
     @Test
