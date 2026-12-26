@@ -1051,6 +1051,7 @@ public class NativeRegExp extends ScriptableObject {
                 break;
             case REOP_ALT:
                 RENode n = state.result;
+                while (n.op == REOP_EMPTY) n = n.next; // empty groups aren't in the program
                 if (n.kid.op == REOP_BOL && n.kid2.op == REOP_BOL) {
                     regexp.anchorCodePoint = ANCHOR_BOL;
                 }

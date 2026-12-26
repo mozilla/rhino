@@ -2063,4 +2063,10 @@ public class NativeRegExpTest {
                         + "/^\\p{Lt}$/ui.test('\\u{01C6}') + '-' + "
                         + "/^\\p{Lt}$/ui.test('\\u{01C4}')");
     }
+
+    @Test
+    public void emptyGroupBeforeAlternatives() {
+        Utils.assertWithAllModes_ES6("ab-x", "'ab-x'.match(/(?:)(?:ab|\\w)/g).join('-')");
+        Utils.assertWithAllModes_ES6("a", "'aba'.match(/(?:)(?:^a|^b)/g).join('-')");
+    }
 }
