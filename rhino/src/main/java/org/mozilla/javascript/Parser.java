@@ -1622,6 +1622,7 @@ public class Parser {
         ConditionData data = condition();
         boolean isES6 = compilerEnv.getLanguageVersion() >= Context.VERSION_ES6;
         boolean savedInSingleStatementContext = inSingleStatementContext;
+        boolean savedInSingleStatementDeclContext = inSingleStatementDeclContext;
         inSingleStatementContext = isES6;
         inSingleStatementDeclContext = inSingleStatementContext;
         AstNode ifTrue = parseImplicitBlockIfFunction(pn);
@@ -1638,7 +1639,7 @@ public class Parser {
             ifFalse = parseImplicitBlockIfFunction(null);
         }
         inSingleStatementContext = savedInSingleStatementContext;
-        inSingleStatementDeclContext = savedInSingleStatementContext;
+        inSingleStatementDeclContext = savedInSingleStatementDeclContext;
         int end = getNodeEnd(ifFalse != null ? ifFalse : ifTrue);
         pn.setLength(end - pos);
         pn.setCondition(data.condition);
@@ -2161,11 +2162,17 @@ public class Parser {
                 CatchClause catchNode = new CatchClause(catchPos);
                 catchNode.setLineColumnNumber(catchLine, catchColumn);
                 pushScope(catchScope);
+                boolean savedInSingleStatementContext = inSingleStatementContext;
+                boolean savedInSingleStatementDeclContext = inSingleStatementDeclContext;
+                inSingleStatementContext = false;
+                inSingleStatementDeclContext = false;
                 try {
                     statements(catchScope);
                 } finally {
                     hasUndefinedBeenRedefined = previous;
                     popScope();
+                    inSingleStatementContext = savedInSingleStatementContext;
+                    inSingleStatementDeclContext = savedInSingleStatementDeclContext;
                 }
 
                 tryEnd = getNodeEnd(catchScope);
@@ -4964,6 +4971,8 @@ public class Parser {
         private Scope savedCurrentScope;
         private int savedEndFlags;
         private boolean savedInForInit;
+        private boolean savedInSingleStatementContext;
+        private boolean savedInSingleStatementDeclContext;
         private Map<String, LabeledStatement> savedLabelSet;
         private List<Loop> savedLoopSet;
         private List<Jump> savedLoopAndSwitchSet;
@@ -4991,6 +5000,12 @@ public class Parser {
             savedInForInit = Parser.this.inForInit;
             Parser.this.inForInit = false;
 
+            savedInSingleStatementContext = Parser.this.inSingleStatementContext;
+            Parser.this.inSingleStatementContext = false;
+
+            savedInSingleStatementDeclContext = Parser.this.inSingleStatementDeclContext;
+            Parser.this.inSingleStatementDeclContext = false;
+
             savedHasUndefinedBeenRedefined = Parser.this.hasUndefinedBeenRedefined;
             // we want to inherit the current value
         }
@@ -5003,6 +5018,8 @@ public class Parser {
             Parser.this.loopAndSwitchSet = savedLoopAndSwitchSet;
             Parser.this.endFlags = savedEndFlags;
             Parser.this.inForInit = savedInForInit;
+            Parser.this.inSingleStatementContext = savedInSingleStatementContext;
+            Parser.this.inSingleStatementDeclContext = savedInSingleStatementDeclContext;
             Parser.this.hasUndefinedBeenRedefined = savedHasUndefinedBeenRedefined;
         }
     }
