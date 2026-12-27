@@ -6,7 +6,7 @@
 
 print("----------------------------------------");
 
-// Use the XML constructor to parse an string into an XML object
+// Use the XML constructor to parse a string into an XML object
 var John = "<employee><name>John</name><age>25</age></employee>";
 var Sue ="<employee><name>Sue</name><age>32</age></employee>";
 var tagName = "employees";
@@ -50,7 +50,7 @@ order.item[0].description = "Small Rodents";
 order.item[0].quantity = 10;
 order.item[0].price = 6.95;
 
-print("The order custructed using expandos and super-expandos is:\n" + order);
+print("The order constructed using expandos and super-expandos is:\n" + order);
 
 // append a new item to the order
 order.item += <item><description>Catapult</description><price>139.95</price></item>;
@@ -179,7 +179,7 @@ print("The employee named Joe is:\n" + e.employee.(name == "Joe"));
 print("Employees with ids 1 & 2:\n" + e.employee.(@id == 1 || @id == 2)); 
 
 // name of employee with id 1
-print("Name of the the employee with ID=1: " + e.employee.(@id == 1).name);
+print("Name of the employee with ID=1: " + e.employee.(@id == 1).name);
 
 print("----------------------------------------");
 
