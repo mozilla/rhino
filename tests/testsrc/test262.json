@@ -1883,8 +1883,6 @@
                 "prototype/subarray/coerced-begin-end-grow.js": {},
                 "prototype/subarray/coerced-begin-end-shrink.js": {},
                 "prototype/subarray/resizable-buffer.js": {},
-                "prototype/Symbol.toStringTag/BigInt/name.js": {},
-                "prototype/Symbol.toStringTag/name.js": {},
                 "prototype/toLocaleString/resizable-buffer.js": {},
                 "prototype/toLocaleString/user-provided-tolocalestring-grow.js": {},
                 "prototype/toLocaleString/user-provided-tolocalestring-shrink.js": {},
