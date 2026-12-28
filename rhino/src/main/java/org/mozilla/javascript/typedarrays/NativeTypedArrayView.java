@@ -226,6 +226,24 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
+    protected boolean putOwnProperty(int index, Scriptable start, Object val, boolean isThrow) {
+        if (start != this) {
+            return super.putOwnProperty(index, start, val, isThrow);
+        }
+        put(index, start, val);
+        return true;
+    }
+
+    @Override
+    protected boolean putOwnProperty(String name, Scriptable start, Object val, boolean isThrow) {
+        if (start != this || !ScriptRuntime.canonicalNumericIndexString(name).isPresent()) {
+            return super.putOwnProperty(name, start, val, isThrow);
+        }
+        put(name, start, val);
+        return true;
+    }
+
+    @Override
     public boolean delete(int index) {
         return arrayBuffer.isDetached() || index < 0 || index >= getLength();
     }
@@ -242,13 +260,21 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
     }
 
     @Override
-    public Object[] getIds() {
-        int len = getLength();
-        Object[] ret = new Object[len];
-        for (int i = 0; i < len; i++) {
-            ret[i] = Integer.valueOf(i);
+    protected int getExternalElementCount() {
+        return isTypedArrayOutOfBounds() ? 0 : getLength();
+    }
+
+    @Override
+    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+        if (!ScriptRuntime.isSymbol(id)) {
+            Optional<Double> num =
+                    ScriptRuntime.canonicalNumericIndexString(ScriptRuntime.toString(id));
+            if (num.isPresent()) {
+                int idx = toIndex(num.get());
+                return checkIndex(idx) ? null : buildDataDescriptor(js_get(idx), EMPTY);
+            }
         }
-        return ret;
+        return super.getOwnPropertyDescriptor(cx, id);
     }
 
     private boolean isFixedLength() {

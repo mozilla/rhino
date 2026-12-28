@@ -145,6 +145,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return hasIndexedOwnProperties || externalData != null;
     }
 
+    /** Returns the number of own elements, indexed from 0, that are not stored as slots. */
+    protected int getExternalElementCount() {
+        return externalData == null ? 0 : externalData.getArrayLength();
+    }
+
     /** Marks this object as one that can provide own indexed properties. */
     final void markIndexedProperty() {
         hasIndexedOwnProperties = true;
@@ -3059,7 +3064,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     Object[] getIds(
             CompoundOperationMap<Scriptable> map, boolean getNonEnumerable, boolean getSymbols) {
         Object[] a;
-        int externalLen = (externalData == null ? 0 : externalData.getArrayLength());
+        int externalLen = getExternalElementCount();
 
         if (externalLen == 0) {
             a = ScriptRuntime.emptyArgs;
