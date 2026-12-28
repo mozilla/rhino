@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
@@ -1314,6 +1315,44 @@ public class NativeRegExpTest {
                 "[\"" + "a".repeat(100) + "c\",\"a\"]",
                 evaluateWithStepLimit(
                         "JSON.stringify(/^(?:(?:a+)+b|(?:(a)|b)+c)$/.exec(" + input + "))"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '~',
+            value = {
+                "(c*?a+)\\1+?             ~ bacaaabb ~ [17,\"aa\"]",
+                "(?<n>c*?a+)\\k<n>+?      ~ bacaaabb ~ [17,\"aa\"]",
+                ".{1,3}a{1}$              ~ a        ~ [11,\"zzza\"]",
+                "(?:a+?b?){1,2}$          ~ aabab    ~ [14,\"aabab\"]",
+                "(?:(?:a*)+b??|bc)+c      ~ bcc      ~ [14,\"bc\"]",
+                "(?!.+a*)                 ~ aaaaa    ~ [19,\"\"]",
+                "[ab](?!a*a+)a            ~ aaa      ~ null",
+                "z*z{2,}z                 ~ ''       ~ [0,\"zzzzzzzzzzzzzz\"]",
+                "(?:a+){2,}               ~ aa       ~ [14,\"aa\"]",
+                "(?:(?:a+)+){2,}          ~ aa       ~ [14,\"aa\"]"
+            })
+    public void loopsAreTriedAgainWhenTheOutcomeCanDiffer(
+            String pattern, String text, String expected) {
+        // The first alternative takes enough rounds to start the record of failed loops
+        assertEquals(
+                expected,
+                evaluateWithStepLimit(
+                        "var m = /^(?:z+)+!|"
+                                + pattern
+                                + "/.exec('z'.repeat(14) + '"
+                                + text
+                                + "'); JSON.stringify(m && [m.index, m[0]])"));
+    }
+
+    @Test
+    public void loopsAreTriedAgainWithStaticMultiline() {
+        // exec() finds a wrong match here, loops before $ are compiled for the pattern's own flag
+        assertEquals(
+                "true",
+                evaluateWithStepLimit(
+                        "RegExp.multiline = true;"
+                                + "/^(?:z+)+!|[a\\n]+$/.test('z'.repeat(14) + 'a\\n\\nx')"));
     }
 
     private static String evaluateWithStepLimit(String script) {
