@@ -6,7 +6,6 @@ package org.mozilla.javascript.engine;
 
 import java.util.LinkedHashSet;
 import javax.script.Bindings;
-import org.mozilla.javascript.CompoundOperationMap;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
@@ -59,14 +58,13 @@ public class BindingsObject extends ScriptableObject {
     }
 
     @Override
-    protected Object[] getIds(
-            CompoundOperationMap<Scriptable> map, boolean getNonEnumerable, boolean getSymbols) {
-        if (map.isEmpty()) {
+    protected Object[] combineOwnPropertyIds(
+            Object[] ids, boolean getNonEnumerable, boolean getSymbols) {
+        if (super.isEmpty()) {
             return bindings.keySet().toArray();
         }
-        Object[] slots = super.getIds(map, getNonEnumerable, getSymbols);
         var result = new LinkedHashSet<Object>();
-        for (Object id : slots) {
+        for (Object id : ids) {
             if (id instanceof Integer) {
                 result.add(id);
             }
@@ -74,17 +72,17 @@ public class BindingsObject extends ScriptableObject {
         // Keep the bindings' order even when a declaration also created a slot.
         for (String name : bindings.keySet()) {
             long index = ScriptRuntime.indexFromString(name);
-            if (index >= 0 && map.query(null, (int) index) != null) {
+            if (index >= 0 && super.has((int) index, this)) {
                 continue;
             }
             if (getNonEnumerable
-                    || map.query(name, 0) == null
+                    || !super.has(name, this)
                     || (getAttributes(name) & DONTENUM) == 0) {
                 result.add(name);
             }
         }
         // String slots alone are not visible through has(String, Scriptable).
-        for (Object id : slots) {
+        for (Object id : ids) {
             if (getNonEnumerable || !(id instanceof String)) {
                 result.add(id);
             }

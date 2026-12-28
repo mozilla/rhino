@@ -620,7 +620,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
     }
 
     @Override
-    protected Object[] getIds(
+    Object[] getIds(
             CompoundOperationMap<Scriptable> map, boolean getNonEnumerable, boolean getSymbols) {
         Object[] result = super.getIds(map, getNonEnumerable, getSymbols);
 

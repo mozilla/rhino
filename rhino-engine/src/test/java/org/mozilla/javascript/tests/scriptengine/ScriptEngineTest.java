@@ -157,6 +157,15 @@ public class ScriptEngineTest {
     }
 
     @Test
+    public void nonEnumerableBinding() throws ScriptException {
+        engine.put("hidden", 1);
+        String hide = "Object.defineProperty(this, 'hidden', {enumerable: false}); ";
+        assertEquals("", engine.eval(hide + "Object.keys(this).join()"));
+        assertEquals("", engine.eval(hide + "Object.keys(Object.assign({}, this)).join()"));
+        assertEquals("hidden", engine.eval(hide + "Reflect.ownKeys(this).join()"));
+    }
+
+    @Test
     public void bindingAndSlotWithSameIndex() throws ScriptException {
         engine.put("3", 9);
         assertEquals(
