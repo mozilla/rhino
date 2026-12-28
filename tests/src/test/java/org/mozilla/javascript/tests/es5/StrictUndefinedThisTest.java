@@ -218,4 +218,27 @@ public class StrictUndefinedThisTest {
                 "undefined",
                 "function* g() { 'use strict'; yield typeof this; }\n" + "g().next().value;");
     }
+
+    // --- primitive receivers are passed unboxed to strict methods
+
+    private static final String PRIMITIVE_SETUP =
+            "var sym = Symbol('m');\n"
+                    + "String.prototype[sym] = function () { 'use strict'; return typeof this; };\n"
+                    + "String.prototype.plain = function () { 'use strict'; return typeof this; };\n"
+                    + "var key = 'plain';\n";
+
+    @Test
+    public void primitivePropertyCallThis() {
+        Utils.assertWithAllModes_ES6("string", PRIMITIVE_SETUP + "'abc'.plain();");
+    }
+
+    @Test
+    public void primitiveStringElementCallThis() {
+        Utils.assertWithAllModes_ES6("string", PRIMITIVE_SETUP + "'abc'[key]();");
+    }
+
+    @Test
+    public void primitiveSymbolElementCallThis() {
+        Utils.assertWithAllModes_ES6("string", PRIMITIVE_SETUP + "'abc'[sym]();");
+    }
 }

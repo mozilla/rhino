@@ -65,6 +65,14 @@ class BuiltInAccessorTest {
     }
 
     @Test
+    void protoGetterOnBooleanPrimitive() {
+        Utils.assertWithAllModes_ES6(
+                true,
+                "Object.getOwnPropertyDescriptor(Object.prototype, '__proto__').get.call(true)"
+                        + " === Boolean.prototype");
+    }
+
+    @Test
     void protoGetterOnUndefinedThrows() {
         Utils.assertEcmaErrorES6(
                 "TypeError: Cannot convert undefined to an object.",
