@@ -14,6 +14,7 @@ import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.testutils.Utils;
 
+@SuppressWarnings("deprecation")
 public class LambdaAccessorSlotTest {
     @Test
     public void testGetterProperty() {

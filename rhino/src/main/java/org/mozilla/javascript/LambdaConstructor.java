@@ -296,23 +296,38 @@ public class LambdaConstructor extends LambdaFunction {
      * Define a property on the prototype using a function. The function will be wired to a
      * JavaScript function, so the resulting property will look just like one that was defined using
      * "Object.defineOwnProperty" with a property descriptor.
+     *
+     * @deprecated use {@link #definePrototypeAccessor} instead.
      */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx, String name, ScriptableObject.LambdaGetterFunction getter, int attributes) {
         ScriptableObject proto = getPrototypeScriptable();
         proto.defineProperty(cx, getDeclarationScope(), name, getter, null, attributes);
     }
 
+    /**
+     * @deprecated use {@link #defineAccessor} instead.
+     */
+    @Deprecated
     public void defineProperty(
             Context cx, String name, LambdaGetterFunction getter, int attributes) {
         defineProperty(cx, name, getter, null, attributes);
     }
 
+    /**
+     * @deprecated use {@link #definePrototypeAccessor} instead.
+     */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx, String name, ScriptableObject.LambdaGetterFunction getter) {
         definePrototypeProperty(cx, name, getter, DONTENUM | READONLY);
     }
 
+    /**
+     * @deprecated use {@link #definePrototypeAccessor} instead.
+     */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx,
             SymbolKey key,
@@ -326,7 +341,10 @@ public class LambdaConstructor extends LambdaFunction {
      * Define a property on the prototype using functions for getter and setter. The function will
      * be wired to a JavaScript function, so the resulting property will look just like one that was
      * defined using "Object.defineOwnProperty" with a property descriptor.
+     *
+     * @deprecated use {@link #definePrototypeAccessor} instead.
      */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx,
             String name,
@@ -337,6 +355,10 @@ public class LambdaConstructor extends LambdaFunction {
         proto.defineProperty(cx, getDeclarationScope(), name, getter, setter, attributes);
     }
 
+    /**
+     * @deprecated use {@link #definePrototypeAccessor} instead.
+     */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx,
             String name,
@@ -345,6 +367,10 @@ public class LambdaConstructor extends LambdaFunction {
         definePrototypeProperty(cx, name, getter, setter, DONTENUM);
     }
 
+    /**
+     * @deprecated use {@link #definePrototypeAccessor} instead.
+     */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx,
             SymbolKey key,
@@ -355,12 +381,101 @@ public class LambdaConstructor extends LambdaFunction {
         proto.defineProperty(cx, getDeclarationScope(), key, getter, setter, attributes);
     }
 
+    /**
+     * @deprecated use {@link #definePrototypeAccessor} instead.
+     */
+    @Deprecated
     public void definePrototypeProperty(
             Context cx,
             SymbolKey name,
             ScriptableObject.LambdaGetterFunction getter,
             ScriptableObject.LambdaSetterFunction setter) {
         definePrototypeProperty(cx, name, getter, setter, DONTENUM);
+    }
+
+    /**
+     * Define an accessor property on the prototype. The getter and setter are wrapped in {@link
+     * LambdaFunction}s named "get name" and "set name" using this constructor's declaration scope.
+     * At least one of getter and setter must be non-null.
+     */
+    public void definePrototypeAccessor(
+            Context cx,
+            String name,
+            SerializableCallable getter,
+            SerializableCallable setter,
+            int attributes) {
+        installAccessor(cx, getPrototypeScriptable(), name, name, getter, setter, attributes);
+    }
+
+    public void definePrototypeAccessor(
+            Context cx,
+            SymbolKey key,
+            SerializableCallable getter,
+            SerializableCallable setter,
+            int attributes) {
+        installAccessor(
+                cx,
+                getPrototypeScriptable(),
+                key,
+                "[" + key.getName() + "]",
+                getter,
+                setter,
+                attributes);
+    }
+
+    /**
+     * Define an accessor property directly on the constructor. The getter and setter are wrapped in
+     * {@link LambdaFunction}s named "get name" and "set name" using this constructor's declaration
+     * scope. At least one of getter and setter must be non-null.
+     */
+    public void defineAccessor(
+            Context cx,
+            String name,
+            SerializableCallable getter,
+            SerializableCallable setter,
+            int attributes) {
+        installAccessor(cx, this, name, name, getter, setter, attributes);
+    }
+
+    public void defineAccessor(
+            Context cx,
+            SymbolKey key,
+            SerializableCallable getter,
+            SerializableCallable setter,
+            int attributes) {
+        installAccessor(cx, this, key, "[" + key.getName() + "]", getter, setter, attributes);
+    }
+
+    private void installAccessor(
+            Context cx,
+            ScriptableObject target,
+            Object key,
+            String name,
+            SerializableCallable getter,
+            SerializableCallable setter,
+            int attributes) {
+        if (getter == null && setter == null)
+            throw ScriptRuntime.typeError("at least one of {getter, setter} is required");
+        VarScope scope = getDeclarationScope();
+        Object getterFn =
+                getter == null
+                        ? Undefined.instance
+                        : new LambdaFunction(scope, "get " + name, 0, getter, false);
+        Object setterFn =
+                setter == null
+                        ? Undefined.instance
+                        : new LambdaFunction(scope, "set " + name, 1, setter, false);
+        target.defineOwnProperty(
+                cx,
+                key,
+                new DescriptorInfo(
+                        (attributes & DONTENUM) == 0,
+                        NOT_FOUND,
+                        (attributes & PERMANENT) == 0,
+                        getterFn,
+                        setterFn,
+                        NOT_FOUND),
+                false);
     }
 
     /** Define a property on the prototype that has the same value as another property. */
@@ -377,6 +492,10 @@ public class LambdaConstructor extends LambdaFunction {
         proto.defineProperty(alias, val, attributes);
     }
 
+    /**
+     * @deprecated use {@link #defineAccessor} instead.
+     */
+    @Deprecated
     public void defineProperty(
             Context cx,
             String name,

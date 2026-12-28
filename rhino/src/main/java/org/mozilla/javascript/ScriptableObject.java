@@ -1829,6 +1829,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 AtomicBoolean booleanResult);
     }
 
+    @SuppressWarnings("deprecation")
     static Slot<Scriptable> setSlotValue(
             ScriptableObject owner,
             DescriptorInfo info,
@@ -1907,7 +1908,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     /**
      * This is a single method interface suitable to be implemented as a lambda. It's used in the
      * "defineProperty" method.
+     *
+     * @deprecated these functions only receive {@code this}. Use {@link
+     *     LambdaConstructor#definePrototypeAccessor} or {@link LambdaConstructor#defineAccessor}
+     *     with {@link SerializableCallable} getters, or define a {@link LambdaFunction} accessor
+     *     via {@link #defineOwnProperty(Context, Object, DescriptorInfo, boolean)}.
      */
+    @Deprecated
     public interface LambdaGetterFunction extends Serializable {
         Object apply(Object scope);
     }
@@ -1915,7 +1922,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     /**
      * This is a single method interface suitable to be implemented as a lambda. It's used in the
      * "defineProperty" method.
+     *
+     * @deprecated these functions only receive {@code this} and the value. Use {@link
+     *     LambdaConstructor#definePrototypeAccessor} or {@link LambdaConstructor#defineAccessor}
+     *     with {@link SerializableCallable} getters, or define a {@link LambdaFunction} accessor
+     *     via {@link #defineOwnProperty(Context, Object, DescriptorInfo, boolean)}.
      */
+    @Deprecated
     public interface LambdaSetterFunction extends Serializable {
         void accept(Object owner, Object value);
     }
@@ -1937,7 +1950,10 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      *     by calling appropriate method on `this`. If null, then the value will be set directly and
      *     may not be retrieved by the getter.
      * @param attributes the attributes to set on the property
+     * @deprecated use {@link #defineOwnProperty(Context, Object, DescriptorInfo, boolean)} with
+     *     {@link LambdaFunction} getter and setter.
      */
+    @Deprecated
     public void defineProperty(
             Context cx,
             VarScope scope,
@@ -1953,11 +1969,21 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         replaceLambdaAccessorSlot(cx, name, newSlot);
     }
 
+    /**
+     * @deprecated use {@link #defineOwnProperty(Context, Object, DescriptorInfo, boolean)} with a
+     *     {@link LambdaFunction} getter.
+     */
+    @Deprecated
     public void defineProperty(
             Context cx, VarScope scope, String name, LambdaGetterFunction getter, int attributes) {
         defineProperty(cx, scope, name, getter, null, attributes);
     }
 
+    /**
+     * @deprecated use {@link #defineOwnProperty(Context, Object, DescriptorInfo, boolean)} with
+     *     {@link LambdaFunction} getter and setter.
+     */
+    @Deprecated
     public void defineProperty(
             Context cx,
             VarScope scope,
@@ -1973,6 +1999,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         replaceLambdaAccessorSlot(cx, key, newSlot);
     }
 
+    @SuppressWarnings("deprecation")
     private void replaceLambdaAccessorSlot(Context cx, Object key, LambdaAccessorSlot newSlot) {
         var newDesc = newSlot.buildPropertyDescriptor(cx);
         checkPropertyDefinition(newDesc);
@@ -1992,6 +2019,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         });
     }
 
+    @SuppressWarnings("deprecation")
     private LambdaAccessorSlot replaceExistingLambdaSlot(
             Context cx, Object key, Slot<Scriptable> existing, LambdaAccessorSlot newSlot) {
         LambdaAccessorSlot replacedSlot;
@@ -2008,6 +2036,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return replacedSlot;
     }
 
+    @SuppressWarnings("deprecation")
     private LambdaAccessorSlot createLambdaAccessorSlot(
             Object name,
             int index,

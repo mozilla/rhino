@@ -313,6 +313,7 @@ public class LambdaFunctionTest {
     private static class SpecialConstructorClass extends ScriptableObject {
         private String value;
 
+        @SuppressWarnings("deprecation")
         public static void init(Context cx, VarScope scope) {
             LambdaConstructor constructor =
                     new LambdaConstructor(

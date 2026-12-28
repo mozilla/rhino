@@ -319,6 +319,7 @@ public class Test262SuiteTest {
             super(scope, prototype);
         }
 
+        @SuppressWarnings("deprecation")
         static $262 init(Context cx, VarScope scope) {
             $262 proto = new $262();
             proto.setPrototype(getObjectPrototype(scope));
