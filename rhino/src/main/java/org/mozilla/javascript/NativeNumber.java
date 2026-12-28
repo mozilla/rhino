@@ -12,6 +12,7 @@ import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
 import static org.mozilla.javascript.ScriptRuntime.wrapNumber;
 
 import java.io.Serial;
+import java.math.BigInteger;
 import java.text.NumberFormat;
 import java.util.IllformedLocaleException;
 import java.util.Locale;
@@ -195,7 +196,10 @@ final class NativeNumber extends ScriptableObject {
     }
 
     private static double toDbl(Object thisObj) {
-        if (thisObj instanceof Double) {
+        if (thisObj instanceof BigInteger) {
+            // JS big integers don't convert to JS numbers.
+            throw ScriptRuntime.typeErrorById("msg.cannot.convert.bigint");
+        } else if (thisObj instanceof Double) {
             return (Double) thisObj;
         } else if (thisObj instanceof Integer) {
             return (Integer) thisObj;
