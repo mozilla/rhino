@@ -894,7 +894,11 @@ public final class IRFactory {
     }
 
     private Node transformIf(IfStatement n) {
-        Node cond = transform(n.getCondition());
+        AstNode condition = n.getCondition();
+        Node cond = transform(condition);
+        if (cond.getLineno() == -1) {
+            cond.setLineColumnNumber(condition.getLineno(), condition.getColumn());
+        }
         Node ifTrue = transform(n.getThenPart());
         Node ifFalse = null;
         if (n.getElsePart() != null) {
@@ -2099,6 +2103,7 @@ public final class IRFactory {
         Node result = new Node(Token.BLOCK, lineno, column);
         Node ifNotTarget = Node.newTarget();
         Jump IFNE = new Jump(Token.IFNE, cond);
+        IFNE.setLineColumnNumber(cond.getLineno(), cond.getColumn());
         IFNE.target = ifNotTarget;
 
         result.addChildToBack(IFNE);

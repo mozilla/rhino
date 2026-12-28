@@ -419,6 +419,7 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
 
             case Token.IFEQ:
             case Token.IFNE:
+                updateLineNumber(node);
                 {
                     Node target = ((Jump) node).target;
                     visitExpression(child, 0);
