@@ -1334,6 +1334,7 @@ public class ScriptRuntime {
             result.append('}');
             if (toplevel) {
                 result.append(')');
+                cx.iterating = null;
             }
             return result.toString();
         }
