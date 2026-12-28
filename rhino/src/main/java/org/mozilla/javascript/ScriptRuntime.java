@@ -3383,7 +3383,7 @@ public class ScriptRuntime {
             }
         }
 
-        return new LookupResult(value, thisObj, elem.toString());
+        return new LookupResult(value, obj, elem.toString());
     }
 
     /**
