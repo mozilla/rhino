@@ -1589,6 +1589,8 @@ public class NativeRegExp extends ScriptableObject {
                     && node.op != REOP_ASSERTBACK_NOT) {
                 node.kid = reverseNodeList(node.kid);
             }
+            // What follows is matched first now, so the quantifier has to be able to backtrack
+            node.atomic = false;
             RENode next = node.next;
             node.next = prev;
             prev = node;
@@ -3934,7 +3936,8 @@ public class NativeRegExp extends ScriptableObject {
                     case REOP_REPEAT:
                         {
                             int nextpc, nextop;
-                            boolean atomic = program[pc + 2 * INDEX_LEN] != 0;
+                            // RegExp.multiline is only known now, $ matches at line ends then
+                            boolean atomic = program[pc + 2 * INDEX_LEN] != 0 && !gData.multiline;
                             do {
                                 // For atomic quantifiers, peek at state (update in place later)
                                 // For non-atomic, pop state (will push new one later)
@@ -5097,6 +5100,9 @@ public class NativeRegExp extends ScriptableObject {
      * Check if a quantifier's child could overlap with what follows. If not, the quantifier can be
      * made atomic (no backtracking needed).
      *
+     * <p>This is only possible for a child that is a single node. With more nodes, the last round
+     * can match in different ways, or fail after its first node has matched.
+     *
      * @param child the quantifier's child node
      * @param next the node following the quantifier
      * @param flags the regex flags
@@ -5111,7 +5117,7 @@ public class NativeRegExp extends ScriptableObject {
             return true;
         }
 
-        if (!reopIsSimple(child.op)) {
+        if (child.next != null || !reopIsSimple(child.op)) {
             return true;
         }
 
