@@ -40,7 +40,21 @@ public final class NativeSymbol extends ScriptableObject {
         ctor.definePrototypeMethod(
                 scope, TO_PRIMITIVE, 1, NativeSymbol::js_valueOf, DONTENUM | READONLY);
         ctor.definePrototypeProperty(TO_STRING_TAG, CLASS_NAME, DONTENUM | READONLY);
-        ctor.definePrototypeProperty(cx, "description", NativeSymbol::js_description);
+        var descriptionGetter =
+                new LambdaFunction(
+                        scope, "get description", 0, NativeSymbol::js_description, false);
+        ((ScriptableObject) ctor.getPrototypeProperty())
+                .defineOwnProperty(
+                        cx,
+                        "description",
+                        new DescriptorInfo(
+                                false,
+                                NOT_FOUND,
+                                true,
+                                descriptionGetter,
+                                Undefined.instance,
+                                NOT_FOUND),
+                        false);
 
         ScriptableObject.defineProperty(scope, CLASS_NAME, ctor, DONTENUM);
 
@@ -108,7 +122,8 @@ public final class NativeSymbol extends ScriptableObject {
         return getSymbol(thisObj);
     }
 
-    private static Object js_description(Object thisObj) {
+    private static Object js_description(
+            Context cx, VarScope scope, Object thisObj, Object[] args) {
         return getSymbol(thisObj).getDescription();
     }
 
