@@ -88,7 +88,7 @@ public class Require extends BaseFunction {
             Script preExec,
             Script postExec,
             boolean sandboxed) {
-        super(nativeScope);
+        super(nativeScope, "require", 1);
         this.moduleScriptProvider = moduleScriptProvider;
         this.nativeScope = nativeScope;
         this.sandboxed = sandboxed;
@@ -370,17 +370,7 @@ public class Require extends BaseFunction {
     }
 
     @Override
-    public String getFunctionName() {
-        return "require";
-    }
-
-    @Override
     public int getArity() {
-        return 1;
-    }
-
-    @Override
-    public int getLength() {
         return 1;
     }
 }

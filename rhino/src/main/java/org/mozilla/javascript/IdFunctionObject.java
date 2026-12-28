@@ -15,7 +15,7 @@ public class IdFunctionObject extends BaseFunction {
     @Serial private static final long serialVersionUID = 4323463961654640261L;
 
     public IdFunctionObject(IdFunctionCall idcall, Object tag, int id, int arity) {
-        super(null);
+        super(null, "", arity);
         if (arity < 0) throw new IllegalArgumentException();
 
         this.idcall = idcall;
@@ -26,7 +26,7 @@ public class IdFunctionObject extends BaseFunction {
 
     public IdFunctionObject(
             IdFunctionCall idcall, Object tag, int id, String name, int arity, VarScope scope) {
-        super(scope, null);
+        super(scope, null, name, arity);
 
         if (arity < 0) throw new IllegalArgumentException();
         if (name == null) throw new IllegalArgumentException();
@@ -42,6 +42,7 @@ public class IdFunctionObject extends BaseFunction {
         if (name == null) throw new IllegalArgumentException();
         if (scope == null) throw new IllegalArgumentException();
         this.functionName = name;
+        setFunctionName(name);
         setParentScope(scope);
     }
 
@@ -151,11 +152,6 @@ public class IdFunctionObject extends BaseFunction {
     @Override
     public int getArity() {
         return arity;
-    }
-
-    @Override
-    public int getLength() {
-        return getArity();
     }
 
     @Override

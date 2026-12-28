@@ -168,7 +168,7 @@ final class MemberBox implements Serializable {
         // Because of this we can cache the function in the attribute
         if (asGetterFunction == null) {
             asGetterFunction =
-                    new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
+                    new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope), name, 0) {
                         @Override
                         public Object call(
                                 Context cx,
@@ -184,11 +184,6 @@ final class MemberBox implements Serializable {
                                         nativeGetter.delegateTo, new Object[] {thisObj});
                             }
                         }
-
-                        @Override
-                        public String getFunctionName() {
-                            return name;
-                        }
                     };
         }
         return asGetterFunction;
@@ -202,7 +197,7 @@ final class MemberBox implements Serializable {
         if (asSetterFunction == null) {
             var setterTypeTag = FunctionObject.getTypeTag(this.argTypes[0]);
             asSetterFunction =
-                    new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
+                    new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope), name, 0) {
                         @Override
                         public Object call(
                                 Context cx,
@@ -226,11 +221,6 @@ final class MemberBox implements Serializable {
                                 return nativeSetter.invoke(
                                         nativeSetter.delegateTo, new Object[] {thisObj, value});
                             }
-                        }
-
-                        @Override
-                        public String getFunctionName() {
-                            return name;
                         }
                     };
         }

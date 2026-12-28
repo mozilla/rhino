@@ -57,7 +57,7 @@ class NativeScript extends BaseFunction {
     }
 
     private NativeScript(Script script) {
-        super(null);
+        super(null, "", 0);
         this.script = script;
     }
 
@@ -78,11 +78,6 @@ class NativeScript extends BaseFunction {
     @Override
     public Scriptable construct(Context cx, Object nt, VarScope scope, Object[] args) {
         throw Context.reportRuntimeErrorById("msg.script.is.not.constructor");
-    }
-
-    @Override
-    public int getLength() {
-        return 0;
     }
 
     @Override

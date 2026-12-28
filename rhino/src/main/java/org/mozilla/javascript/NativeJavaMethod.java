@@ -39,13 +39,13 @@ public class NativeJavaMethod extends BaseFunction {
             new CopyOnWriteArrayList<>();
 
     NativeJavaMethod(VarScope scope, ExecutableBox[] methods, String name) {
-        super(scope);
+        super(scope, name, 0);
         this.functionName = name;
         this.methods = methods;
     }
 
     NativeJavaMethod(VarScope scope, ExecutableBox method, String name) {
-        super(scope);
+        super(scope, name, 0);
         this.functionName = name;
         this.methods = new ExecutableBox[] {method};
     }

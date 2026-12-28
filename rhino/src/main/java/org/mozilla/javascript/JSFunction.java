@@ -21,7 +21,7 @@ public class JSFunction extends BaseFunction implements ScriptOrFn<JSFunction> {
             Object lexicalThis,
             Object lexicalNewTarget,
             Scriptable homeObject) {
-        super(scope);
+        super(scope, descriptor.getName(), descriptor.getArity());
         this.descriptor = descriptor;
         this.lexicalThis = lexicalThis;
         this.lexicalNewTarget = lexicalNewTarget;
@@ -38,7 +38,7 @@ public class JSFunction extends BaseFunction implements ScriptOrFn<JSFunction> {
             Scriptable lexicalThis,
             Object lexicalNewTarget,
             Scriptable homeObject) {
-        super(scope);
+        super(scope, descriptor.getName(), descriptor.getArity());
         this.descriptor = descriptor;
         this.lexicalThis = lexicalThis;
         this.lexicalNewTarget = lexicalNewTarget;
@@ -91,11 +91,6 @@ public class JSFunction extends BaseFunction implements ScriptOrFn<JSFunction> {
     @Override
     protected boolean isGeneratorFunction() {
         return descriptor.isES6Generator();
-    }
-
-    @Override
-    public int getLength() {
-        return descriptor.getArity();
     }
 
     protected int getParamAndVarCount() {
