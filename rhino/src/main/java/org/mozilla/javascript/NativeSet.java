@@ -50,16 +50,18 @@ public class NativeSet extends ScriptableObject {
                         .withMethod(PROTO, "isSubsetOf", 1, NativeSet::js_isSubsetOf)
                         .withMethod(PROTO, "isSupersetOf", 1, NativeSet::js_isSupersetOf)
                         .withMethod(PROTO, "isDisjointFrom", 1, NativeSet::js_isDisjointFrom)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "size",
-                                (thisObj) -> realThis(thisObj, "size").js_getSize(),
+                                (cx, f, nt, s, thisObj, args) ->
+                                        realThis(thisObj, "size").js_getSize(),
                                 null,
                                 DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 NativeSet.GETSIZE,
-                                (thisObj) -> realThis(thisObj, "size").js_getSize(),
+                                (cx, f, nt, s, thisObj, args) ->
+                                        realThis(thisObj, "size").js_getSize(),
                                 null,
                                 DONTENUM | PERMANENT)
                         .withProp(

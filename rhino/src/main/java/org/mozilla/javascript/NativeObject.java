@@ -87,7 +87,7 @@ public class NativeObject extends ScriptableObject implements Map {
                         .withMethod(CTOR, "fromEntries", 1, NativeObject::js_fromEntries)
                         .withMethod(CTOR, "values", 1, NativeObject::js_values)
                         .withMethod(CTOR, "hasOwn", 2, NativeObject::js_hasOwn)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 PROTO_PROPERTY,
                                 NativeObject::js_protoGetter,
@@ -247,12 +247,19 @@ public class NativeObject extends ScriptableObject implements Map {
         return ScriptRuntime.wrapBoolean(result);
     }
 
-    private static Object js_protoGetter(Object thisObj) {
+    private static Object js_protoGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         /*
         Let O be ? ToObject(this value).
         2. Return ? O.[[GetPrototypeOf]]().
         */
-        return ensureScriptable(thisObj).getPrototype();
+        return ScriptRuntime.toObject(cx, f.getDeclarationScope(), thisObj).getPrototype();
+    }
+
+    private static Object js_protoSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        js_protoSetter(thisObj, args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
     }
 
     public static void js_protoSetter(Object thisObj, Object proto) {

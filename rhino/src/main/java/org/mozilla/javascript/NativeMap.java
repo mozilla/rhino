@@ -41,16 +41,18 @@ public class NativeMap extends ScriptableObject {
                         .withMethod(PROTO, "forEach", 1, NativeMap::js_forEach)
                         .withMethod(PROTO, "entries", 0, NativeMap::js_entries)
                         .withProp(PROTO, SymbolKey.ITERATOR, alias("entries", DONTENUM))
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "size",
-                                (thisObj) -> realThis(thisObj, "size").js_getSize(),
+                                (cx, f, nt, s, thisObj, args) ->
+                                        realThis(thisObj, "size").js_getSize(),
                                 null,
                                 DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 NativeSet.GETSIZE,
-                                (thisObj) -> realThis(thisObj, "size").js_getSize(),
+                                (cx, f, nt, s, thisObj, args) ->
+                                        realThis(thisObj, "size").js_getSize(),
                                 null,
                                 DONTENUM | PERMANENT)
                         .withProp(

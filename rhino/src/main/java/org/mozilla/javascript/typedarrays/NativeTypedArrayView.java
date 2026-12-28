@@ -68,21 +68,23 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
                                 0,
                                 NativeTypedArrayView::typeError,
                                 NativeTypedArrayView::typeError)
-                        .withProp(PROTO, "buffer", NativeTypedArrayView::js_buffer, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
+                                PROTO, "buffer", NativeTypedArrayView::js_buffer, null, DONTENUM)
+                        .withAccessor(
                                 PROTO,
                                 "byteLength",
                                 NativeTypedArrayView::js_byteLength,
                                 null,
                                 DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "byteOffset",
                                 NativeTypedArrayView::js_byteOffset,
                                 null,
                                 DONTENUM)
-                        .withProp(PROTO, "length", NativeTypedArrayView::js_length, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
+                                PROTO, "length", NativeTypedArrayView::js_length, null, DONTENUM)
+                        .withAccessor(
                                 PROTO,
                                 SymbolKey.TO_STRING_TAG,
                                 NativeTypedArrayView::js_toStringTag,
@@ -748,18 +750,21 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         return LambdaConstructor.convertThisObject(thisObj, NativeTypedArrayView.class);
     }
 
-    private static Object js_buffer(Object thisObj) {
+    private static Object js_buffer(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return realThis(thisObj).arrayBuffer;
     }
 
-    private static Object js_toStringTag(Object thisObj) {
+    private static Object js_toStringTag(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         if (thisObj instanceof NativeTypedArrayView) {
             return ((NativeTypedArrayView<?>) thisObj).getClassName();
         }
         return Undefined.instance;
     }
 
-    private static Object js_byteLength(Object thisObj) {
+    private static Object js_byteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeTypedArrayView<?> o = realThis(thisObj);
         if (o.isTypedArrayOutOfBounds()) {
             return 0;
@@ -770,7 +775,8 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         return o.getLength() * o.getBytesPerElement();
     }
 
-    private static Object js_byteOffset(Object thisObj) {
+    private static Object js_byteOffset(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeTypedArrayView<?> o = realThis(thisObj);
         if (o.isTypedArrayOutOfBounds()) {
             return 0;
@@ -782,7 +788,8 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         return offset;
     }
 
-    private static Object js_length(Object thisObj) {
+    private static Object js_length(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeTypedArrayView<?> o = realThis(thisObj);
         if (o.isTypedArrayOutOfBounds()) {
             return 0;

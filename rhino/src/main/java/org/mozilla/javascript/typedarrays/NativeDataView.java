@@ -44,10 +44,10 @@ public class NativeDataView extends NativeArrayBufferView {
                                 1,
                                 NativeTypedArrayView::typeError,
                                 NativeDataView::js_constructor)
-                        .withProp(PROTO, "buffer", NativeDataView::js_buffer, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(PROTO, "buffer", NativeDataView::js_buffer, null, DONTENUM)
+                        .withAccessor(
                                 PROTO, "byteLength", NativeDataView::js_byteLength, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO, "byteOffset", NativeDataView::js_byteOffset, null, DONTENUM)
                         .withProp(PROTO, TO_STRING_TAG, value(CLASS_NAME, DONTENUM | READONLY))
                         .withMethod(PROTO, "getFloat16", 1, NativeDataView::js_getFloat16)
@@ -116,11 +116,13 @@ public class NativeDataView extends NativeArrayBufferView {
         return ScriptRuntime.toBoolean(args[arg]);
     }
 
-    private static Object js_buffer(Object thisObj) {
+    private static Object js_buffer(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return realThis(thisObj).arrayBuffer;
     }
 
-    private static Object js_byteLength(Object thisObj) {
+    private static Object js_byteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeDataView self = realThis(thisObj);
         if (self.isDataViewOutOfBounds()) {
             throw ScriptRuntime.typeErrorById("msg.dataview.bounds");
@@ -128,7 +130,8 @@ public class NativeDataView extends NativeArrayBufferView {
         return self.getByteLength();
     }
 
-    private static Object js_byteOffset(Object thisObj) {
+    private static Object js_byteOffset(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeDataView self = realThis(thisObj);
         if (self.isDataViewOutOfBounds()) {
             throw ScriptRuntime.typeErrorById("msg.dataview.bounds");

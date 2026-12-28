@@ -97,7 +97,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
         DESCRIPTOR = builder.build();
         ES6_DESCRIPTOR =
-                builder.withProp(
+                builder.withAccessor(
                                 PROTO,
                                 "arguments",
                                 BaseFunction::js_protoArgumentsGetter,
@@ -647,12 +647,16 @@ public class BaseFunction extends ScriptableObject implements Function {
         return 0;
     }
 
-    private static Object js_protoArgumentsGetter(Object thisObj) {
+    private static Object js_protoArgumentsGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).getArguments();
     }
 
-    private static void js_protoArgumentsSetter(Object thisObj, Object value) {
-        LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).setArguments(value);
+    private static Object js_protoArgumentsSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        LambdaConstructor.convertThisObject(thisObj, BaseFunction.class)
+                .setArguments(args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
     }
 
     public String getFunctionName() {
