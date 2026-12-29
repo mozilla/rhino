@@ -133,18 +133,38 @@ public class ObjectLiteralSpreadTest {
     }
 
     @Test
-    public void testObjectSpreadNumbers() {
-        String script =
-                "var n = 0;\n"
-                        + "var results = [{ ...127 }, { ...2147483646 }, { ...1.5 }, { ...(n + 2) },\n"
-                        + "  { ...(n && { a: 1 }) }, { ...-n }];\n"
-                        + "results.map(function(r) { return Object.keys(r).length; }).join()";
-        Utils.assertWithAllModes_ES6("0,0,0,0,0,0", script);
+    public void testObjectSpreadNumberLiterals() {
+        assertSpreadCopiesNothing("127");
+        assertSpreadCopiesNothing("2147483646");
+        assertSpreadCopiesNothing("1.5");
+    }
+
+    @Test
+    public void testObjectSpreadComputedNumbers() {
+        assertSpreadCopiesNothing("(n + 2)");
+        assertSpreadCopiesNothing("-n");
+        assertSpreadCopiesNothing("three()");
+        assertSpreadCopiesNothing("(5 || n)");
+    }
+
+    @Test
+    public void testObjectSpreadConditionalWithComputedZero() {
+        assertSpreadCopiesNothing("(total - used && { left: total - used })");
     }
 
     @Test
     public void testObjectSpreadNumberWithOtherProperties() {
-        String script = "var result = { a: 1, ...127, b: 2 };\n" + "JSON.stringify(result)";
-        Utils.assertWithAllModes_ES6("{\"a\":1,\"b\":2}", script);
+        String script = "var result = { a: 1, ...127, b: 2 };\n" + "Object.keys(result).join()";
+        Utils.assertWithAllModes_ES6("a,b", script);
+    }
+
+    private static void assertSpreadCopiesNothing(String source) {
+        String script =
+                "var n = 0, total = 5, used = 5;\n"
+                        + "function three() { return 3; }\n"
+                        + "Object.keys({ ..."
+                        + source
+                        + " }).join()";
+        Utils.assertWithAllModes_ES6("", script);
     }
 }
