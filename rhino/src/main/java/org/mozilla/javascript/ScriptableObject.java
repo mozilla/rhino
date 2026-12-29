@@ -1602,6 +1602,14 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
         var aSlot = getMap().query(key, index);
 
+        if (aSlot instanceof LazyLoadSlot && !desc.hasValue() && !desc.isAccessorDescriptor()) {
+            // The property keeps its value and only the attributes change. Initialize it now, a
+            // later initialization would define the property again and reset the attributes, or
+            // fail if they no longer permit that. This has to happen before the compound
+            // operation, because the initializer changes this object.
+            aSlot.getValue(this);
+        }
+
         if (key == null) {
             // An indexed property descriptor, index 0 included, can shadow an index that a lookup
             // through this object would otherwise miss.
