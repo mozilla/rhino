@@ -52,6 +52,9 @@ final class NativeBoolean extends ScriptableObject {
     }
 
     private static boolean toValue(Object thisObj) {
+        if (thisObj instanceof Boolean b) {
+            return b;
+        }
         return ScriptableObject.ensureType(thisObj, NativeBoolean.class, "Boolean").booleanValue;
     }
 

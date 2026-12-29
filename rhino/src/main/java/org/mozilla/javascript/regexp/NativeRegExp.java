@@ -188,71 +188,72 @@ public class NativeRegExp extends ScriptableObject {
                         .withMethod(PROTO, SymbolKey.REPLACE, 2, NativeRegExp::js_replace)
                         .withMethod(PROTO, SymbolKey.SPLIT, 2, NativeRegExp::js_split)
                         .withProp(CTOR, SymbolKey.SPECIES, ScriptRuntimeES6::symbolSpecies)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "source",
-                                (c) -> new String(realThis(c, "get source").re.source),
+                                (cx, f, nt, s, c, args) ->
+                                        new String(realThis(c, "get source").re.source),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "flags",
-                                (c) -> {
+                                (cx, f, nt, s, c, args) -> {
                                     StringBuilder buf = new StringBuilder();
                                     if (!ScriptRuntime.isObject(c)) {
                                         throw ScriptRuntime.typeErrorById(
                                                 "msg.arg.not.object", ScriptRuntime.typeof(c));
                                     }
-                                    appendFlags(c, buf);
+                                    appendFlags(ensureScriptable(c), buf);
                                     return buf.toString();
                                 },
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "global",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "get global").re.flags & JSREG_GLOB)
                                                         != 0),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "ignoreCase",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "").re.flags & JSREG_FOLD) != 0),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "multiline",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "").re.flags & JSREG_MULTILINE) != 0),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "dotAll",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "").re.flags & JSREG_DOTALL) != 0),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "sticky",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "").re.flags & JSREG_STICKY) != 0),
                                 null,
                                 DONTENUM | READONLY)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "unicode",
-                                (c) ->
+                                (cx, f, nt, s, c, args) ->
                                         ScriptRuntime.wrapBoolean(
                                                 (realThis(c, "").re.flags & JSREG_UNICODE) != 0),
                                 null,
@@ -276,66 +277,85 @@ public class NativeRegExp extends ScriptableObject {
                                 2,
                                 NativeRegExp::js_constructCall,
                                 NativeRegExp::js_construct)
-                        .withProp(
+                        .withAccessor(
                                 CTOR,
                                 "multiline",
-                                (c) -> ScriptRuntime.wrapBoolean(getImpl().multiline),
-                                (c, v) -> getImpl().multiline = ScriptRuntime.toBoolean(v),
+                                NativeRegExp::js_getMultiline,
+                                NativeRegExp::js_setMultiline,
                                 PERMANENT)
-                        .withProp(
+                        .withAccessor(
                                 CTOR,
                                 "$*",
-                                (c) -> ScriptRuntime.wrapBoolean(getImpl().multiline),
-                                (c, v) -> getImpl().multiline = ScriptRuntime.toBoolean(v),
+                                NativeRegExp::js_getMultiline,
+                                NativeRegExp::js_setMultiline,
                                 PERMANENT)
-                        .withProp(
+                        .withAccessor(
                                 CTOR,
                                 "input",
-                                (c) -> toStr(getImpl().input),
-                                (c, v) -> getImpl().input = ScriptRuntime.toString(v),
+                                NativeRegExp::js_getInput,
+                                NativeRegExp::js_setInput,
                                 PERMANENT)
-                        .withProp(
+                        .withAccessor(
                                 CTOR,
                                 "$_",
-                                (c) -> toStr(getImpl().input),
-                                (c, v) -> getImpl().input = ScriptRuntime.toString(v),
+                                NativeRegExp::js_getInput,
+                                NativeRegExp::js_setInput,
                                 PERMANENT)
-                        .withProp(
+                        .withAccessor(
                                 CTOR,
                                 "lastMatch",
-                                (c) -> toStr(getImpl().lastMatch),
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).lastMatch),
                                 null,
                                 PERMANENT)
-                        .withProp(CTOR, "$&", (c) -> toStr(getImpl().lastMatch), null, PERMANENT)
-                        .withProp(
+                        .withAccessor(
+                                CTOR,
+                                "$&",
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).lastMatch),
+                                null,
+                                PERMANENT)
+                        .withAccessor(
                                 CTOR,
                                 "lastParen",
-                                (c) -> toStr(getImpl().lastParen),
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).lastParen),
                                 null,
                                 PERMANENT)
-                        .withProp(CTOR, "$+", (c) -> toStr(getImpl().lastParen), null, PERMANENT)
-                        .withProp(
+                        .withAccessor(
+                                CTOR,
+                                "$+",
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).lastParen),
+                                null,
+                                PERMANENT)
+                        .withAccessor(
                                 CTOR,
                                 "leftContext",
-                                (c) -> toStr(getImpl().leftContext),
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).leftContext),
                                 null,
                                 PERMANENT)
-                        .withProp(CTOR, "$`", (c) -> toStr(getImpl().leftContext), null, PERMANENT)
-                        .withProp(
+                        .withAccessor(
+                                CTOR,
+                                "$`",
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).leftContext),
+                                null,
+                                PERMANENT)
+                        .withAccessor(
                                 CTOR,
                                 "rightContext",
-                                (c) -> toStr(getImpl().rightContext),
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).rightContext),
                                 null,
                                 PERMANENT)
-                        .withProp(
-                                CTOR, "$'", (c) -> toStr(getImpl().rightContext), null, PERMANENT);
+                        .withAccessor(
+                                CTOR,
+                                "$'",
+                                (cx, f, nt, s, c, args) -> toStr(getImpl(cx).rightContext),
+                                null,
+                                PERMANENT);
 
         for (int i = 1; i < 10; i++) {
             int c = i - 1;
-            builder.withProp(
+            builder.withAccessor(
                     CTOR,
                     String.format("$%d", i),
-                    (x) -> toStr(getImpl().getParenSubString(c)),
+                    (cx, f, nt, s, x, args) -> toStr(getImpl(cx).getParenSubString(c)),
                     null,
                     PERMANENT);
         }
@@ -360,17 +380,35 @@ public class NativeRegExp extends ScriptableObject {
         return re;
     }
 
+    private static Object js_getMultiline(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        return ScriptRuntime.wrapBoolean(getImpl(cx).multiline);
+    }
+
+    private static Object js_setMultiline(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        getImpl(cx).multiline =
+                ScriptRuntime.toBoolean(args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
+    }
+
+    private static Object js_getInput(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        return toStr(getImpl(cx).input);
+    }
+
+    private static Object js_setInput(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        getImpl(cx).input = ScriptRuntime.toString(args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
+    }
+
     private static String toStr(String subStr) {
         return subStr == null ? "" : subStr;
     }
 
     private static String toStr(SubString subStr) {
         return subStr == null ? "" : subStr.toString();
-    }
-
-    private static RegExpImpl getImpl() {
-        Context cx = Context.getCurrentContext();
-        return (RegExpImpl) ScriptRuntime.getRegExpProxy(cx);
     }
 
     NativeRegExp(VarScope scope, RECompiled regexpCompiled) {
@@ -4618,7 +4656,7 @@ public class NativeRegExp extends ScriptableObject {
                     && ((JSFunction) exec).getDescriptor() == EXEC_DESCRIPTOR)
                 return regexp.symbolReplaceFast(cx, scope, (NativeRegExp) thisObj, args);
         }
-        return symbolReplaceSlow(cx, scope, (Scriptable) thisObj, args);
+        return symbolReplaceSlow(cx, scope, ensureScriptable(thisObj), args);
     }
 
     private Object symbolReplaceFast(
@@ -4886,7 +4924,7 @@ public class NativeRegExp extends ScriptableObject {
             replacerArgs[i++] = namedCaptures;
         }
 
-        Scriptable callThis = ScriptRuntime.getApplyOrCallThis(cx, scope, null, 0, replaceFunction);
+        Object callThis = ScriptRuntime.getApplyOrCallThis(cx, scope, null, 0, replaceFunction);
         Object replacementValue = replaceFunction.call(cx, scope, callThis, replacerArgs);
         return ScriptRuntime.toString(replacementValue);
     }

@@ -12,7 +12,12 @@ import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
  * owner's `Scriptable` object as one of the parameters. This is particularly useful for
  * implementing properties that behave like standard JavaScript properties, but are implemented with
  * native functionality without the need for reflection.
+ *
+ * @deprecated only used by the deprecated {@link ScriptableObject.LambdaGetterFunction} and {@link
+ *     ScriptableObject.LambdaSetterFunction} accessor API. Use accessors implemented by {@link
+ *     LambdaFunction} instead.
  */
+@Deprecated
 public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
     private ScriptableObject.LambdaGetterFunction getter;
     private ScriptableObject.LambdaSetterFunction setter;
@@ -129,6 +134,10 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
         return super.getValue(owner);
     }
 
+    /**
+     * @deprecated use an accessor implemented by {@link LambdaFunction} instead.
+     */
+    @Deprecated
     public void setGetter(VarScope scope, ScriptableObject.LambdaGetterFunction getter) {
         this.getter = getter;
         if (getter != null) {
@@ -137,11 +146,15 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
                             scope,
                             "get " + super.getName(),
                             0,
-                            (cx1, scope1, thisObj, args) -> getter.apply((Scriptable) thisObj),
+                            (cx1, scope1, thisObj, args) -> getter.apply(thisObj),
                             false);
         }
     }
 
+    /**
+     * @deprecated use an accessor implemented by {@link LambdaFunction} instead.
+     */
+    @Deprecated
     public void setSetter(VarScope scope, ScriptableObject.LambdaSetterFunction setter) {
         this.setter = setter;
         if (setter != null) {
@@ -152,8 +165,7 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
                             1,
                             (cx1, scope1, thisObj, args) -> {
                                 setter.accept(
-                                        (Scriptable) thisObj,
-                                        args.length > 0 ? args[0] : Undefined.instance);
+                                        thisObj, args.length > 0 ? args[0] : Undefined.instance);
                                 return Undefined.instance;
                             },
                             false);

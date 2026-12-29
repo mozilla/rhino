@@ -240,4 +240,15 @@ public class NativeNumber2Test {
         Utils.assertWithAllModes("-ff", "(-255).toString(16)");
         Utils.assertWithAllModes("0", "(-0).toString(2)");
     }
+
+    @Test
+    public void methodsRejectBigIntThis() {
+        Utils.assertWithAllModes_ES6(
+                "TypeError|TypeError|TypeError|TypeError|TypeError|TypeError",
+                "['valueOf', 'toString', 'toLocaleString', 'toFixed', 'toExponential',"
+                        + " 'toPrecision'].map(function (m) {\n"
+                        + "  try { Number.prototype[m].call(1n); return 'no error'; }"
+                        + " catch (e) { return e.name; }\n"
+                        + "}).join('|')");
+    }
 }

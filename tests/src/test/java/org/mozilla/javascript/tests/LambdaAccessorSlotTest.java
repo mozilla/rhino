@@ -8,13 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.EcmaError;
 import org.mozilla.javascript.LambdaConstructor;
 import org.mozilla.javascript.ScriptRuntime;
-import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.testutils.Utils;
 
+@SuppressWarnings("deprecation")
 public class LambdaAccessorSlotTest {
     @Test
     public void testGetterProperty() {
@@ -564,7 +564,7 @@ public class LambdaAccessorSlotTest {
             return constructor;
         }
 
-        static StatusHolder self(Scriptable thisObj) {
+        static StatusHolder self(Object thisObj) {
             return LambdaConstructor.convertThisObject(thisObj, StatusHolder.class);
         }
 

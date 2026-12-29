@@ -67,6 +67,18 @@ public final class NativeES2025Iterator extends ScriptableObject {
                         .withMethod(PROTO, "some", 1, NativeES2025Iterator::js_some)
                         .withMethod(PROTO, "every", 1, NativeES2025Iterator::js_every)
                         .withMethod(PROTO, "find", 1, NativeES2025Iterator::js_find)
+                        .withAccessor(
+                                PROTO,
+                                "constructor",
+                                NativeES2025Iterator::js_constructorGetter,
+                                NativeES2025Iterator::js_constructorSetter,
+                                DONTENUM)
+                        .withAccessor(
+                                PROTO,
+                                SymbolKey.TO_STRING_TAG,
+                                NativeES2025Iterator::js_toStringTagGetter,
+                                NativeES2025Iterator::js_toStringTagSetter,
+                                DONTENUM)
                         .build();
         HIDDEN_PROTO_DESCRIPTOR =
                 new ClassDescriptor.Builder(ITERATOR_PROTOTYPE_TAG)
@@ -97,31 +109,7 @@ public final class NativeES2025Iterator extends ScriptableObject {
         }
 
         NativeObject proto = new NativeObject();
-        DESCRIPTOR.buildConstructor(
-                cx,
-                scope,
-                proto,
-                sealed,
-                (c, ctor) -> {
-                    proto.defineProperty(
-                            c,
-                            scope,
-                            "constructor",
-                            (thisObj) -> ctor,
-                            (owner, value) ->
-                                    setterThatIgnoresPrototypeProperties(
-                                            owner, proto, "constructor", value),
-                            DONTENUM);
-                    proto.defineProperty(
-                            c,
-                            scope,
-                            SymbolKey.TO_STRING_TAG,
-                            (thisObj) -> CLASS_NAME,
-                            (owner, value) ->
-                                    setterThatIgnoresPrototypeProperties(
-                                            owner, proto, SymbolKey.TO_STRING_TAG, value),
-                            DONTENUM);
-                });
+        DESCRIPTOR.buildConstructor(cx, scope, proto, sealed);
         scope.associateValue(ITERATOR_PROTOTYPE_TAG, proto);
 
         var helperProto = HELPER_DESCRIPTOR.populateGlobal(cx, scope, new NativeObject(), sealed);
@@ -146,28 +134,49 @@ public final class NativeES2025Iterator extends ScriptableObject {
         return CLASS_NAME;
     }
 
+    private static Object js_constructorGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        TopLevel top = ScriptableObject.getTopLevelScope(f.getDeclarationScope());
+        return TopLevel.getBuiltinCtor(cx, top, TopLevel.Builtins.Iterator);
+    }
+
+    private static Object js_constructorSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        setterThatIgnoresPrototypeProperties(cx, f, thisObj, "constructor", args);
+        return Undefined.instance;
+    }
+
+    private static Object js_toStringTagGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        return CLASS_NAME;
+    }
+
+    private static Object js_toStringTagSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        setterThatIgnoresPrototypeProperties(cx, f, thisObj, SymbolKey.TO_STRING_TAG, args);
+        return Undefined.instance;
+    }
+
     private static void setterThatIgnoresPrototypeProperties(
-            Scriptable thisObj, Scriptable home, Object key, Object value) {
+            Context cx, JSFunction f, Object thisObj, Object key, Object[] args) {
+        Object value = args.length > 0 ? args[0] : Undefined.instance;
         if (!ScriptRuntime.isObject(thisObj)) {
             throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(thisObj));
         }
-        if (thisObj == home) {
+        if (thisObj == getIteratorPrototype(f.getDeclarationScope())) {
             throw ScriptRuntime.typeErrorById("msg.iterator.proto.assign", key.toString());
         }
         boolean hasOwn =
                 key instanceof SymbolKey
-                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, thisObj)
-                        : thisObj.has((String) key, thisObj);
+                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, (Scriptable) thisObj)
+                        : ((Scriptable) thisObj).has((String) key, (Scriptable) thisObj);
         if (!hasOwn && thisObj instanceof ScriptableObject) {
             ((ScriptableObject) thisObj)
-                    .defineOwnProperty(
-                            Context.getCurrentContext(),
-                            key,
-                            new DescriptorInfo(true, true, true, value));
+                    .defineOwnProperty(cx, key, new DescriptorInfo(true, true, true, value));
         } else if (key instanceof SymbolKey) {
-            ScriptableObject.putProperty(thisObj, (SymbolKey) key, value);
+            ScriptableObject.putProperty((Scriptable) thisObj, (SymbolKey) key, value);
         } else {
-            ScriptableObject.putProperty(thisObj, (String) key, value);
+            ScriptableObject.putProperty((Scriptable) thisObj, (String) key, value);
         }
     }
 
@@ -558,7 +567,7 @@ public final class NativeES2025Iterator extends ScriptableObject {
     private static Object callAndCloseOnError(
             Context cx, VarScope s, IteratorRecord iterated, Callable fn, Object... args) {
         try {
-            return fn.call(cx, s, Undefined.SCRIPTABLE_UNDEFINED, args);
+            return fn.call(cx, s, Undefined.instance, args);
         } catch (RhinoException e) {
             throw closeOnError(cx, s, iterated.iterator, e);
         }
