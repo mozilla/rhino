@@ -5089,7 +5089,9 @@ public class Parser {
                             destructuringNames,
                             defaultValue,
                             transformer,
-                            isFunctionParameter);
+                            isFunctionParameter,
+                            letNode,
+                            result);
             empty = arrayResult.empty;
             iteratorName = arrayResult.iteratorName;
             lastResultName = arrayResult.lastResultName;
@@ -5188,7 +5190,9 @@ public class Parser {
             List<String> destructuringNames,
             AstNode defaultValue,
             Transformer transformer,
-            boolean isFunctionParameter) {
+            boolean isFunctionParameter,
+            Node letNode,
+            Scope letExprScope) {
         boolean empty = true;
         int setOp = variableType == Token.CONST ? Token.SETCONST : Token.SETNAME;
         int index = 0;
@@ -5292,7 +5296,9 @@ public class Parser {
                         rightElem,
                         setOp,
                         transformer,
-                        isFunctionParameter);
+                        isFunctionParameter,
+                        letNode,
+                        letExprScope);
             } else if (n instanceof Spread) {
                 // [...rest] = [1, 2, 3]
                 // rest element should be the last
@@ -5361,44 +5367,46 @@ public class Parser {
             Node rightElem,
             int setOp,
             Transformer transformer,
-            boolean isFunctionParameter) {
+            boolean isFunctionParameter,
+            Node letNode,
+            Scope letExprScope) {
         Node left = n.getLeft();
-        Node right = null;
+        if (left.getType() != Token.NAME
+                && !(left instanceof ArrayLiteral)
+                && !(left instanceof ObjectLiteral)) {
+            reportError("msg.bad.assign.left");
+            return;
+        }
+
+        // $2 = $1[0], so that the element is only read once
+        String elemName;
+        if (rightElem.getType() == Token.NAME) {
+            elemName = rightElem.getString();
+        } else {
+            elemName = defineLetExprTemp(letNode, letExprScope);
+            parent.addChildToBack(
+                    new Node(Token.SETNAME, createName(Token.BINDNAME, elemName, null), rightElem));
+        }
+
+        // ($2 === undefined) ? 1 : $2
+        Node right = (transformer != null) ? transformer.transform(n.getRight()) : n.getRight();
+        Node cond =
+                new Node(
+                        Token.HOOK,
+                        new Node(
+                                Token.SHEQ,
+                                new KeywordLiteral().setType(Token.UNDEFINED),
+                                createName(elemName)),
+                        right,
+                        createName(elemName));
+
+        // store it to be transformed later
+        if (transformer == null) {
+            currentScriptOrFn.putDestructuringRvalues(cond, right);
+        }
+
         if (left.getType() == Token.NAME) {
             String name = left.getString();
-            // x = (x == undefined) ?
-            //          (($1[0] == undefined) ?
-            //              1
-            //              : $1[0])
-            //          : x
-
-            right = (transformer != null) ? transformer.transform(n.getRight()) : n.getRight();
-
-            Node cond_inner =
-                    new Node(
-                            Token.HOOK,
-                            new Node(
-                                    Token.SHEQ,
-                                    new KeywordLiteral().setType(Token.UNDEFINED),
-                                    rightElem),
-                            right,
-                            rightElem);
-
-            Node cond =
-                    new Node(
-                            Token.HOOK,
-                            new Node(
-                                    Token.SHEQ,
-                                    new KeywordLiteral().setType(Token.UNDEFINED),
-                                    createName(name)),
-                            cond_inner,
-                            left);
-
-            // store it to be transformed later
-            if (transformer == null) {
-                currentScriptOrFn.putDestructuringRvalues(cond_inner, right);
-            }
-
             parent.addChildToBack(new Node(setOp, createName(Token.BINDNAME, name, null), cond));
             if (variableType != -1) {
                 defineSymbol(variableType, name, true);
@@ -5406,36 +5414,29 @@ public class Parser {
             }
         } else {
             // Handle nested destructuring patterns with defaults, eg: [[x, y, z] = [4, 5, 6]]
-            if (left instanceof ArrayLiteral || left instanceof ObjectLiteral) {
-                right = (transformer != null) ? transformer.transform(n.getRight()) : n.getRight();
-
-                Node cond_default =
-                        new Node(
-                                Token.HOOK,
-                                new Node(
-                                        Token.SHEQ,
-                                        new KeywordLiteral().setType(Token.UNDEFINED),
-                                        rightElem),
-                                right,
-                                rightElem);
-
-                if (transformer == null) {
-                    currentScriptOrFn.putDestructuringRvalues(cond_default, right);
-                }
-
-                parent.addChildToBack(
-                        destructuringAssignmentHelper(
-                                variableType,
-                                left,
-                                cond_default,
-                                currentScriptOrFn.getNextTempName(),
-                                null,
-                                transformer,
-                                isFunctionParameter));
-            } else {
-                reportError("msg.bad.assign.left");
-            }
+            parent.addChildToBack(
+                    destructuringAssignmentHelper(
+                            variableType,
+                            left,
+                            cond,
+                            currentScriptOrFn.getNextTempName(),
+                            null,
+                            transformer,
+                            isFunctionParameter));
         }
+    }
+
+    /** Adds a temporary variable to the LETEXPR of a destructuring and returns its name. */
+    private String defineLetExprTemp(Node letNode, Scope letExprScope) {
+        String name = currentScriptOrFn.getNextTempName();
+        letNode.addChildToBack(createName(Token.NAME, name, null));
+        pushScope(letExprScope);
+        try {
+            defineSymbol(Token.LET, name, true);
+        } finally {
+            popScope();
+        }
+        return name;
     }
 
     static Object getPropKey(Node id) {
@@ -5648,7 +5649,9 @@ public class Parser {
                         rightElem,
                         setOp,
                         transformer,
-                        isFunctionParameter);
+                        isFunctionParameter,
+                        letNode,
+                        letExprScope);
             } else {
                 parent.addChildToBack(
                         destructuringAssignmentHelper(
