@@ -62,7 +62,7 @@ final class NativeBigInt extends ScriptableObject {
 
     private static Object js_constructorFunc(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        return (args.length >= 1) ? ScriptRuntime.toBigIntFromNumeric(args[0]) : BigInteger.ZERO;
+        return (args.length >= 1) ? ScriptRuntime.toBigInt(args[0]) : BigInteger.ZERO;
     }
 
     private static Scriptable js_constructor(
@@ -112,7 +112,8 @@ final class NativeBigInt extends ScriptableObject {
 
     private static Object js_asIntOrUintN(boolean isSigned, Object[] args) {
         int bits = ScriptRuntime.toIndex(args.length < 1 ? Undefined.instance : args[0]);
-        BigInteger bigInt = ScriptRuntime.toBigInt(args.length < 2 ? Undefined.instance : args[1]);
+        BigInteger bigInt =
+                ScriptRuntime.toBigIntStrict(args.length < 2 ? Undefined.instance : args[1]);
 
         if (bits == 0) {
             return BigInteger.ZERO;

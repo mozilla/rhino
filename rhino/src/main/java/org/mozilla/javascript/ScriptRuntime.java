@@ -766,39 +766,43 @@ public class ScriptRuntime {
     }
 
     /**
-     * Convert the value to a BigInt as the BigInt function does. Unlike {@link #toBigInt(Object)},
-     * this accepts numbers that are integers.
+     * Convert the value to a BigInt as the ToBigInt operation in the specification does. Unlike
+     * {@link #toBigInt(Object)}, this throws a TypeError for numbers.
      */
-    static BigInteger toBigIntFromNumeric(Object val) {
+    public static BigInteger toBigIntStrict(Object val) {
         val = toPrimitive(val, NumberClass);
-        if (!(val instanceof Number) || val instanceof BigInteger) {
-            return toBigInt(val);
+        if (val instanceof Number && !(val instanceof BigInteger)) {
+            throw typeErrorById("msg.cant.convert.to.bigint", toString(val));
         }
-        if (val instanceof BigDecimal) {
-            return ((BigDecimal) val).toBigInteger();
-        }
-        if (val instanceof Long) {
-            return BigInteger.valueOf((Long) val);
-        }
-        double d = ((Number) val).doubleValue();
-        if (Double.isNaN(d) || Double.isInfinite(d)) {
-            throw rangeErrorById("msg.cant.convert.to.bigint.isnt.integer", toString(val));
-        }
-        BigDecimal bd = new BigDecimal(d, MathContext.UNLIMITED);
-        try {
-            return bd.toBigIntegerExact();
-        } catch (ArithmeticException e) {
-            throw rangeErrorById("msg.cant.convert.to.bigint.isnt.integer", toString(val));
-        }
+        return toBigInt(val);
     }
 
-    /** ToBigInt. A number is a TypeError. */
+    /** Convert the value to a BigInt. */
     public static BigInteger toBigInt(Object val) {
         val = toPrimitive(val, NumberClass);
         if (val instanceof BigInteger) {
             return (BigInteger) val;
         }
-        if (val == null || Undefined.isUndefined(val) || val instanceof Number) {
+        if (val instanceof BigDecimal) {
+            return ((BigDecimal) val).toBigInteger();
+        }
+        if (val instanceof Number) {
+            if (val instanceof Long) {
+                return BigInteger.valueOf(((Long) val));
+            } else {
+                double d = ((Number) val).doubleValue();
+                if (Double.isNaN(d) || Double.isInfinite(d)) {
+                    throw rangeErrorById("msg.cant.convert.to.bigint.isnt.integer", toString(val));
+                }
+                BigDecimal bd = new BigDecimal(d, MathContext.UNLIMITED);
+                try {
+                    return bd.toBigIntegerExact();
+                } catch (ArithmeticException e) {
+                    throw rangeErrorById("msg.cant.convert.to.bigint.isnt.integer", toString(val));
+                }
+            }
+        }
+        if (val == null || Undefined.isUndefined(val)) {
             throw typeErrorById("msg.cant.convert.to.bigint", toString(val));
         }
         if (val instanceof String) {
