@@ -515,7 +515,10 @@ class Block {
         itsNotDefSet = defined;
     }
 
-    /** Returns true for a?.b and also for everything following in the same chain (a?.b.c()). */
+    /**
+     * Returns true for a?.b, delete a?.b and also for everything following in the same chain
+     * (a?.b.c()).
+     */
     private static boolean isOptionalChain(Node n) {
         while (n != null) {
             switch (n.getType()) {
@@ -526,6 +529,7 @@ class Block {
                 case Token.GET_REF:
                 case Token.REF_SPECIAL:
                 case Token.REF_CALL:
+                case Token.DELPROP:
                     if (n.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) return true;
                     n = n.getFirstChild();
                     break;

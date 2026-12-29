@@ -90,6 +90,53 @@ public class UndefinedVariableTest {
     }
 
     @Test
+    public void optionalDelete() {
+        String code =
+                "function f(o) { var x; delete o?.[x = 1]; return String(x); }\n" + "f(null);";
+        Utils.assertWithAllModes_ES6("undefined", code);
+    }
+
+    @Test
+    public void optionalDeleteAssigns() {
+        String code = "function f(o) { var x; delete o?.[x = 1]; return String(x); }\n" + "f({});";
+        Utils.assertWithAllModes_ES6("1", code);
+    }
+
+    @Test
+    public void optionalDeleteInChain() {
+        String code =
+                "function f(o) { var x; delete o?.p?.[x = 1]; return String(x); }\n" + "f({});";
+        Utils.assertWithAllModes_ES6("undefined", code);
+    }
+
+    @Test
+    public void optionalDeleteParenthesized() {
+        String code =
+                "function f(o) { var x; delete (o?.[x = 1]); return String(x); }\n" + "f(null);";
+        Utils.assertWithAllModes_ES6("undefined", code);
+    }
+
+    @Test
+    public void optionalDeleteResultUsed() {
+        String code =
+                "function f(o) { var x; var r = delete o?.[x = 1]; return r + ' ' + x; }\n"
+                        + "f(null);";
+        Utils.assertWithAllModes_ES6("true undefined", code);
+    }
+
+    @Test
+    public void optionalDeleteIncrement() {
+        String code = "function f(o) { var x; delete o?.[x++]; return String(x); }\n" + "f(null);";
+        Utils.assertWithAllModes_ES6("undefined", code);
+    }
+
+    @Test
+    public void deleteElement() {
+        String code = "function f(o) { var x; delete o[x = 1]; return String(x); }\n" + "f({});";
+        Utils.assertWithAllModes_ES6("1", code);
+    }
+
+    @Test
     public void increment() {
         String code = "function f(a) { var x; a || x++; return String(x); }\n" + "f(true);";
         Utils.assertWithAllModes_ES6("undefined", code);
