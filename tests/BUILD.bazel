@@ -41,7 +41,7 @@ filegroup(
     name = "testsrc",
     srcs = [
         "testsrc/source-map-tests-excludelist.txt",
-        "testsrc/test262.properties",
+        "testsrc/test262.json",
         ":mozilla_suite_testsrc",
         ":unit_testsrc",
     ],
@@ -91,7 +91,10 @@ java_test_suite(
             "src/test/java/org/mozilla/javascript/sourcemap/SourceMapSpecSuiteTest.java",
         ],
     ),
-    data = [":unit_testsrc"],
+    data = [
+        "testsrc/test262.json",
+        ":unit_testsrc",
+    ],
     javacopts = TEST_OPTS,
     jvm_flags = [
         "-Xmx1g",
@@ -176,8 +179,11 @@ test_suite(
         name = "Test262SuiteTest",
         # "small" will result in build timeouts on GitHub Actions runners
         size = "medium",
-        srcs = ["src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java"],
-        data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+        srcs = [
+            "src/test/java/org/mozilla/javascript/tests/Test262Properties.java",
+            "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
+        ],
+        data = ["testsrc/test262.json"] + glob(["test262/**"]),
         jvm_flags = [
             "-Xmx1g",
         ],
@@ -195,7 +201,7 @@ test_suite(
     ),
 )
 
-# Validates that testsrc/test262.properties is in sync with the results of
+# Validates that testsrc/test262.json is in sync with the results of
 # running the suite. Regenerating the file is not supported here because each
 # shard would only see its own slice of the results; use the Gradle workflow
 # described in README.md instead.
@@ -206,8 +212,11 @@ test_suite(
         name = "Test262SuiteValidationTest",
         # "small" will result in build timeouts on GitHub Actions runners
         size = "medium",
-        srcs = ["src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java"],
-        data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+        srcs = [
+            "src/test/java/org/mozilla/javascript/tests/Test262Properties.java",
+            "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
+        ],
+        data = ["testsrc/test262.json"] + glob(["test262/**"]),
         jvm_flags = [
             "-Xmx1g",
             "-DvalidateTest262properties=true",
@@ -233,10 +242,11 @@ java_junit5_test(
     name = "Test262UnexpectedlyPassingTest",
     size = "small",
     srcs = [
+        "src/test/java/org/mozilla/javascript/tests/Test262Properties.java",
         "src/test/java/org/mozilla/javascript/tests/Test262SuiteTest.java",
         "src/test/java/org/mozilla/javascript/tests/Test262UnexpectedlyPassingTest.java",
     ],
-    data = ["testsrc/test262.properties"] + glob(["test262/**"]),
+    data = ["testsrc/test262.json"] + glob(["test262/**"]),
     jvm_flags = [
         "-Xmx1g",
     ],
