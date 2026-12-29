@@ -111,11 +111,11 @@ public class ClassDescriptor {
         void makeProp(Context cx, VarScope scope, ScriptableObject obj) {
             Object g =
                     getter == null
-                            ? Undefined.instance
+                            ? Scriptable.NOT_FOUND
                             : new JSFunction(scope, getter, null, Undefined.instance, null);
             Object s =
                     setter == null
-                            ? Undefined.instance
+                            ? Scriptable.NOT_FOUND
                             : new JSFunction(scope, setter, null, Undefined.instance, null);
             var desc =
                     new DescriptorInfo(
