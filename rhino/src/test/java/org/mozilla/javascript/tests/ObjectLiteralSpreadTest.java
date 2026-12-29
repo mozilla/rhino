@@ -131,4 +131,20 @@ public class ObjectLiteralSpreadTest {
                         + "result[0] + result[1] + result[2] + ':' + Object.keys(result).length";
         Utils.assertWithAllModes_ES6("abc:3", script);
     }
+
+    @Test
+    public void testObjectSpreadNumbers() {
+        String script =
+                "var n = 0;\n"
+                        + "var results = [{ ...127 }, { ...2147483646 }, { ...1.5 }, { ...(n + 2) },\n"
+                        + "  { ...(n && { a: 1 }) }, { ...-n }];\n"
+                        + "results.map(function(r) { return Object.keys(r).length; }).join()";
+        Utils.assertWithAllModes_ES6("0,0,0,0,0,0", script);
+    }
+
+    @Test
+    public void testObjectSpreadNumberWithOtherProperties() {
+        String script = "var result = { a: 1, ...127, b: 2 };\n" + "JSON.stringify(result)";
+        Utils.assertWithAllModes_ES6("{\"a\":1,\"b\":2}", script);
+    }
 }

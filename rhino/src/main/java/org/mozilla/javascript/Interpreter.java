@@ -3908,6 +3908,8 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         NewState execute(Context cx, CallFrame frame, InterpreterState state, int op) {
             // stack: [..., NewLiteralStorage, sourceObj]
             Object source = frame.stack[frame.stackTop];
+            if (source == DOUBLE_MARK)
+                source = ScriptRuntime.wrapNumber(frame.doubleStack[frame.stackTop]);
             --frame.stackTop;
             NewLiteralStorage store = (NewLiteralStorage) frame.stack[frame.stackTop];
 
