@@ -998,6 +998,26 @@ public class NativeRegExpTest {
         Utils.assertWithAllModes_ES6("true-true-true-false", script);
     }
 
+    @Test
+    public void hyphenAtEndOfClassAfterEscapeInUnicodeMode() {
+        Utils.assertWithAllModes_ES6("a-b_c", "/[\\w-]+/u.exec('!a-b_c d')[0]");
+        Utils.assertWithAllModes_ES6("a-b_c", "new RegExp('[\\\\w-]+', 'u').exec('!a-b_c d')[0]");
+        Utils.assertWithAllModes_ES6("2024-01-02", "/[\\d-]+/u.exec('on 2024-01-02')[0]");
+        Utils.assertWithAllModes_ES6("é-ß", "/[\\p{L}-]+/u.exec('1é-ß2')[0]");
+        Utils.assertWithAllModes_ES6("A-b", "/[_\\w-]+/iu.exec('A-b')[0]");
+        Utils.assertWithAllModes_ES6(" .", "/[^\\w-]+/u.exec('a-b .c')[0]");
+    }
+
+    @Test
+    public void escapeAsRangeBoundInUnicodeMode() {
+        final String expected = "SyntaxError: Invalid character class";
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-a]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w--]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-\\\\d]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[a-\\\\d]', 'u')");
+        Utils.assertEcmaErrorES6(expected, "new RegExp('[\\\\w-', 'u')");
+    }
+
     // The spec says that \\u and \\x should be followed by exactly 4 and 2 hex digits respectively
     // for them to be valid unicode escapes. Rhino allows them to be followed by less than 4 or 2
     @Test
@@ -1257,6 +1277,142 @@ public class NativeRegExpTest {
                         + "/[a\\n]*$/m.exec('a\\nb').index,"
                         + "/.*$/m.exec('a\\nb')[0]"
                         + "].join('-')");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_wordBoundaryAtStartOfLoop() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab", "var m = /^(?:\\b\\w+)+$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_wordBoundaryBeforeEachWord() {
+        Utils.assertWithAllModes_ES6(
+                "0,foo bar",
+                "var m = /^(?:\\b\\w+\\s*)+$/.exec('foo bar'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_onlyWordBoundaryAndStar() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab", "var m = /(?:\\b.*)+$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_wordBoundaryWithMinimum() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab", "var m = /(?:\\b.*){2,}$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_wordBoundaryWithCapture() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab,ab", "var m = /^(?:\\b(\\w+))+$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_nonWordBoundary() {
+        Utils.assertWithAllModes_ES6(
+                "0,abc", "var m = /^a(?:\\B\\w+)+$/.exec('abc'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lineStart() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab", "var m = /(?:^\\w*)+$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lineEnd() {
+        Utils.assertWithAllModes_ES6(
+                "0,a", "var m = /a(?:$b*)+$/.exec('a'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_emptyGroup() {
+        Utils.assertWithAllModes_ES6(
+                "0,ab", "var m = /a(?:(?:)b*)+$/.exec('ab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_wordBoundaryOnly() {
+        Utils.assertWithAllModes_ES6(
+                "0,a", "var m = /a(?:\\b)+$/.exec('a'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_backReferenceToEmptyGroup() {
+        Utils.assertWithAllModes_ES6(
+                "0,ac,", "var m = /(b?)a(?:\\1c*)+$/.exec('ac'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_backReferenceInLoop() {
+        Utils.assertWithAllModes_ES6(
+                "1,a,", "var m = /(a?)(?:\\1a)+$/.exec('ba'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_namedBackReferenceInLoop() {
+        Utils.assertWithAllModes_ES6(
+                "1,a,", "var m = /(?<n>a?)(?:\\k<n>a)+$/.exec('ba'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lastRoundHasToChange() {
+        Utils.assertWithAllModes_ES6(
+                "2,aaaaaa",
+                "var m = /(?:..??){1,3}$/.exec('aaaaaaaa'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lastRoundIsTooShort() {
+        Utils.assertWithAllModes_ES6("null", "String(/a*(?:ab{0,2}a{2,}){3,}$/.exec('aaaaaaa'))");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lookbehind() {
+        Utils.assertWithAllModes_ES6(
+                "3,", "var m = /(?<=a[ab]+$)/.exec('aab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_negativeLookbehind() {
+        Utils.assertWithAllModes_ES6("null", "String(/(?<!a[ab]+$)$/.exec('aab'))");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_captureInLookbehind() {
+        Utils.assertWithAllModes_ES6(
+                "3,,a", "var m = /(?<=(a)[ab]+$)/.exec('aab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_groupInLookbehind() {
+        Utils.assertWithAllModes_ES6(
+                "4,", "var m = /(?<=a(?:[ab]+$)+)/.exec('baab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_lookaheadInLookbehind() {
+        Utils.assertWithAllModes_ES6(
+                "2,b", "var m = /(?<=^(?=[ab]+$)a+)b/.exec('aab'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_multilineProperty() {
+        Utils.assertWithAllModes_ES6(
+                "0,a",
+                "RegExp.multiline = true; var m = /[^b]+$/.exec('a\\n"
+                        + "b'); [m.index].concat(m).join()");
+    }
+
+    @Test
+    public void atomicQuantifierOptimization_multilinePropertyWithClass() {
+        Utils.assertWithAllModes_ES6(
+                "0, ",
+                "RegExp.multiline = true; var m = /\\s*$/.exec(' \\n"
+                        + " x'); [m.index].concat(m).join()");
     }
 
     @Test

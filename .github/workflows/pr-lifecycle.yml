@@ -27,6 +27,8 @@ jobs:
   manage-labels:
     runs-on: ubuntu-latest
     name: Manage PR Labels
+    # Backstop: realistic runs take ~1-2 minutes at most
+    timeout-minutes: 10
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Download review data
@@ -67,12 +69,16 @@ jobs:
               'ready-to-merge'
             ];
 
+            // Applied to open PRs that conflict with the base branch after another PR merges
+            const REBASE_LABEL = 'needs-rebase';
+
             const LABEL_DEFINITIONS = {
               'needs-triage': { color: 'fbca04', description: 'PR requires initial triage by maintainers' },
               'needs-review': { color: '0e8a16', description: 'PR is ready for code review' },
               'waiting-on-author': { color: 'd93f0b', description: 'Awaiting changes or clarification from PR author' },
               'changes-requested': { color: 'd93f0b', description: 'Reviewer requested changes before merge' },
-              'ready-to-merge': { color: '006b75', description: 'Approved and ready to be merged' }
+              'ready-to-merge': { color: '006b75', description: 'Approved and ready to be merged' },
+              'needs-rebase': { color: 'd4c5f9', description: 'PR conflicts with the base branch and needs to be updated before it can be merged' }
             };
 
             // Ensure a label exists in the repo with defined color/description
@@ -165,6 +171,104 @@ jobs:
               }
             }
 
+            function sleep(ms) {
+              return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            // After a PR merges into the default branch, other open PRs may start
+            // conflicting with it. Label those PRs as needing a rebase (and clear
+            // the label from PRs that are mergeable again).
+            async function flagPrsNeedingRebase(mergedPrNumber) {
+              const defaultBranch = context.payload.repository.default_branch;
+              let pending = (await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                base: defaultBranch,
+                per_page: 100
+              })).filter(pr => pr.number !== mergedPrNumber && !pr.draft);
+
+              // GitHub computes mergeability asynchronously; poll until it resolves
+              const resolved = new Map();
+              for (let attempt = 0; ; attempt++) {
+                const stillUnknown = [];
+                for (const pr of pending) {
+                  if (pr.mergeable === null && attempt < 5) {
+                    stillUnknown.push(pr);
+                  } else if (pr.mergeable !== null) {
+                    resolved.set(pr.number, pr);
+                  } else {
+                    core.info(`PR #${pr.number}: mergeable status still unknown; skipping.`);
+                  }
+                }
+                if (stillUnknown.length === 0) break;
+                // Progressive backoff: GitHub usually recomputes mergeability
+                // within seconds, but occasionally takes longer
+                await sleep(3000 * (attempt + 1));
+                const refetched = [];
+                for (const pr of stillUnknown) {
+                  try {
+                    const { data } = await github.rest.pulls.get({
+                      owner,
+                      repo,
+                      pull_number: pr.number
+                    });
+                    refetched.push(data);
+                  } catch (err) {
+                    if (err.status !== 404) throw err; // PR may have been closed meanwhile
+                  }
+                }
+                pending = refetched;
+              }
+
+              await ensureLabelExists(REBASE_LABEL);
+              for (const [prNumber, pr] of resolved) {
+                const hasLabel = pr.labels.some(l => (typeof l === 'string' ? l : l.name) === REBASE_LABEL);
+                if (pr.mergeable === false || pr.mergeable_state === 'dirty') {
+                  if (hasLabel) continue;
+                  if (DRY_RUN) {
+                    core.info(`[DRY RUN] PR #${prNumber}: Would add label "${REBASE_LABEL}"`);
+                    continue;
+                  }
+                  try {
+                    await github.rest.issues.addLabels({
+                      owner,
+                      repo,
+                      issue_number: prNumber,
+                      labels: [REBASE_LABEL]
+                    });
+                    core.info(`PR #${prNumber} conflicts with ${defaultBranch}; added "${REBASE_LABEL}".`);
+                  } catch (err) {
+                    if (err.status === 403) {
+                      core.warning(`403 Forbidden adding label "${REBASE_LABEL}" on PR #${prNumber}. Token may be read-only.`);
+                    } else {
+                      throw err;
+                    }
+                  }
+                } else if (hasLabel) {
+                  if (DRY_RUN) {
+                    core.info(`[DRY RUN] PR #${prNumber}: Would remove label "${REBASE_LABEL}"`);
+                    continue;
+                  }
+                  try {
+                    await github.rest.issues.removeLabel({
+                      owner,
+                      repo,
+                      issue_number: prNumber,
+                      name: REBASE_LABEL
+                    });
+                    core.info(`PR #${prNumber} is mergeable again; removed "${REBASE_LABEL}".`);
+                  } catch (err) {
+                    if (err.status === 403) {
+                      core.warning(`403 Forbidden removing label "${REBASE_LABEL}" on PR #${prNumber}. Token may be read-only.`);
+                    } else if (err.status !== 404) {
+                      throw err;
+                    }
+                  }
+                }
+              }
+            }
+
             // Check if user has maintainer / triage permissions
             async function checkIsMaintainer(username, association) {
               if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(association)) {
@@ -192,6 +296,12 @@ jobs:
 
               if (action === 'closed' || action === 'converted_to_draft') {
                 await setStatusLabel(prNumber, null);
+                // A merge into the default branch can leave other open PRs
+                // conflicting with it; relabel those as needing a rebase.
+                if (action === 'closed' && pr.merged && pr.base &&
+                    pr.base.ref === context.payload.repository.default_branch) {
+                  await flagPrsNeedingRebase(prNumber);
+                }
                 return;
               }
 
@@ -222,6 +332,42 @@ jobs:
                 const currentLabels = issue.labels.map(l => typeof l === 'string' ? l : l.name);
                 if (currentLabels.includes('waiting-on-author') || currentLabels.includes('changes-requested')) {
                   await setStatusLabel(prNumber, STATUS_LABELS.REVIEW);
+                }
+
+                // If the PR was flagged as needing a rebase, check whether the
+                // update made it mergeable again
+                if (currentLabels.includes(REBASE_LABEL)) {
+                  let current = pr;
+                  for (let attempt = 0; attempt < 4 && current.mergeable === null; attempt++) {
+                    await sleep(2000 * (attempt + 1));
+                    const { data } = await github.rest.pulls.get({
+                      owner,
+                      repo,
+                      pull_number: prNumber
+                    });
+                    current = data;
+                  }
+                  if (current.mergeable === true) {
+                    if (DRY_RUN) {
+                      core.info(`[DRY RUN] PR #${prNumber}: Would remove label "${REBASE_LABEL}"`);
+                    } else {
+                      try {
+                        await github.rest.issues.removeLabel({
+                          owner,
+                          repo,
+                          issue_number: prNumber,
+                          name: REBASE_LABEL
+                        });
+                        core.info(`PR #${prNumber} is mergeable again; removed "${REBASE_LABEL}".`);
+                      } catch (err) {
+                        if (err.status === 403) {
+                          core.warning(`403 Forbidden removing label "${REBASE_LABEL}" on PR #${prNumber}. Token may be read-only.`);
+                        } else if (err.status !== 404) {
+                          throw err;
+                        }
+                      }
+                    }
+                  }
                 }
                 return;
               }
@@ -419,7 +565,7 @@ jobs:
                     '| `/unlabel <name>` | Maintainers | Remove a label |',
                     '| `/help` | Everyone | Display this command reference |',
                     '',
-                    '_Status labels are mutually exclusive and update automatically on reviews and commits._'
+                    '_Status labels are mutually exclusive and update automatically on reviews and commits. PRs that start conflicting with the base branch are automatically labeled `needs-rebase` until updated._'
                   ].join('\n');
 
                   if (DRY_RUN) {
