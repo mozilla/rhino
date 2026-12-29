@@ -1746,8 +1746,6 @@
         },
         "built-ins/String": {
             "tests": {
-                "prototype/endsWith/return-abrupt-from-searchstring-regexp-test.js": {},
-                "prototype/includes/return-abrupt-from-searchstring-regexp-test.js": {},
                 "prototype/indexOf/position-tointeger-wrapped-values.js": {},
                 "prototype/indexOf/searchstring-tostring-wrapped-values.js": {},
                 "prototype/matchAll/regexp-prototype-matchAll-v-u-flag.js": {},
@@ -1759,7 +1757,6 @@
                 "prototype/replace/regexp-prototype-replace-v-u-flag.js": {},
                 "prototype/search/regexp-prototype-search-v-flag.js": {},
                 "prototype/search/regexp-prototype-search-v-u-flag.js": {},
-                "prototype/startsWith/return-abrupt-from-searchstring-regexp-test.js": {},
                 "prototype/substring/S15.5.4.15_A1_T5.js": {},
                 "prototype/toLocaleLowerCase/Final_Sigma_U180E.js": {"unsupported": ["u180e"]},
                 "prototype/toLocaleLowerCase/special_casing_conditional.js": {},

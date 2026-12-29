@@ -299,7 +299,7 @@ final class NativeString extends ScriptableObject {
         String target =
                 ScriptRuntime.toString(
                         requireObjectCoercible(cx, thisObj, CLASS_NAME, "startsWith"));
-        checkValidRegex(cx, args, 0, "startsWith");
+        checkValidRegex(cx, s, args, 0, "startsWith");
         String searchStr = ScriptRuntime.toString(args, 0);
         double position = ScriptRuntime.toInteger(args, 1);
         if (position < 0) position = 0;
@@ -311,7 +311,7 @@ final class NativeString extends ScriptableObject {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         String target =
                 ScriptRuntime.toString(requireObjectCoercible(cx, thisObj, CLASS_NAME, "endsWith"));
-        checkValidRegex(cx, args, 0, "endsWith");
+        checkValidRegex(cx, s, args, 0, "endsWith");
         String searchStr = ScriptRuntime.toString(args, 0);
         double position = ScriptRuntime.toInteger(args, 1);
         if (position < 0) position = 0;
@@ -326,24 +326,18 @@ final class NativeString extends ScriptableObject {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         String target =
                 ScriptRuntime.toString(requireObjectCoercible(cx, thisObj, CLASS_NAME, "includes"));
+        checkValidRegex(cx, s, args, 0, "includes");
         String searchStr = ScriptRuntime.toString(args, 0);
-        checkValidRegex(cx, args, 0, "includes");
         int position = (int) ScriptRuntime.toInteger(args, 1);
         return target.indexOf(searchStr, position) != -1;
     }
 
-    private static void checkValidRegex(Context cx, Object[] args, int pos, String functionName) {
-        if (args.length > pos && args[pos] instanceof Scriptable) {
-            RegExpProxy reProxy = ScriptRuntime.getRegExpProxy(cx);
-            if (reProxy != null) {
-                Scriptable arg = (Scriptable) args[pos];
-                if (reProxy.isRegExp(arg)) {
-                    if (ScriptableObject.isTrue(
-                            ScriptableObject.getProperty(arg, SymbolKey.MATCH))) {
-                        throw ScriptRuntime.typeErrorById(
-                                "msg.first.arg.not.regexp", CLASS_NAME, functionName);
-                    }
-                }
+    private static void checkValidRegex(
+            Context cx, VarScope s, Object[] args, int pos, String functionName) {
+        if (args.length > pos && ScriptRuntime.getRegExpProxy(cx) != null) {
+            if (AbstractEcmaObjectOperations.isRegExp(cx, s, args[pos])) {
+                throw ScriptRuntime.typeErrorById(
+                        "msg.first.arg.not.regexp", CLASS_NAME, functionName);
             }
         }
     }
