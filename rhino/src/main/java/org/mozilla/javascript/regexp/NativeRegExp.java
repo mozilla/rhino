@@ -512,19 +512,21 @@ public class NativeRegExp extends ScriptableObject {
         return buf.toString();
     }
 
+    /** The flags in the order of the spec, thisObj can be any object. */
     private static void appendFlags(Scriptable thisObj, StringBuilder buf) {
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "global")))
-            buf.append('g');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "ignoreCase")))
-            buf.append('i');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "multiline")))
-            buf.append('m');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "dotAll")))
-            buf.append('s');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "sticky")))
-            buf.append('y');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "unicode")))
-            buf.append('u');
+        if (isFlagSet(thisObj, "hasIndices")) buf.append('d');
+        if (isFlagSet(thisObj, "global")) buf.append('g');
+        if (isFlagSet(thisObj, "ignoreCase")) buf.append('i');
+        if (isFlagSet(thisObj, "multiline")) buf.append('m');
+        if (isFlagSet(thisObj, "dotAll")) buf.append('s');
+        if (isFlagSet(thisObj, "unicode")) buf.append('u');
+        if (isFlagSet(thisObj, "unicodeSets")) buf.append('v');
+        if (isFlagSet(thisObj, "sticky")) buf.append('y');
+    }
+
+    private static boolean isFlagSet(Scriptable obj, String name) {
+        Object value = ScriptableObject.getProperty(obj, name);
+        return value != Scriptable.NOT_FOUND && ScriptRuntime.toBoolean(value);
     }
 
     private static RegExpImpl getImpl(Context cx) {
