@@ -75,19 +75,16 @@ public class NativePromise extends ScriptableObject {
         NativePromise promise = new NativePromise();
         ResolvingFunctions resolving = new ResolvingFunctions(f.getDeclarationScope(), promise);
 
-        thisObj = Undefined.instance;
-        if (!cx.isStrictMode()) {
-            TopLevel tcs = cx.topCallScope;
-            if (tcs != null) {
-                thisObj = tcs.getGlobalThis();
-            }
-        }
-
         try {
-            executor.call(cx, s, thisObj, new Object[] {resolving.resolve, resolving.reject});
+            // a non-strict executor replaces undefined by the global object on its own
+            executor.call(
+                    cx, s, Undefined.instance, new Object[] {resolving.resolve, resolving.reject});
         } catch (RhinoException re) {
             resolving.reject.call(
-                    cx, s, thisObj, new Object[] {getErrorObject(cx, f.getDeclarationScope(), re)});
+                    cx,
+                    s,
+                    Undefined.instance,
+                    new Object[] {getErrorObject(cx, f.getDeclarationScope(), re)});
         }
 
         ScriptRuntime.setBuiltinProtoAndParent(promise, f, nt, s, TopLevel.Builtins.Promise);
