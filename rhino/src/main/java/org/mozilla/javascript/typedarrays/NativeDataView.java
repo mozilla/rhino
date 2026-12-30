@@ -20,7 +20,6 @@ import org.mozilla.javascript.JSFunction;
 import org.mozilla.javascript.LambdaConstructor;
 import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.ScriptRuntime;
-import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
@@ -45,10 +44,10 @@ public class NativeDataView extends NativeArrayBufferView {
                                 1,
                                 NativeTypedArrayView::typeError,
                                 NativeDataView::js_constructor)
-                        .withProp(PROTO, "buffer", NativeDataView::js_buffer, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(PROTO, "buffer", NativeDataView::js_buffer, null, DONTENUM)
+                        .withAccessor(
                                 PROTO, "byteLength", NativeDataView::js_byteLength, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO, "byteOffset", NativeDataView::js_byteOffset, null, DONTENUM)
                         .withProp(PROTO, TO_STRING_TAG, value(CLASS_NAME, DONTENUM | READONLY))
                         .withMethod(PROTO, "getFloat16", 1, NativeDataView::js_getFloat16)
@@ -117,11 +116,13 @@ public class NativeDataView extends NativeArrayBufferView {
         return ScriptRuntime.toBoolean(args[arg]);
     }
 
-    private static Object js_buffer(Scriptable thisObj) {
+    private static Object js_buffer(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return realThis(thisObj).arrayBuffer;
     }
 
-    private static Object js_byteLength(Scriptable thisObj) {
+    private static Object js_byteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeDataView self = realThis(thisObj);
         if (self.isDataViewOutOfBounds()) {
             throw ScriptRuntime.typeErrorById("msg.dataview.bounds");
@@ -129,7 +130,8 @@ public class NativeDataView extends NativeArrayBufferView {
         return self.getByteLength();
     }
 
-    private static Object js_byteOffset(Scriptable thisObj) {
+    private static Object js_byteOffset(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeDataView self = realThis(thisObj);
         if (self.isDataViewOutOfBounds()) {
             throw ScriptRuntime.typeErrorById("msg.dataview.bounds");

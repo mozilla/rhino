@@ -15,8 +15,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
 import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
-import org.mozilla.javascript.ScriptableObject.LambdaGetterFunction;
-import org.mozilla.javascript.ScriptableObject.LambdaSetterFunction;
 
 /**
  * A descriptor for a constructor and its prototype methods which can then be used to build a real
@@ -51,11 +49,11 @@ import org.mozilla.javascript.ScriptableObject.LambdaSetterFunction;
  *   }
  * </pre>
  *
- * Properties can be defined using the {@link Builder#withProp(Destination, String,
- * LambdaGetterFunction, LambdaSetterFunction, int)} and the others with similar names. These either
- * take lambda getter and setter functions which will be converted into function objects at the
- * point the context is initialised, or take {@link ValueCreator}s which can populate a value
- * descriptor.
+ * Accessor properties can be defined using {@link Builder#withAccessor(Destination, String,
+ * BuiltInJSCodeExec, BuiltInJSCodeExec, int)}, whose getter and setter will be converted into
+ * function objects at the point the context is initialised. Other properties can be defined using
+ * {@link Builder#withProp(Destination, String, ValueCreator)} and similar methods, which take
+ * {@link ValueCreator}s that populate a property descriptor.
  *
  * <p>Convenience methods are provided to create aliases of properties ({@link
  * Builder#aliss(String)}) and simple values which are truly independent of the context ({@link
@@ -95,14 +93,14 @@ public class ClassDescriptor {
         abstract void makeProp(Context cx, VarScope scope, ScriptableObject object);
     }
 
-    private static class LambdaGetSetPropDesc extends PropDesc {
-        private final ScriptableObject.LambdaGetterFunction getter;
-        private final ScriptableObject.LambdaSetterFunction setter;
+    private static class AccessorPropDesc extends PropDesc {
+        private final JSDescriptor<JSFunction> getter;
+        private final JSDescriptor<JSFunction> setter;
 
-        LambdaGetSetPropDesc(
+        AccessorPropDesc(
                 Object name,
-                ScriptableObject.LambdaGetterFunction getter,
-                ScriptableObject.LambdaSetterFunction setter,
+                JSDescriptor<JSFunction> getter,
+                JSDescriptor<JSFunction> setter,
                 int attributes) {
             super(name, attributes);
             this.getter = getter;
@@ -111,11 +109,23 @@ public class ClassDescriptor {
 
         @Override
         void makeProp(Context cx, VarScope scope, ScriptableObject obj) {
-            if (name instanceof String) {
-                obj.defineProperty(cx, scope, (String) name, getter, setter, attributes);
-            } else {
-                obj.defineProperty(cx, scope, (SymbolKey) name, getter, setter, attributes);
-            }
+            Object g =
+                    getter == null
+                            ? Scriptable.NOT_FOUND
+                            : new JSFunction(scope, getter, null, Undefined.instance, null);
+            Object s =
+                    setter == null
+                            ? Scriptable.NOT_FOUND
+                            : new JSFunction(scope, setter, null, Undefined.instance, null);
+            var desc =
+                    new DescriptorInfo(
+                            (attributes & DONTENUM) == 0,
+                            Scriptable.NOT_FOUND,
+                            (attributes & PERMANENT) == 0,
+                            g,
+                            s,
+                            Scriptable.NOT_FOUND);
+            obj.defineOwnProperty(cx, name, desc, false);
         }
     }
 
@@ -610,37 +620,63 @@ public class ClassDescriptor {
         }
 
         /**
-         * Adds an accessor based property to the constructor or prototype with custom property
-         * attributes.
+         * Adds an accessor property to the constructor or prototype. The getter and setter will be
+         * turned into function objects named {@code "get <name>"} and {@code "set <name>"} when the
+         * descriptor is used to build a constructor.
          *
          * @param dest destination for this property
          * @param name the property's name.
-         * @param getter should usually be a static method reference that can be cast as a {@link
-         *     LambdaSetterFunction}. This is what will be executed when the property is set..
-         * @param attributes the attributes for the property on the prototype
+         * @param getter the getter's code, or null if there is no getter.
+         * @param setter the setter's code, or null if there is no setter. The value being set is
+         *     passed as the first argument.
+         * @param attributes the attributes for the property, only {@code DONTENUM} and {@code
+         *     PERMANENT} are meaningful.
          * @return this {@link Builder}
          */
-        public Builder withProp(
+        public Builder withAccessor(
                 Destination dest,
                 String name,
-                LambdaGetterFunction getter,
-                LambdaSetterFunction setter,
+                BuiltInJSCodeExec<JSFunction> getter,
+                BuiltInJSCodeExec<JSFunction> setter,
                 int attributes) {
-            dest.get(this).props.add(new LambdaGetSetPropDesc(name, getter, setter, attributes));
-            return this;
+            return withAccessorInt(dest, name, name, getter, setter, attributes);
         }
 
         /**
-         * Version of {@link #withProp(Destination, String, LambdaGetterFunction,
-         * LambdaSetterFunction, int)} that takes a {@link SymbolKey} as the name.
+         * Version of {@link #withAccessor(Destination, String, BuiltInJSCodeExec,
+         * BuiltInJSCodeExec, int)} that takes a {@link SymbolKey} as the name.
          */
-        public Builder withProp(
+        public Builder withAccessor(
                 Destination dest,
                 SymbolKey name,
-                LambdaGetterFunction getter,
-                LambdaSetterFunction setter,
+                BuiltInJSCodeExec<JSFunction> getter,
+                BuiltInJSCodeExec<JSFunction> setter,
                 int attributes) {
-            dest.get(this).props.add(new LambdaGetSetPropDesc(name, getter, setter, attributes));
+            return withAccessorInt(
+                    dest, name, "[" + name.getName() + "]", getter, setter, attributes);
+        }
+
+        private Builder withAccessorInt(
+                Destination dest,
+                Object name,
+                String descName,
+                BuiltInJSCodeExec<JSFunction> getter,
+                BuiltInJSCodeExec<JSFunction> setter,
+                int attributes) {
+            if (getter == null && setter == null) {
+                throw new IllegalArgumentException("An accessor requires a getter or a setter");
+            }
+            var getterDesc =
+                    getter == null
+                            ? null
+                            : buildDescriptor("get " + descName, 0, buildOptJSCode(getter));
+            var setterDesc =
+                    setter == null
+                            ? null
+                            : buildDescriptor("set " + descName, 1, buildOptJSCode(setter));
+            dest.get(this)
+                    .props
+                    .add(new AccessorPropDesc(name, getterDesc, setterDesc, attributes));
             return this;
         }
 
@@ -665,9 +701,8 @@ public class ClassDescriptor {
         }
 
         /**
-         * Version of {@link #withProp(Destination, String, LambdaGetterFunction,
-         * LambdaSetterFunction, int)} that takes a {@link ValueCreator} rather than a getter and
-         * setter.
+         * Adds a property to the constructor or prototype whose descriptor is created by a {@link
+         * ValueCreator}.
          */
         public Builder withProp(Destination dest, String name, ValueCreator creator) {
             dest.get(this).props.add(new CreateValuePropDesc(name, creator));
@@ -675,9 +710,8 @@ public class ClassDescriptor {
         }
 
         /**
-         * Version of {@link #withProp(Destination, SymbolKey, LambdaGetterFunction,
-         * LambdaSetterFunction, int)} that takes a {@link ValueCreator} rather than a getter and
-         * setter.
+         * Version of {@link #withProp(Destination, String, ValueCreator)} that takes a {@link
+         * SymbolKey} as the name.
          */
         public Builder withProp(Destination dest, SymbolKey name, ValueCreator creator) {
             dest.get(this).props.add(new CreateValuePropDesc(name, creator));

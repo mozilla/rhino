@@ -125,6 +125,65 @@ public class NativeProxyTest {
         Utils.assertWithAllModes_ES6("foo(1 test)", script);
     }
 
+    /**
+     * The argument list of the trap has to be an array, also if there are no arguments (see #1551).
+     */
+    @Test
+    public void constructTrapReflectConstructNoArguments() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    return Reflect.construct(target, args);\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().count";
+        Utils.assertWithAllModes_ES6(0, js);
+    }
+
+    @Test
+    public void constructTrapApplyNoArguments() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    var obj = {};\n"
+                        + "    target.apply(obj, args);\n"
+                        + "    return obj;\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().count";
+        Utils.assertWithAllModes_ES6(0, js);
+    }
+
+    @Test
+    public void constructTrapApply() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    var obj = {};\n"
+                        + "    target.apply(obj, args);\n"
+                        + "    return obj;\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P('a', 'b').count";
+        Utils.assertWithAllModes_ES6(2, js);
+    }
+
+    @Test
+    public void constructTrapArgumentsIsArray() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    return { res: Array.isArray(args) + ' ' + args.length };\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().res";
+        Utils.assertWithAllModes_ES6("true 0", js);
+    }
+
     @Test
     public void apply() {
         String js =
@@ -1929,5 +1988,37 @@ public class NativeProxyTest {
     public void entriesCallsGetOwnPropertyDescriptorOncePerKey() {
         String js = OWN_KEYS_PROXY + "Object.entries(p);\n" + "log.join()";
         Utils.assertWithAllModes_ES6("gopd:a,get:a,gopd:b,gopd:1,get:1", js);
+    }
+
+    /** A property read must call only the "get" trap, in compiled mode as well. */
+    @Test
+    public void getDoesNotInvokeHasTrap() {
+        final String script =
+                "var log = [];\n"
+                        + "var p = new Proxy({}, {\n"
+                        + "  get(t, k, r) { log.push('get:' + String(k)); return Reflect.get(t, k, r); },\n"
+                        + "  has(t, k) { log.push('has:' + String(k)); return k in t; },\n"
+                        + "  getOwnPropertyDescriptor(t, k) { log.push('gopd:' + String(k));"
+                        + " return Reflect.getOwnPropertyDescriptor(t, k); }\n"
+                        + "});\n"
+                        + "p.x; p.length; p[1];\n"
+                        + "log.join(',');";
+        Utils.assertWithAllModes_ES6("get:x,get:length,get:1", script);
+    }
+
+    /**
+     * Reading a non-writable, non-configurable property through a Proxy must still use the trap.
+     */
+    @Test
+    public void getOfConstantLikePropertyStillCallsTrap() {
+        final String script =
+                "var target = {};\n"
+                        + "Object.defineProperty(target, 'c', { value: 1, writable: false, configurable: false });\n"
+                        + "var n = 0;\n"
+                        + "var p = new Proxy(target, { get(t, k, r) { n++; return Reflect.get(t, k, r); } });\n"
+                        + "function read() { return p.c; }\n"
+                        + "read(); read(); read();\n"
+                        + "n;";
+        Utils.assertWithAllModes_ES6(3, script);
     }
 }

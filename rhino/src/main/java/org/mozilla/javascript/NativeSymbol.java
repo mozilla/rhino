@@ -40,7 +40,21 @@ public final class NativeSymbol extends ScriptableObject {
         ctor.definePrototypeMethod(
                 scope, TO_PRIMITIVE, 1, NativeSymbol::js_valueOf, DONTENUM | READONLY);
         ctor.definePrototypeProperty(TO_STRING_TAG, CLASS_NAME, DONTENUM | READONLY);
-        ctor.definePrototypeProperty(cx, "description", NativeSymbol::js_description);
+        var descriptionGetter =
+                new LambdaFunction(
+                        scope, "get description", 0, NativeSymbol::js_description, false);
+        ((ScriptableObject) ctor.getPrototypeProperty())
+                .defineOwnProperty(
+                        cx,
+                        "description",
+                        new DescriptorInfo(
+                                false,
+                                NOT_FOUND,
+                                true,
+                                descriptionGetter,
+                                Undefined.instance,
+                                NOT_FOUND),
+                        false);
 
         ScriptableObject.defineProperty(scope, CLASS_NAME, ctor, DONTENUM);
 
@@ -79,6 +93,12 @@ public final class NativeSymbol extends ScriptableObject {
         ctor.defineProperty(name, key, DONTENUM | READONLY | PERMANENT);
     }
 
+    private static SymbolKey getSymbol(Object thisObj) {
+        return thisObj instanceof SymbolKey
+                ? (SymbolKey) thisObj
+                : LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class).key;
+    }
+
     private static NativeSymbol getSelf(Object thisObj) {
         return LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class);
     }
@@ -95,15 +115,16 @@ public final class NativeSymbol extends ScriptableObject {
     }
 
     private static String js_toString(Context cx, VarScope scope, Object thisObj, Object[] args) {
-        return getSelf(thisObj).toString();
+        return getSymbol(thisObj).toString();
     }
 
     private static Object js_valueOf(Context cx, VarScope scope, Object thisObj, Object[] args) {
-        return getSelf(thisObj).key;
+        return getSymbol(thisObj);
     }
 
-    private static Object js_description(Scriptable thisObj) {
-        return getSelf(thisObj).getKey().getDescription();
+    private static Object js_description(
+            Context cx, VarScope scope, Object thisObj, Object[] args) {
+        return getSymbol(thisObj).getDescription();
     }
 
     private static Object js_for(Context cx, VarScope scope, Object thisObj, Object[] args) {
