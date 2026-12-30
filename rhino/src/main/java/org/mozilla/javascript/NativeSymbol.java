@@ -99,10 +99,6 @@ public final class NativeSymbol extends ScriptableObject {
                 : LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class).key;
     }
 
-    private static NativeSymbol getSelf(Object thisObj) {
-        return LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class);
-    }
-
     private static SymbolKey js_constructorCall(
             Context cx, VarScope scope, Object thisObj, Object[] args) {
         String desc;

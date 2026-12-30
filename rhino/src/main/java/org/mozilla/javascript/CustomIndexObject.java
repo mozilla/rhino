@@ -1,6 +1,6 @@
 package org.mozilla.javascript;
 
-import java.util.ArrayList;
+import java.util.List;
 
 interface CustomIndexObject {
 
@@ -12,6 +12,5 @@ interface CustomIndexObject {
 
     Object unshift(Object... values);
 
-    ArrayList<Object> splice(
-            Context cx, int offset, int deleteCount, int argsOffset, Object... args);
+    List<Object> splice(Context cx, int offset, int deleteCount, int argsOffset, Object... args);
 }
