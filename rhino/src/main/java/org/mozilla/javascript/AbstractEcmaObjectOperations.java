@@ -51,6 +51,13 @@ public class AbstractEcmaObjectOperations {
     static boolean hasOwnProperty(Context cx, Object o, Object property) {
         Scriptable obj = ScriptableObject.ensureScriptable(o);
 
+        // HasOwnProperty is defined in terms of [[GetOwnProperty]], so for a
+        // Proxy the getOwnPropertyDescriptor trap decides, not the has trap
+        // (which implements [[HasProperty]] and also sees the prototype).
+        if (obj instanceof NativeProxy proxy) {
+            return proxy.getOwnPropertyDescriptor(cx, property) != null;
+        }
+
         // using instanceof is correct here
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
         if (property instanceof SymbolKey) {

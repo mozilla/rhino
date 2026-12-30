@@ -1962,4 +1962,43 @@ public class NativeProxyTest {
                         + "n;";
         Utils.assertWithAllModes_ES6(3, script);
     }
+
+    /**
+     * hasOwnProperty, Object.hasOwn and propertyIsEnumerable use [[GetOwnProperty]], so the has
+     * trap must not affect them.
+     */
+    @Test
+    public void hasOwnPropertyDoesNotInvokeHasTrap() {
+        final String script =
+                "var p = new Proxy({a: 1}, { has() { return false; } });\n"
+                        + "[p.hasOwnProperty('a'), Object.hasOwn(p, 'a'),"
+                        + " p.propertyIsEnumerable('a'), 'a' in p].join(',');";
+        Utils.assertWithAllModes_ES6("true,true,true,false", script);
+
+        final String missing =
+                "var p = new Proxy({}, {\n"
+                        + "  has() { return true; },\n"
+                        + "  getOwnPropertyDescriptor() { return undefined; }\n"
+                        + "});\n"
+                        + "[p.hasOwnProperty('a'), p.propertyIsEnumerable('a'), 'a' in p].join(',');";
+        Utils.assertWithAllModes_ES6("false,false,true", missing);
+
+        final String symbolAndIndex =
+                "var s = Symbol();\n"
+                        + "var p = new Proxy({[s]: 1}, { has() { return false; } });\n"
+                        + "var arr = new Proxy([10, 20], { has() { return false; } });\n"
+                        + "[p.hasOwnProperty(s), p.propertyIsEnumerable(s),"
+                        + " arr.hasOwnProperty(0), arr.hasOwnProperty('length'),"
+                        + " arr.propertyIsEnumerable(1)].join(',');";
+        Utils.assertWithAllModes_ES6("true,true,true,true,true", symbolAndIndex);
+
+        final String nonEnumerable =
+                "var p = new Proxy({a: 1}, {\n"
+                        + "  getOwnPropertyDescriptor() {\n"
+                        + "    return {value: 1, enumerable: false, configurable: true};\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "[p.hasOwnProperty('a'), p.propertyIsEnumerable('a')].join(',');";
+        Utils.assertWithAllModes_ES6("true,false", nonEnumerable);
+    }
 }
