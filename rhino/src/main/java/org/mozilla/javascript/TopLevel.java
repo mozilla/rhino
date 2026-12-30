@@ -123,6 +123,7 @@ public class TopLevel extends ScopeObject {
 
     private EnumMap<Builtins, BaseFunction> ctors;
     private EnumMap<NativeErrors, BaseFunction> errors;
+    private JSFunction builtinEval;
     private transient ScriptableObject globalThis;
 
     @Serial
@@ -201,6 +202,8 @@ public class TopLevel extends ScopeObject {
     }
 
     public void cacheBuiltins(boolean sealed) {
+        Object eval = ScriptableObject.getProperty(this, "eval");
+        builtinEval = NativeGlobal.isEvalFunction(eval) ? (JSFunction) eval : null;
         ctors = new EnumMap<>(Builtins.class);
         for (Builtins builtin : Builtins.values()) {
             Object value = ScriptableObject.getProperty(this, builtin.name());
@@ -226,12 +229,18 @@ public class TopLevel extends ScopeObject {
     }
 
     public void copyBuiltins(TopLevel other, boolean sealed) {
+        builtinEval = other.builtinEval;
         ctors = other.ctors;
         errors = other.errors;
     }
 
+    boolean isBuiltinEval(Callable function) {
+        return builtinEval != null && builtinEval == function;
+    }
+
     /** Clears the cache; this is necessary, when standard objects are reinitialized. */
     void clearCache() {
+        builtinEval = null;
         ctors = null;
         errors = null;
     }

@@ -3662,9 +3662,7 @@ public class ScriptRuntime {
         }
 
         if (callType == Node.SPECIALCALL_EVAL) {
-            if (NativeGlobal.isEvalFunction(fun)
-                    && ScriptableObject.getTopLevelScope(((JSFunction) fun).getDeclarationScope())
-                            == ScriptableObject.getTopLevelScope(scope)) {
+            if (ScriptableObject.getTopLevelScope(scope).isBuiltinEval(fun)) {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
             }
