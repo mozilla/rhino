@@ -7,6 +7,7 @@
 *.htm text
 *.java text eol=lf
 *.js text eol=lf
+*.json text eol=lf
 *.jstest text eol=lf
 *.jsp text
 *.php text

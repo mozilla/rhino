@@ -97,7 +97,7 @@ public final class Test262Stats {
         sb.append(
                 String.format(
                         Locale.ROOT,
-                        "| %s | %d | %d | %d | %.1f%% |%n",
+                        "| %s | %d | %d | %d | %.1f%% |\n",
                         name,
                         total,
                         passing,
