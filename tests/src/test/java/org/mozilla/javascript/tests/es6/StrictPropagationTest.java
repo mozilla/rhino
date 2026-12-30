@@ -198,11 +198,35 @@ public class StrictPropagationTest {
     public void evalThroughWithObjectInSloppyCallerIsSloppy() {
         String script =
                 "with (Object.create(this)) {\n"
-                        + "  (function() { return eval('"
-                        + WITH_STATEMENT
-                        + "'); })();\n"
+                        + "  (function() { var a = 1; return eval('with ({}) { a }'); })();\n"
                         + "}";
         Utils.assertWithAllModes_ES6(1, script);
+    }
+
+    @Test
+    public void evalFromAnotherRealmDoesNotInheritStrictness() {
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initSafeStandardObjects();
+                    TopLevel other = cx.initSafeStandardObjects();
+                    scope.put("otherEval", scope, other.get("eval", other));
+                    String script =
+                            "with ({eval: otherEval}) {\n"
+                                    + "  (function() { 'use strict'; return eval('"
+                                    + WITH_STATEMENT
+                                    + "'); })();\n"
+                                    + "}";
+                    assertEquals(1, cx.evaluateString(scope, script, "test", 1, null));
+                    return null;
+                });
+    }
+
+    @Test
+    public void directEvalPreservesPrimitiveThis() {
+        String script = "(function() { 'use strict'; return eval('typeof this'); }).call(7)";
+        Utils.assertWithAllModes_ES6("number", script);
+        Utils.assertWithAllModes_ES6("number", "with ({eval: eval}) { " + script + " }");
     }
 
     @Test

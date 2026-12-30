@@ -3663,19 +3663,10 @@ public class ScriptRuntime {
 
         if (callType == Node.SPECIALCALL_EVAL) {
             if (NativeGlobal.isEvalFunction(fun)
-                    && (Undefined.isUndefined(thisObj)
-                            || !(thisObj instanceof Scriptable)
-                            || ((Scriptable) thisObj).getParentScope() == null)) {
+                    && ScriptableObject.getTopLevelScope(((JSFunction) fun).getDeclarationScope())
+                            == ScriptableObject.getTopLevelScope(scope)) {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
-            }
-            if (NativeGlobal.isEvalFunction(fun)) {
-                // Found through a `with` object: it runs in the global scope like an indirect
-                // `eval`, but takes the strictness of its caller
-                TopLevel top =
-                        ScriptableObject.getTopLevelScope(((JSFunction) fun).getDeclarationScope());
-                return evalSpecial(
-                        cx, top, top.getGlobalThis(), args, "eval code", 1, cx.isStrictMode());
             }
         } else {
             throw Kit.codeBug();
@@ -3870,8 +3861,6 @@ public class ScriptRuntime {
                         1,
                         null,
                         compilerEnvironsProcessor);
-        Object thisObject =
-                thisArg == Undefined.instance ? Undefined.instance : (Scriptable) thisArg;
         VarScope evalScope;
         if (isStrict
                 || (script instanceof JSScript && ((JSScript) script).getDescriptor().isStrict())) {
@@ -3879,7 +3868,7 @@ public class ScriptRuntime {
         } else {
             evalScope = scope;
         }
-        return script.exec(cx, evalScope, thisObject);
+        return script.exec(cx, evalScope, thisArg);
     }
 
     private static Scriptable findEnclosingHomeObject(VarScope scope) {

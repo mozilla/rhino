@@ -3069,7 +3069,6 @@
         "language/expressions/bitwise-xor": {},
         "language/expressions/call": {
             "tests": {
-                "eval-realm-indirect.js": {"fails": "non-strict"},
                 "eval-spread.js": {},
                 "eval-spread-empty.js": {},
                 "eval-spread-empty-leading.js": {},
