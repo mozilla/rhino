@@ -3866,6 +3866,7 @@ public class ScriptRuntime {
         } else {
             evalScope = scope;
         }
+        // this can be a primitive in strict mode
         return script.exec(cx, evalScope, thisArg);
     }
 

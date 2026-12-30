@@ -90,12 +90,8 @@ public class ArrayLikeAbstractOperations {
 
         Function f = getCallbackArg(cx, callbackArg);
         TopLevel parent = ScriptableObject.getTopLevelScope(f.getDeclarationScope());
-        Object thisArg;
-        if (args.length < 2 || args[1] == null || args[1] == Undefined.instance) {
-            thisArg = Undefined.instance;
-        } else {
-            thisArg = ScriptRuntime.toObject(cx, scope, args[1]);
-        }
+        // passed as it is, a non-strict function converts it for every call
+        Object thisArg = args.length > 1 ? args[1] : Undefined.instance;
 
         Scriptable array = null;
         if (operation == IterativeOperation.FILTER || operation == IterativeOperation.MAP) {
