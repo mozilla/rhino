@@ -55,4 +55,28 @@ public class NativeStringRegExpCheckTest {
             Utils.assertWithAllModes_ES6("TypeError", template.replace("METHOD", method));
         }
     }
+
+    @Test
+    public void regExpWithUndefinedSymbolMatchIsRejected() {
+        String template =
+                "var r = /a/; r[Symbol.match] = undefined;\n"
+                        + "try { 'abc'.METHOD(r); 'no error'; } catch (e) { e.name; }";
+        for (String method : new String[] {"startsWith", "endsWith", "includes"}) {
+            Utils.assertWithAllModes_ES6("TypeError", template.replace("METHOD", method));
+        }
+    }
+
+    @Test
+    public void symbolMatchThenToStringThenPosition() {
+        String template =
+                "var log = [];\n"
+                        + "var search = { toString: function() { log.push('toString'); return 'a'; } };\n"
+                        + "Object.defineProperty(search, Symbol.match, { get: function() { log.push('Symbol.match'); return false; } });\n"
+                        + "var position = { valueOf: function() { log.push('position'); return 0; } };\n"
+                        + "'abc'.METHOD(search, position); log.join(',');";
+        for (String method : new String[] {"startsWith", "endsWith", "includes"}) {
+            Utils.assertWithAllModes_ES6(
+                    "Symbol.match,toString,position", template.replace("METHOD", method));
+        }
+    }
 }
