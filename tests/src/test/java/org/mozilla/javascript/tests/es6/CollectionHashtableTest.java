@@ -445,6 +445,24 @@ public class CollectionHashtableTest {
         assertEquals(1, listLength());
     }
 
+    /** An iterator created before the first entry was ever added sees the entries added later. */
+    @Test
+    public void iterateNeverFilledThenAdd() throws ReflectiveOperationException {
+        Iterator<Entry> i = ht.iterator();
+        Iterator<Entry> j = ht.iterator();
+        assertFalse(i.hasNext());
+
+        ht.put("a", 1);
+        ht.put("b", 2);
+
+        assertEquals("a", i.next().key());
+        assertEquals("b", i.next().key());
+        assertFalse(i.hasNext());
+        assertEquals("a", j.next().key());
+        assertEquals("a,b", keys());
+        assertEquals(2, listLength());
+    }
+
     private String keys() {
         StringBuilder sb = new StringBuilder();
         for (Entry e : ht) {
