@@ -125,6 +125,65 @@ public class NativeProxyTest {
         Utils.assertWithAllModes_ES6("foo(1 test)", script);
     }
 
+    /**
+     * The argument list of the trap has to be an array, also if there are no arguments (see #1551).
+     */
+    @Test
+    public void constructTrapReflectConstructNoArguments() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    return Reflect.construct(target, args);\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().count";
+        Utils.assertWithAllModes_ES6(0, js);
+    }
+
+    @Test
+    public void constructTrapApplyNoArguments() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    var obj = {};\n"
+                        + "    target.apply(obj, args);\n"
+                        + "    return obj;\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().count";
+        Utils.assertWithAllModes_ES6(0, js);
+    }
+
+    @Test
+    public void constructTrapApply() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    var obj = {};\n"
+                        + "    target.apply(obj, args);\n"
+                        + "    return obj;\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P('a', 'b').count";
+        Utils.assertWithAllModes_ES6(2, js);
+    }
+
+    @Test
+    public void constructTrapArgumentsIsArray() {
+        String js =
+                "function Foo() { this.count = arguments.length; }\n"
+                        + "var P = new Proxy(Foo, {\n"
+                        + "  construct: function(target, args) {\n"
+                        + "    return { res: Array.isArray(args) + ' ' + args.length };\n"
+                        + "  }\n"
+                        + "});\n"
+                        + "new P().res";
+        Utils.assertWithAllModes_ES6("true 0", js);
+    }
+
     @Test
     public void apply() {
         String js =
