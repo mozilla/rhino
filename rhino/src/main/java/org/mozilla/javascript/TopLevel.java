@@ -235,7 +235,9 @@ public class TopLevel extends ScopeObject {
     }
 
     boolean isBuiltinEval(Callable function) {
-        return builtinEval != null && builtinEval == function;
+        return builtinEval != null
+                ? builtinEval == function
+                : NativeGlobal.isEvalFunction(function);
     }
 
     /** Clears the cache; this is necessary, when standard objects are reinitialized. */

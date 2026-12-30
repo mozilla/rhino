@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.LambdaFunction;
+import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.SerializableCallable;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.testutils.Utils;
@@ -208,7 +209,7 @@ public class StrictPropagationTest {
         Utils.runWithAllModes(
                 cx -> {
                     cx.setLanguageVersion(Context.VERSION_ES6);
-                    TopLevel scope = cx.initSafeStandardObjects();
+                    TopLevel scope = TopLevel.createIsolate(cx.initSafeStandardObjects());
                     TopLevel other = cx.initSafeStandardObjects();
                     scope.put("otherEval", scope, other.get("eval", other));
                     String script =
@@ -223,10 +224,41 @@ public class StrictPropagationTest {
     }
 
     @Test
-    public void directEvalPreservesPrimitiveThis() {
-        String script = "(function() { 'use strict'; return eval('typeof this'); }).call(7)";
+    public void evalThroughWithObjectKeepsPrimitiveThis() {
+        String script =
+                "with ({eval: eval}) {\n"
+                        + "  (function() { 'use strict'; return eval('typeof this'); }).call(7);\n"
+                        + "}";
         Utils.assertWithAllModes_ES6("number", script);
-        Utils.assertWithAllModes_ES6("number", "with ({eval: eval}) { " + script + " }");
+    }
+
+    @Test
+    public void directEvalInScopeWithoutCachedBuiltins() {
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel shared = cx.initStandardObjects(new TopLevel());
+                    NativeObject global = new NativeObject();
+                    global.setPrototype(shared.getGlobalThis());
+                    TopLevel scope = new TopLevel(global);
+                    String script = "(function() { var a = 1; return eval('typeof a'); })()";
+                    assertEquals("number", cx.evaluateString(scope, script, "test", 1, null));
+                    return null;
+                });
+    }
+
+    @Test
+    public void replacedEvalIsNotCachedAsBuiltin() {
+        Utils.runWithAllModes(
+                cx -> {
+                    cx.setLanguageVersion(Context.VERSION_ES6);
+                    TopLevel scope = cx.initStandardObjects(new TopLevel());
+                    cx.evaluateString(
+                            scope, "eval = function() { return 'mine'; }", "test", 1, null);
+                    scope.cacheBuiltins(false);
+                    assertEquals("mine", cx.evaluateString(scope, "eval('1')", "test", 1, null));
+                    return null;
+                });
     }
 
     @Test
