@@ -245,7 +245,7 @@ public class NativeJavaList extends NativeJavaObject implements CustomIndexObjec
     }
 
     @Override
-    public ArrayList<Object> splice(
+    public List<Object> splice(
             Context cx, int offset, int deleteCount, int argsOffset, Object... args) {
         int argsCount = args.length - argsOffset;
         Object[] javaValues = new Object[argsCount];
