@@ -3860,8 +3860,6 @@ public class ScriptRuntime {
                         1,
                         null,
                         compilerEnvironsProcessor);
-        Object thisObject =
-                thisArg == Undefined.instance ? Undefined.instance : (Scriptable) thisArg;
         VarScope evalScope;
         if (isStrict
                 || (script instanceof JSScript && ((JSScript) script).getDescriptor().isStrict())) {
@@ -3869,7 +3867,8 @@ public class ScriptRuntime {
         } else {
             evalScope = scope;
         }
-        return script.exec(cx, evalScope, thisObject);
+        // this can be a primitive in strict mode
+        return script.exec(cx, evalScope, thisArg);
     }
 
     private static Scriptable findEnclosingHomeObject(VarScope scope) {
