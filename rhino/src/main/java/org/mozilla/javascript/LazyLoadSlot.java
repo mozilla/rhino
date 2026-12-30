@@ -1,5 +1,7 @@
 package org.mozilla.javascript;
 
+import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
+
 /**
  * This is a specialization of Slot to store values that are retrieved via calls to script
  * functions. It's used to load built-in objects more efficiently.
@@ -34,5 +36,13 @@ public class LazyLoadSlot<T extends PropHolder<T>> extends StandardSlot<T> {
             }
         }
         return val;
+    }
+
+    @Override
+    DescriptorInfo getPropertyDescriptor(Context cx, T start) {
+        // The inherited version would expose the LazilyLoadedCtor. Get the value first, because the
+        // initializer may also change the attributes.
+        Object val = getValue(start);
+        return ScriptableObject.buildDataDescriptor(val, getAttributes());
     }
 }
