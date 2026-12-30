@@ -39,6 +39,74 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: pr-review
+      - name: Check out repository
+        # Only needed to detect conflicts after a merge into the default branch
+        if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == github.event.repository.default_branch
+        continue-on-error: true
+        uses: actions/checkout@ff7abcd0c3c05ccf6adc123a8cd1fd4fb30fb493 # v4.2.2
+        with:
+          fetch-depth: 1
+      - name: Detect PRs conflicting with the base branch
+        if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == github.event.repository.default_branch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub's mergeable flag is computed lazily and can report a stale
+          # "mergeable" for a few minutes after a merge, so determine conflicts
+          # locally with git merge-tree instead. Writes "number clean|conflict"
+          # lines to rebase-results.txt for the labeling step.
+          set -uo pipefail
+          base_sha=$(git rev-parse HEAD)
+          default_branch=${{ github.event.repository.default_branch }}
+          : > candidates.txt
+          : > rebase-results.txt
+
+          # Resolve the merge base of each open, non-draft PR against the base branch
+          gh pr list --repo "${{ github.repository }}" --state open --base "$default_branch" --limit 1000 \
+            --json number,headRefOid,isDraft \
+            --jq '.[] | select(.isDraft | not) | "\(.number) \(.headRefOid)"' |
+          while read -r number head_sha; do
+            [ -n "$number" ] || continue
+            merge_base=$(gh api "repos/${{ github.repository }}/compare/${default_branch}...${head_sha}" --jq .merge_base_commit.sha 2>/dev/null || true)
+            if [ -n "$merge_base" ]; then
+              echo "$number $head_sha $merge_base" >> candidates.txt
+            else
+              echo "warning: no merge base for PR #$number; skipping" >&2
+            fi
+          done
+
+          # Fetch all PR heads, then any merge bases not already present
+          heads=$(awk '{print $2}' candidates.txt)
+          if [ -n "$heads" ]; then
+            # shellcheck disable=SC2086
+            git fetch --quiet --depth=1 origin $heads 2>/dev/null || true
+          fi
+          missing=""
+          while read -r _ _ mb; do
+            git cat-file -e "$mb" 2>/dev/null || missing="$missing $mb"
+          done < candidates.txt
+          if [ -n "$missing" ]; then
+            # shellcheck disable=SC2086
+            git fetch --quiet --depth=1 origin $missing 2>/dev/null || true
+          fi
+
+          while read -r number head_sha merge_base; do
+            [ -n "$number" ] || continue
+            if git merge-tree --write-tree --merge-base="$merge_base" "$base_sha" "$head_sha" >/dev/null 2>&1; then
+              echo "$number clean" >> rebase-results.txt
+            else
+              rc=$?
+              if [ "$rc" -eq 1 ]; then
+                echo "$number conflict" >> rebase-results.txt
+              else
+                echo "warning: merge-tree failed for PR #$number (exit $rc); skipping" >&2
+              fi
+            fi
+          done < candidates.txt
+
+          echo "Conflict detection results:"
+          cat rebase-results.txt
       - name: Process PR Event or Comment Command
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -176,56 +244,38 @@ jobs:
             }
 
             // After a PR merges into the default branch, other open PRs may start
-            // conflicting with it. Label those PRs as needing a rebase (and clear
-            // the label from PRs that are mergeable again).
+            // conflicting with it. The preceding shell step computed conflicts
+            // with git merge-tree (GitHub's mergeable flag can be stale right
+            // after a merge); apply the results from rebase-results.txt.
             async function flagPrsNeedingRebase(mergedPrNumber) {
-              const defaultBranch = context.payload.repository.default_branch;
-              let pending = (await github.paginate(github.rest.pulls.list, {
-                owner,
-                repo,
-                state: 'open',
-                base: defaultBranch,
-                per_page: 100
-              })).filter(pr => pr.number !== mergedPrNumber && !pr.draft);
-
-              // GitHub computes mergeability asynchronously; poll until it resolves
-              const resolved = new Map();
-              for (let attempt = 0; ; attempt++) {
-                const stillUnknown = [];
-                for (const pr of pending) {
-                  if (pr.mergeable === null && attempt < 5) {
-                    stillUnknown.push(pr);
-                  } else if (pr.mergeable !== null) {
-                    resolved.set(pr.number, pr);
-                  } else {
-                    core.info(`PR #${pr.number}: mergeable status still unknown; skipping.`);
-                  }
-                }
-                if (stillUnknown.length === 0) break;
-                // Progressive backoff: GitHub usually recomputes mergeability
-                // within seconds, but occasionally takes longer
-                await sleep(3000 * (attempt + 1));
-                const refetched = [];
-                for (const pr of stillUnknown) {
-                  try {
-                    const { data } = await github.rest.pulls.get({
-                      owner,
-                      repo,
-                      pull_number: pr.number
-                    });
-                    refetched.push(data);
-                  } catch (err) {
-                    if (err.status !== 404) throw err; // PR may have been closed meanwhile
-                  }
-                }
-                pending = refetched;
+              const fs = require('fs');
+              if (!fs.existsSync('rebase-results.txt')) {
+                core.warning('No conflict detection results found; skipping rebase labeling.');
+                return;
               }
-
+              const defaultBranch = context.payload.repository.default_branch;
               await ensureLabelExists(REBASE_LABEL);
-              for (const [prNumber, pr] of resolved) {
-                const hasLabel = pr.labels.some(l => (typeof l === 'string' ? l : l.name) === REBASE_LABEL);
-                if (pr.mergeable === false || pr.mergeable_state === 'dirty') {
-                  if (hasLabel) continue;
+
+              for (const line of fs.readFileSync('rebase-results.txt', 'utf8').split('\n')) {
+                const [numberStr, status] = line.trim().split(/\s+/);
+                if (!numberStr || !status) continue;
+                const prNumber = Number(numberStr);
+                if (prNumber === mergedPrNumber) continue;
+
+                let hasLabel = false;
+                try {
+                  const { data: issue } = await github.rest.issues.get({
+                    owner,
+                    repo,
+                    issue_number: prNumber
+                  });
+                  hasLabel = issue.labels.some(l => (typeof l === 'string' ? l : l.name) === REBASE_LABEL);
+                } catch (err) {
+                  if (err.status !== 404) throw err; // PR may have been closed meanwhile
+                  continue;
+                }
+
+                if (status === 'conflict' && !hasLabel) {
                   if (DRY_RUN) {
                     core.info(`[DRY RUN] PR #${prNumber}: Would add label "${REBASE_LABEL}"`);
                     continue;
@@ -245,7 +295,7 @@ jobs:
                       throw err;
                     }
                   }
-                } else if (hasLabel) {
+                } else if (status === 'clean' && hasLabel) {
                   if (DRY_RUN) {
                     core.info(`[DRY RUN] PR #${prNumber}: Would remove label "${REBASE_LABEL}"`);
                     continue;
@@ -335,9 +385,10 @@ jobs:
                 }
 
                 // If the PR was flagged as needing a rebase, check whether the
-                // update made it mergeable again
+                // update made it mergeable again. Always fetch fresh: the
+                // payload's mergeable value can predate the push.
                 if (currentLabels.includes(REBASE_LABEL)) {
-                  let current = pr;
+                  let current = { mergeable: null };
                   for (let attempt = 0; attempt < 4 && current.mergeable === null; attempt++) {
                     await sleep(2000 * (attempt + 1));
                     const { data } = await github.rest.pulls.get({
