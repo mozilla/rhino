@@ -872,9 +872,9 @@ public class NativeRegExp extends ScriptableObject {
                         reportError("msg.duplicate.group.name", node.namedCaptureGroupName);
                     }
                     entry.add(node.parenIndex);
-                    extractNamedCaptureGroups(src, node.kid, namedCaptureGroups);
                 }
-            } else if (node.op == REOP_ALT) {
+                extractNamedCaptureGroups(src, node.kid, namedCaptureGroups);
+            } else if (isAlternative(node)) {
                 extractNamedCaptureGroupsOfAlternatives(src, node, namedCaptureGroups);
             } else {
                 extractNamedCaptureGroups(src, node.kid, namedCaptureGroups);
@@ -913,7 +913,7 @@ public class NativeRegExp extends ScriptableObject {
             targets.add(groupCaptures1.isEmpty() ? target : new HashMap<>());
 
             RENode nextAlt = node.kid2;
-            if (nextAlt.op != REOP_ALT || nextAlt.next != null) {
+            if (!isAlternative(nextAlt) || nextAlt.next != null) {
                 extractNamedCaptureGroups(src, nextAlt, targets.get(targets.size() - 1));
                 break;
             }

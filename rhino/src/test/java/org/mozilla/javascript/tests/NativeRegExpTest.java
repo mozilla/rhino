@@ -876,6 +876,53 @@ public class NativeRegExpTest {
         Utils.assertWithAllModes_ES6("1-2", script);
     }
 
+    @Test
+    public void namedCaptureInUnnamedCapture() {
+        Utils.assertWithAllModes_ES6(
+                "2024-06|2024|06",
+                "var m = /((?<y>\\d{4})-(?<m>\\d\\d))T/.exec('2024-06T');\n"
+                        + "[m[1], m.groups.y, m.groups.m].join('|')");
+        Utils.assertWithAllModes_ES6("a", "/(b|((?<x>a)))+/.exec('ba').groups.x");
+        Utils.assertWithAllModes_ES6(
+                "06/2024", "'2024-06'.replace(/((?<y>\\d+)-(?<m>\\d+))/, '$<m>/$<y>')");
+        Utils.assertWithAllModes_ES6(true, "'x' in /((?<x>a))?/.exec('').groups");
+    }
+
+    @Test
+    public void namedBackrefToCaptureInUnnamedCapture() {
+        Utils.assertWithAllModes_ES6("'a'", "/((?<q>['\"]).*?\\k<q>)/.exec(\"x'a'\")[1]");
+        Utils.assertWithAllModes_ES6("aa", "/((?<x>a))\\k<x>/.exec('aa')[0]");
+    }
+
+    @Test
+    public void duplicateNamedCaptureInUnnamedCapture() {
+        Utils.assertEcmaErrorES6(
+                "SyntaxError: Duplicate capture group name \"x\"", "/(?<x>a)((?<x>b))/.compile()");
+        Utils.assertWithAllModes_ES6("b", "/((?<x>a))|((?<x>b))/.exec('b').groups.x");
+    }
+
+    @Test
+    public void namedCaptureInAlternativeAfterLiteral() {
+        final String script =
+                "function f(re, s) {\n"
+                        + "  var g = re.exec(s).groups;\n"
+                        + "  return Object.keys(g).map(k => k + '=' + g[k]).join();\n"
+                        + "}\n";
+        Utils.assertWithAllModes_ES6(
+                "get=undefined,post=/b",
+                script + "f(/GET (?<get>.+)|POST (?<post>.+)/, 'POST /b')");
+        Utils.assertWithAllModes_ES6("x=undefined,y=2", script + "f(/a(?<x>1)|b(?<y>2)/i, 'B2')");
+        Utils.assertWithAllModes_ES6("x=undefined,y=2", script + "f(/[ac](?<x>1)|b(?<y>2)/, 'b2')");
+        Utils.assertWithAllModes_ES6("x=undefined,y=2", script + "f(/a(?<x>1)|[bc](?<y>2)/, 'b2')");
+        Utils.assertWithAllModes_ES6(
+                "x=undefined,y=undefined,z=3", script + "f(/a(?<x>1)|b(?<y>2)|c(?<z>3)/, 'c3')");
+        Utils.assertWithAllModes_ES6("x=2", script + "f(/a(?<x>1)|b(?<x>2)/, 'b2')");
+        Utils.assertWithAllModes_ES6("b22", "/a|b(?<y>2)\\k<y>/.exec('b22')[0]");
+        Utils.assertEcmaErrorES6(
+                "SyntaxError: Duplicate capture group name \"x\"",
+                "/(?<x>1)(?:a|b(?<x>2))/.compile()");
+    }
+
     // just a \k without a name is invalid when there is a named capture group
     @Test
     public void invalidNamedBackref() {
