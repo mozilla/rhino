@@ -61,4 +61,10 @@ public class Undefined implements Serializable {
     public static boolean isUndefined(Object obj) {
         return Undefined.instance == obj;
     }
+
+    /** Most JavaScript engines return "undefined" as the string value. */
+    @Override
+    public String toString() {
+        return "undefined";
+    }
 }
