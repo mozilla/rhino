@@ -721,7 +721,7 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     public void setAttributes(String name, int attributes) {
         checkNotSealed(name, 0);
-        var attrSlot = getMap().modify(this, name, 0, 0);
+        var attrSlot = modifyAttributeSlot(name, 0);
         attrSlot.setAttributes(attributes);
     }
 
@@ -739,15 +739,30 @@ public abstract class SlotMapOwner<T extends PropHolder<T>> implements PropHolde
      */
     public void setAttributes(int index, int attributes) {
         checkNotSealed(null, index);
-        var attrSlot = getMap().modify(this, null, index, 0);
+        var attrSlot = modifyAttributeSlot(null, index);
         attrSlot.setAttributes(attributes);
     }
 
     /** Set attributes of a Symbol-keyed property. */
     public void setAttributes(SymbolKey key, int attributes) {
         checkNotSealed(key, 0);
-        var attrSlot = getMap().modify(this, key, 0, 0);
+        var attrSlot = modifyAttributeSlot(key, 0);
         attrSlot.setAttributes(attributes);
+    }
+
+    /**
+     * Returns the slot to set the attributes of. A lazily loaded property is initialized first,
+     * because the initializer defines the property again and would reset the attributes, or fail if
+     * they no longer permit that.
+     */
+    final Slot<T> modifyAttributeSlot(Object key, int index) {
+        var slot = getMap().modify(this, key, index, 0);
+        if (slot instanceof LazyLoadSlot) {
+            slot.getValue(getThis());
+            // The initializer may have replaced the slot
+            slot = getMap().modify(this, key, index, 0);
+        }
+        return slot;
     }
 
     private Slot<T> getAttributeSlot(String name, int index) {
