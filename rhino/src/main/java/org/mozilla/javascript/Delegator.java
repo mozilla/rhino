@@ -91,7 +91,7 @@ public class Delegator implements Function, SymbolScriptable {
     }
 
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         final Scriptable delegee = getDelegee();
         if (delegee instanceof SymbolScriptable) {
             return ((SymbolScriptable) delegee).get(key, start);
@@ -116,7 +116,7 @@ public class Delegator implements Function, SymbolScriptable {
     }
 
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         final Scriptable delegee = getDelegee();
         if (delegee instanceof SymbolScriptable) {
             return ((SymbolScriptable) delegee).has(key, start);
@@ -141,10 +141,10 @@ public class Delegator implements Function, SymbolScriptable {
     }
 
     /**
-     * @see org.mozilla.javascript.SymbolScriptable#put(Symbol, Scriptable, Object)
+     * @see org.mozilla.javascript.SymbolScriptable#put(SymbolKey, Scriptable, Object)
      */
     @Override
-    public void put(Symbol symbol, Scriptable start, Object value) {
+    public void put(SymbolKey symbol, Scriptable start, Object value) {
         final Scriptable delegee = getDelegee();
         if (delegee instanceof SymbolScriptable) {
             ((SymbolScriptable) delegee).put(symbol, start, value);
@@ -163,24 +163,21 @@ public class Delegator implements Function, SymbolScriptable {
      * @see org.mozilla.javascript.Scriptable#delete(String)
      */
     @Override
-    public void delete(String name) {
-        getDelegee().delete(name);
+    public boolean delete(String name) {
+        return getDelegee().delete(name);
     }
 
     @Override
-    public void delete(Symbol key) {
-        final Scriptable delegee = getDelegee();
-        if (delegee instanceof SymbolScriptable) {
-            ((SymbolScriptable) delegee).delete(key);
-        }
+    public boolean delete(SymbolKey key) {
+        return getDelegee().delete(key);
     }
 
     /**
      * @see org.mozilla.javascript.Scriptable#delete(int)
      */
     @Override
-    public void delete(int index) {
-        getDelegee().delete(index);
+    public boolean delete(int index) {
+        return getDelegee().delete(index);
     }
 
     /**

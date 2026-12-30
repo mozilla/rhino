@@ -129,4 +129,55 @@ public class NativeRegExpTest {
                         + "re.global && re.lastIndex === 0";
         Utils.assertWithAllModes_ES6(true, script);
     }
+
+    @Test
+    public void lookaroundMatchingEmptyString() {
+        // each body matches the empty string at every position
+        final String[] bodies = {
+            "", "|x", "x|", "()", "(?:)", "b*?", "b{0}", "(?:x|)", "(x|)", "(?=)", "(?!x|a|b)|"
+        };
+        for (String body : bodies) {
+            assertExec("0:a", "(?=" + body + ")a", "ab");
+            assertExec("1:b", "(?<=" + body + ")b", "ab");
+            assertExec("null", "(?!" + body + ")", "ab");
+            assertExec("null", "(?<!" + body + ")", "ab");
+            assertExec("0:b", "(?!" + body + ")a|b", "b");
+        }
+    }
+
+    @Test
+    public void lookaroundMatchingEmptyStringInContext() {
+        assertExec("0:", "(?=)", "ab");
+        assertExec("0:", "(?=)", "");
+        assertExec("null", "(?!)", "");
+        assertExec("0:ab", "(?:(?=)[ab])*", "abc");
+        assertExec("0:", "(?:(?!)[ab])*", "abc");
+        assertExec("1:b", "(?!(?!))b", "ab");
+        assertExec("null", "(?=(?!))", "ab");
+        // the lookahead fails after its first alternative has been tried
+        assertExec("0:a", "(?=x|())a", "ab");
+        // matching goes on forward after a lookbehind
+        assertExec("1:bc", "(?<=x|)bc", "abc");
+        assertExec("1:bc", "(?<!x)bc", "abc");
+        Utils.assertWithAllModes_ES6("ab", "'ab'.replace(/(?!)/g, '-')");
+        Utils.assertWithAllModes_ES6("-a-b-", "'ab'.replace(/(?=)/g, '-')");
+    }
+
+    @Test
+    public void lookaroundNotMatching() {
+        assertExec("null", "(?=x)", "ab");
+        assertExec("null", "(?=x|(y))a", "ab");
+        assertExec("null", "(?<=x)b", "ab");
+        assertExec("0:a", "(?!x)a", "ab");
+        assertExec("0:a", "(?!x|(y))a", "ab");
+        assertExec("1:b", "(?<!x|y)b", "ab");
+        assertExec("null", "(?!a)a", "ab");
+        assertExec("null", "(?<!a)b", "ab");
+    }
+
+    private static void assertExec(String expected, String regExp, String input) {
+        String script =
+                "var m = /" + regExp + "/.exec('" + input + "'); m ? m.index + ':' + m[0] : 'null'";
+        Utils.assertWithAllModes_ES6(regExp, expected, script);
+    }
 }

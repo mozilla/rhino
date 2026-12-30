@@ -369,15 +369,7 @@ final class NativeString extends ScriptableObject {
                     throw ScriptRuntime.notFunctionError(
                             separator, splitter, SymbolKey.SPLIT.getName());
                 }
-                return ((Callable) splitter)
-                        .call(
-                                cx,
-                                s,
-                                ScriptRuntime.toObject(s, separator),
-                                new Object[] {
-                                    o instanceof NativeString ? ((NativeString) o).string : o,
-                                    limit,
-                                });
+                return ((Callable) splitter).call(cx, s, separator, new Object[] {o, limit});
             }
         }
 
@@ -433,8 +425,10 @@ final class NativeString extends ScriptableObject {
         return cx.newArray(s, substrings.toArray());
     }
 
-    private static NativeString realThis(Object thisObj) {
-        return LambdaConstructor.convertThisObject(thisObj, NativeString.class);
+    private static CharSequence realCharSeq(Object thisObj) {
+        return thisObj instanceof CharSequence
+                ? (CharSequence) thisObj
+                : LambdaConstructor.convertThisObject(thisObj, NativeString.class).string;
     }
 
     private static Object js_iterator(
@@ -447,13 +441,13 @@ final class NativeString extends ScriptableObject {
     private static Object js_toString(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         // ECMA 15.5.4.2: the toString function is not generic.
-        CharSequence cs = realThis(thisObj).string;
+        CharSequence cs = realCharSeq(thisObj);
         return cs instanceof String ? cs : cs.toString();
     }
 
     private static Object js_toSource(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        CharSequence str = realThis(thisObj).string;
+        CharSequence str = realCharSeq(thisObj);
         return "(new String(\"" + ScriptRuntime.escapeString(str.toString()) + "\"))";
     }
 
@@ -550,7 +544,7 @@ final class NativeString extends ScriptableObject {
 
     @Override
     protected ScriptableObject.DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
-        if (!(id instanceof Symbol)
+        if (!(id instanceof SymbolKey)
                 && (cx != null)
                 && (cx.getLanguageVersion() >= Context.VERSION_ES6)) {
             StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(id);
@@ -883,10 +877,7 @@ final class NativeString extends ScriptableObject {
                                 cx,
                                 s,
                                 ScriptRuntime.toObject(s, searchValue),
-                                new Object[] {
-                                    o instanceof NativeString ? ((NativeString) o).string : o,
-                                    replaceValue
-                                });
+                                new Object[] {o, replaceValue});
             }
         }
 
@@ -912,7 +903,7 @@ final class NativeString extends ScriptableObject {
 
         String replacement;
         if (functionalReplace) {
-            Scriptable callThis =
+            Object callThis =
                     ScriptRuntime.getApplyOrCallThis(cx, s, null, 0, (Function) replaceValue);
 
             Object replacementObj =
@@ -935,7 +926,7 @@ final class NativeString extends ScriptableObject {
                             string,
                             position,
                             captures,
-                            Undefined.SCRIPTABLE_UNDEFINED,
+                            Undefined.instance,
                             replaceOps);
         }
         return preceding + replacement + following;
@@ -1008,7 +999,7 @@ final class NativeString extends ScriptableObject {
             String preserved = string.substring(endOfLastMatch, p);
             String replacement;
             if (functionalReplace) {
-                Scriptable callThis =
+                Object callThis =
                         ScriptRuntime.getApplyOrCallThis(cx, s, null, 0, (Function) replaceValue);
 
                 Object replacementObj =
@@ -1031,7 +1022,7 @@ final class NativeString extends ScriptableObject {
                                 string,
                                 p,
                                 captures,
-                                Undefined.SCRIPTABLE_UNDEFINED,
+                                Undefined.instance,
                                 replaceOps);
             }
             result.append(preserved);

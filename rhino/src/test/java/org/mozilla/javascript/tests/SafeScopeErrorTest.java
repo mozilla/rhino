@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.DayOfWeek;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
@@ -115,6 +116,53 @@ class SafeScopeErrorTest {
                 assertFalse(asBool(out, "rhinoException"), "interpreted=" + interpreted);
                 assertFalse(asBool(out, "javaException"), "interpreted=" + interpreted);
                 assertEquals("JavaException", asString(out, "name"), "interpreted=" + interpreted);
+            }
+        }
+    }
+
+    /**
+     * Member lookup for a wrapped Java object walks the whole class hierarchy, including JDK
+     * classes such as {@link Throwable} and enums whose private members cannot be made accessible
+     * on JDKs with strong encapsulation (Java 16+) unless the respective packages are opened for
+     * reflective access. Inaccessible members must be skipped rather than failing the lookup.
+     */
+    @Test
+    void standardScopeExposesUsableJavaException() {
+        ContextFactory factory =
+                Utils.contextFactoryWithFeatures(Context.FEATURE_ENHANCED_JAVA_ACCESS);
+        for (boolean interpreted : MODES) {
+            try (Context cx = factory.enterContext()) {
+                cx.setInterpretedMode(interpreted);
+                var scope = cx.initStandardObjects();
+                scope.put("boomer", scope, new Boomer());
+                scope.put("dayOfWeek", scope, DayOfWeek.MONDAY);
+                Scriptable out =
+                        (Scriptable)
+                                cx.evaluateString(
+                                        scope,
+                                        "(function () {"
+                                                + "var out = {};"
+                                                + "try {"
+                                                + "boomer.boom();"
+                                                + "} catch (e) {"
+                                                + "out.javaException = ('javaException' in e);"
+                                                + "out.message = '' + e.javaException.getMessage();"
+                                                + "}"
+                                                + "out.day = '' + dayOfWeek;"
+                                                + "return out;"
+                                                + "})();",
+                                        "host",
+                                        1,
+                                        null);
+                assertTrue(asBool(out, "javaException"), "interpreted=" + interpreted);
+                assertEquals(
+                        "boom",
+                        Context.toString(ScriptableObject.getProperty(out, "message")),
+                        "interpreted=" + interpreted);
+                assertEquals(
+                        "MONDAY",
+                        Context.toString(ScriptableObject.getProperty(out, "day")),
+                        "interpreted=" + interpreted);
             }
         }
     }

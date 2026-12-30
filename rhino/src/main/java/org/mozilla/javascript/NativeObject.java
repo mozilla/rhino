@@ -8,6 +8,7 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
+import static org.mozilla.javascript.Context.toObject;
 
 import java.io.Serial;
 import java.util.AbstractCollection;
@@ -86,7 +87,7 @@ public class NativeObject extends ScriptableObject implements Map {
                         .withMethod(CTOR, "fromEntries", 1, NativeObject::js_fromEntries)
                         .withMethod(CTOR, "values", 1, NativeObject::js_values)
                         .withMethod(CTOR, "hasOwn", 2, NativeObject::js_hasOwn)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 PROTO_PROPERTY,
                                 NativeObject::js_protoGetter,
@@ -144,7 +145,12 @@ public class NativeObject extends ScriptableObject implements Map {
 
     private static Object js_toString(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        return ScriptRuntime.defaultObjectToString((Scriptable) thisObj);
+        if (thisObj == null) {
+            return "[object Null]";
+        } else if (Undefined.isUndefined(thisObj)) {
+            return "[object Undefined]";
+        }
+        return ScriptRuntime.defaultObjectToString(toObject(thisObj, f.getDeclarationScope()));
     }
 
     private static Object js_valueOf(
@@ -154,7 +160,7 @@ public class NativeObject extends ScriptableObject implements Map {
             throw ScriptRuntime.typeErrorById(
                     "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
         }
-        return thisObj;
+        return toObject(thisObj, f.getDeclarationScope());
     }
 
     private static Object js_hasOwnProperty(
@@ -168,7 +174,8 @@ public class NativeObject extends ScriptableObject implements Map {
                     "msg." + (thisObj == null ? "null" : "undef") + ".to.object");
         }
 
-        return AbstractEcmaObjectOperations.hasOwnProperty(cx, thisObj, key);
+        return AbstractEcmaObjectOperations.hasOwnProperty(
+                cx, toObject(thisObj, f.getDeclarationScope()), key);
     }
 
     private static Object js_propertyIsEnumerable(
@@ -186,8 +193,8 @@ public class NativeObject extends ScriptableObject implements Map {
 
         boolean result;
         if (ScriptRuntime.isSymbol(key)) {
-            result = ScriptableObject.ensureSymbolScriptable(so).has((Symbol) key, so);
-            result = result && isEnumerable((Symbol) key, so);
+            result = ScriptableObject.ensureSymbolScriptable(so).has((SymbolKey) key, so);
+            result = result && isEnumerable((SymbolKey) key, so);
         } else {
             StringIdOrIndex soi = ScriptRuntime.toStringIdOrIndex(key);
             // When checking if a property is enumerable, a missing property should
@@ -240,15 +247,22 @@ public class NativeObject extends ScriptableObject implements Map {
         return ScriptRuntime.wrapBoolean(result);
     }
 
-    private static Object js_protoGetter(Scriptable thisObj) {
+    private static Object js_protoGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         /*
         Let O be ? ToObject(this value).
         2. Return ? O.[[GetPrototypeOf]]().
         */
-        return thisObj.getPrototype();
+        return ScriptRuntime.toObject(cx, f.getDeclarationScope(), thisObj).getPrototype();
     }
 
-    public static void js_protoSetter(Scriptable thisObj, Object proto) {
+    private static Object js_protoSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        js_protoSetter(thisObj, args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
+    }
+
+    public static void js_protoSetter(Object thisObj, Object proto) {
         /*
         Let O be ? RequireObjectCoercible(this value).
         2. If proto is not an Object and proto is not null, return undefined.
@@ -259,9 +273,7 @@ public class NativeObject extends ScriptableObject implements Map {
         */
 
         Object o =
-                (ScriptableObject)
-                        ScriptRuntimeES6.requireObjectCoercible(
-                                null, thisObj, CLASS_NAME, PROTO_PROPERTY);
+                ScriptRuntimeES6.requireObjectCoercible(null, thisObj, CLASS_NAME, PROTO_PROPERTY);
         if (!(proto instanceof Scriptable) && proto != null) {
             return /* undefined */;
         }
@@ -500,7 +512,20 @@ public class NativeObject extends ScriptableObject implements Map {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         Object arg = args.length < 1 ? Undefined.instance : args[0];
         Scriptable obj = getCompatibleObject(cx, s, arg);
-        Object[] ids = enumerationKeys(obj);
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(obj)) {
+            List<Object> entries = new ArrayList<>();
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    obj,
+                    false,
+                    null,
+                    (id, value) ->
+                            entries.add(
+                                    cx.newArray(
+                                            s, new Object[] {ScriptRuntime.toString(id), value})));
+            return cx.newArray(s, entries.toArray());
+        }
+        Object[] ids = obj.getIds();
         int j = 0;
         for (int i = 0; i < ids.length; i++) {
             if (ids[i] instanceof Integer) {
@@ -536,7 +561,8 @@ public class NativeObject extends ScriptableObject implements Map {
                 (rawKey, value) -> {
                     Object key = ScriptRuntime.toPropertyKey(rawKey);
                     if (ScriptRuntime.isSymbol(key)) {
-                        ScriptableObject.ensureSymbolScriptable(obj).put((Symbol) key, obj, value);
+                        ScriptableObject.ensureSymbolScriptable(obj)
+                                .put((SymbolKey) key, obj, value);
                     } else {
                         StringIdOrIndex id = ScriptRuntime.toStringIdOrIndex(key);
                         if (id.stringId == null) {
@@ -553,7 +579,13 @@ public class NativeObject extends ScriptableObject implements Map {
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         Object arg = args.length < 1 ? Undefined.instance : args[0];
         Scriptable obj = getCompatibleObject(cx, s, arg);
-        Object[] ids = enumerationKeys(obj);
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(obj)) {
+            List<Object> values = new ArrayList<>();
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx, obj, false, null, (id, value) -> values.add(value));
+            return cx.newArray(s, values.toArray());
+        }
+        Object[] ids = obj.getIds();
         int j = 0;
         for (int i = 0; i < ids.length; i++) {
             if (ids[i] instanceof Integer) {
@@ -609,7 +641,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
         ArrayList<Object> syms = new ArrayList<>();
         for (Object o : ids) {
-            if (o instanceof Symbol) {
+            if (o instanceof SymbolKey) {
                 syms.add(o);
             }
         }
@@ -644,8 +676,8 @@ public class NativeObject extends ScriptableObject implements Map {
         for (Object key : ids) {
             var desc = obj.getOwnPropertyDescriptor(cx, key);
             if (desc != null) {
-                if (key instanceof Symbol) {
-                    descs.put((Symbol) key, descs, desc.toObject(s));
+                if (key instanceof SymbolKey) {
+                    descs.put((SymbolKey) key, descs, desc.toObject(s));
                 } else if (key instanceof Integer) {
                     descs.put((Integer) key, descs, desc.toObject(s));
                 } else {
@@ -664,7 +696,9 @@ public class NativeObject extends ScriptableObject implements Map {
         Object descArg = args.length < 3 ? Undefined.instance : args[2];
         var desc = new DescriptorInfo(ensureScriptableObject(descArg));
         ScriptableObject.checkPropertyDefinition(desc);
-        obj.defineOwnProperty(cx, name, desc);
+        if (!obj.defineOwnProperty(cx, name, desc)) {
+            throw ScriptRuntime.typeErrorById("msg.prop.redefinition.failed", name);
+        }
         return obj;
     }
 
@@ -699,7 +733,9 @@ public class NativeObject extends ScriptableObject implements Map {
         ScriptableObject obj = ensureScriptableObject(arg);
         Object propsObj = args.length < 2 ? Undefined.instance : args[1];
         Scriptable props = Context.toObject(propsObj, s);
-        obj.defineOwnProperties(cx, ensureScriptableObject(props));
+        if (!obj.defineOwnProperties(cx, ensureScriptableObject(props))) {
+            throw ScriptRuntime.typeErrorById("msg.props.redefinition.failed");
+        }
         return obj;
     }
 
@@ -788,13 +824,22 @@ public class NativeObject extends ScriptableObject implements Map {
                 continue;
             }
             Scriptable sourceObj = ScriptRuntime.toObject(cx, s, args[i]);
-            boolean isProxy = sourceObj instanceof NativeProxy;
+            if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(sourceObj)) {
+                // [[GetOwnProperty]], [[Get]] and Set key by key
+                Scriptable target = targetObj;
+                AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                        cx,
+                        sourceObj,
+                        true,
+                        null,
+                        (key, value) -> assignValue(cx, target, key, value));
+                continue;
+            }
             Object[] ids;
             if (sourceObj instanceof ScriptableObject) {
                 var scriptable = (ScriptableObject) sourceObj;
                 try (var map = scriptable.startCompoundOp(false)) {
-                    // a proxy checks enumerability by its descriptor below, once per key
-                    ids = scriptable.getIds(map, isProxy, true);
+                    ids = scriptable.getIds(map, false, true);
                 }
             } else {
                 ids = sourceObj.getIds();
@@ -827,23 +872,39 @@ public class NativeObject extends ScriptableObject implements Map {
                             AbstractEcmaObjectOperations.put(cx, targetObj, stringId, val, true);
                         }
                     }
-                } else if (isProxy && key instanceof Symbol) {
-                    // the keys of a proxy are processed in the order of its ownKeys trap
-                    assignSymbol(cx, targetObj, sourceObj, (Symbol) key);
                 }
             }
 
             // This is a separate loop for Symbols, as they must be
             // copied over after string properties
-            if (!isProxy && sourceObj instanceof ScriptableObject) {
+            if (sourceObj instanceof ScriptableObject) {
                 for (Object key : ids) {
-                    if (key instanceof Symbol) {
-                        assignSymbol(cx, targetObj, sourceObj, (Symbol) key);
+                    if (key instanceof SymbolKey) {
+                        assignSymbol(cx, targetObj, sourceObj, (SymbolKey) key);
                     }
                 }
             }
         }
         return targetObj;
+    }
+
+    /** Set(target, key, value, true) as Object.assign does it, for an id from getIds. */
+    private static void assignValue(Context cx, Scriptable targetObj, Object key, Object value) {
+        // Issue #2126: see js_assign
+        boolean targetIsArray = targetObj instanceof NativeArray;
+        if (key instanceof Integer) {
+            if (targetIsArray) {
+                targetObj.put((Integer) key, targetObj, value);
+            } else {
+                AbstractEcmaObjectOperations.put(cx, targetObj, (Integer) key, value, true);
+            }
+        } else if (key instanceof SymbolKey) {
+            AbstractEcmaObjectOperations.put(cx, targetObj, (SymbolKey) key, value, true);
+        } else if (targetIsArray) {
+            targetObj.put((String) key, targetObj, value);
+        } else {
+            AbstractEcmaObjectOperations.put(cx, targetObj, (String) key, value, true);
+        }
     }
 
     private static Object js_is(
@@ -887,54 +948,20 @@ public class NativeObject extends ScriptableObject implements Map {
     }
 
     private static void assignSymbol(
-            Context cx, Scriptable targetObj, Scriptable sourceObj, Symbol sym) {
-        if (isOwnEnumerable(cx, sourceObj, sym)) {
-            Object val = ((ScriptableObject) sourceObj).get(sym, sourceObj);
+            Context cx, Scriptable targetObj, Scriptable sourceObj, SymbolKey sym) {
+        final ScriptableObject scriptable = (ScriptableObject) sourceObj;
+        if (scriptable.has(sym, sourceObj) && isEnumerable(sym, sourceObj)) {
+            Object val = scriptable.get(sym, sourceObj);
             AbstractEcmaObjectOperations.put(cx, targetObj, sym, val, true);
         }
     }
 
-    /**
-     * The keys to iterate for Object.entries() and Object.values(); for a proxy all own keys,
-     * because the enumerability is checked by its descriptor while iterating (once per key).
-     */
-    private static Object[] enumerationKeys(Scriptable obj) {
-        if (obj instanceof NativeProxy proxy) {
-            try (var map = proxy.startCompoundOp(false)) {
-                return proxy.getIds(map, true, false);
-            }
-        }
-        return obj.getIds();
-    }
-
     private static boolean isOwnEnumerable(Context cx, Scriptable obj, int index) {
-        if (obj instanceof NativeProxy proxy) {
-            return isOwnEnumerableProxyProperty(cx, proxy, index);
-        }
         return obj.has(index, obj) && isEnumerable(index, obj);
     }
 
     private static boolean isOwnEnumerable(Context cx, Scriptable obj, String key) {
-        if (obj instanceof NativeProxy proxy) {
-            return isOwnEnumerableProxyProperty(cx, proxy, key);
-        }
         return obj.has(key, obj) && isEnumerable(key, obj);
-    }
-
-    private static boolean isOwnEnumerable(Context cx, Scriptable obj, Symbol sym) {
-        if (obj instanceof NativeProxy proxy) {
-            return isOwnEnumerableProxyProperty(cx, proxy, sym);
-        }
-        return ((ScriptableObject) obj).has(sym, obj) && isEnumerable(sym, obj);
-    }
-
-    /**
-     * A proxy has to be asked by its [[GetOwnProperty]] (the getOwnPropertyDescriptor trap); has()
-     * would call the 'has' trap or look at the target only.
-     */
-    private static boolean isOwnEnumerableProxyProperty(Context cx, NativeProxy proxy, Object key) {
-        DescriptorInfo desc = proxy.getOwnPropertyDescriptor(cx, key);
-        return desc != null && isTrue(desc.enumerable);
     }
 
     private static boolean isEnumerable(int index, Object obj) {
@@ -967,7 +994,7 @@ public class NativeObject extends ScriptableObject implements Map {
         }
     }
 
-    private static boolean isEnumerable(Symbol sym, Object obj) {
+    private static boolean isEnumerable(SymbolKey sym, Object obj) {
         if (obj instanceof ScriptableObject) {
             ScriptableObject so = (ScriptableObject) obj;
             try {

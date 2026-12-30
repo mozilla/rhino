@@ -845,6 +845,26 @@ class CodeGenerator<T extends ScriptOrFn<T>> {
                 boolean isName = child.getType() == Token.BINDNAME;
                 visitExpression(child, 0);
                 child = child.getNext();
+                if (node.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) {
+                    addIcode(Icode.DUP);
+                    stackChange(1);
+                    int putTrueLabel = iCodeTop;
+                    addGotoOp(Icode.IF_NULL_UNDEF);
+                    stackChange(-1);
+
+                    visitExpression(child, 0);
+                    addToken(Token.DELPROP);
+                    stackChange(-1);
+                    int afterLabel = iCodeTop;
+                    addGotoOp(Token.GOTO);
+
+                    // Nothing to delete, the property expression is not evaluated
+                    resolveForwardGoto(putTrueLabel);
+                    addIcode(Icode.POP);
+                    addToken(Token.TRUE);
+                    resolveForwardGoto(afterLabel);
+                    break;
+                }
                 visitExpression(child, 0);
                 if (node.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
                     addIcode(Icode.DELPROP_SUPER);

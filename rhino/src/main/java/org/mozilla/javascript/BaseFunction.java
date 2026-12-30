@@ -8,7 +8,7 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.ClassDescriptor.Builder.value;
 import static org.mozilla.javascript.ClassDescriptor.Destination.PROTO;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import java.io.Serial;
 import java.util.EnumSet;
@@ -97,7 +97,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
         DESCRIPTOR = builder.build();
         ES6_DESCRIPTOR =
-                builder.withProp(
+                builder.withAccessor(
                                 PROTO,
                                 "arguments",
                                 BaseFunction::js_protoArgumentsGetter,
@@ -286,11 +286,12 @@ public class BaseFunction extends ScriptableObject implements Function {
             int index) {
         try (var map = builtIn.startCompoundOp(true)) {
             return ScriptableObject.defineOrdinaryProperty(
-                    (o, i, k, e, m, s) -> {
+                    (o, i, k, e, m, s, br) -> {
                         if (i.value != NOT_FOUND) {
                             builtIn.prototypeProperty =
                                     i.value == null ? UniqueTag.NULL_VALUE : i.value;
                         }
+                        br.set(true);
                         return s;
                     },
                     builtIn,
@@ -445,14 +446,14 @@ public class BaseFunction extends ScriptableObject implements Function {
         }
         Callable targetFunction = (Callable) thisObj;
         int argc = args.length;
-        final Scriptable boundThis;
+        final Object boundThis;
         final Object[] boundArgs;
         if (argc > 0) {
-            boundThis = ScriptRuntime.toObjectOrNull(cx, args[0], s);
+            boundThis = args[0];
             boundArgs = new Object[argc - 1];
             System.arraycopy(args, 1, boundArgs, 0, argc - 1);
         } else {
-            boundThis = null;
+            boundThis = Undefined.instance;
             boundArgs = ScriptRuntime.emptyArgs;
         }
         return new BoundFunction(cx, s, targetFunction, boundThis, boundArgs);
@@ -465,8 +466,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
     private static Object js_call(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
-        var thisArg = ScriptRuntime.toObject(f.getDeclarationScope(), thisObj);
-        return ScriptRuntime.applyOrCall(false, cx, f.getDeclarationScope(), thisArg, args);
+        return ScriptRuntime.applyOrCall(false, cx, f.getDeclarationScope(), thisObj, args);
     }
 
     private static Object js_toSource(
@@ -647,12 +647,16 @@ public class BaseFunction extends ScriptableObject implements Function {
         return 0;
     }
 
-    private static Object js_protoArgumentsGetter(Scriptable thisObj) {
+    private static Object js_protoArgumentsGetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).getArguments();
     }
 
-    private static void js_protoArgumentsSetter(Scriptable thisObj, Object value) {
-        LambdaConstructor.convertThisObject(thisObj, BaseFunction.class).setArguments(value);
+    private static Object js_protoArgumentsSetter(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
+        LambdaConstructor.convertThisObject(thisObj, BaseFunction.class)
+                .setArguments(args.length > 0 ? args[0] : Undefined.instance);
+        return Undefined.instance;
     }
 
     public String getFunctionName() {

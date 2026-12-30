@@ -75,7 +75,7 @@ public class NativeJavaMap extends NativeJavaObject {
     }
 
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         if (SymbolKey.ITERATOR.equals(key)) {
             return true;
         }
@@ -106,7 +106,7 @@ public class NativeJavaMap extends NativeJavaObject {
     }
 
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         if (SymbolKey.ITERATOR.equals(key)) {
             return symbol_iterator;
         }

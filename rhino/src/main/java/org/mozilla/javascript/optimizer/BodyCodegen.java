@@ -211,6 +211,7 @@ class BodyCodegen {
         generatorStateLocal = -1;
         savedHomeObjectLocal = -1;
         parentStrictnessLocal = -1;
+        strictnessAreaStartLabel = -1;
     }
 
     /** Generate the prologue for a function or script. */
@@ -321,6 +322,8 @@ class BodyCodegen {
             addScriptRuntimeInvoke(
                     "enterFunctionStrictness", "(Lorg/mozilla/javascript/Context;Z)Z");
             cfw.addIStore(parentStrictnessLocal);
+            strictnessAreaStartLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaStartLabel);
         }
 
         if (hasVarsInRegs) {
@@ -632,6 +635,19 @@ class BodyCodegen {
             // mark the handler
             cfw.addExceptionHandler(
                     enterAreaStartLabel, epilogueLabel, finallyHandler, null); // catch any
+        }
+
+        if (strictnessAreaStartLabel != -1) {
+            // Restore the caller's strictness when the function exits by an exception
+            int strictnessAreaEndLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaEndLabel);
+            int strictnessHandler = cfw.acquireLabel();
+            cfw.markHandler(strictnessHandler);
+            // The exception stays on the stack across the call
+            generateFunctionStrictnessExit();
+            cfw.add(ByteCode.ATHROW);
+            cfw.addExceptionHandler(
+                    strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler, null);
         }
     }
 
@@ -1148,13 +1164,12 @@ class BodyCodegen {
                 {
                     // See 9.1.1.3.5 GetSuperBase
 
-                    // Read home object from activation, which we know we'll always have because we
-                    // set "requiresActivation" to any function that mentions "super" in IRFactory
-                    cfw.addALoad(variableObjectLocal);
-                    cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NativeCall");
+                    // Read the home object from the function, as the interpreter does: the
+                    // current scope may be a block, catch or with scope and not the activation
+                    cfw.addALoad(funObjLocal);
                     cfw.addInvoke(
                             ByteCode.INVOKEVIRTUAL,
-                            "org/mozilla/javascript/NativeCall",
+                            scriptOrFnClass,
                             "getHomeObject",
                             "()Lorg/mozilla/javascript/Scriptable;");
 
@@ -1607,6 +1622,22 @@ class BodyCodegen {
                 boolean isName = child.getType() == Token.BINDNAME;
                 generateExpression(child, node);
                 child = child.getNext();
+                int afterDelete = 0;
+                if (node.getIntProp(Node.OPTIONAL_CHAINING, 0) == 1) {
+                    int doDelete = cfw.acquireLabel();
+                    afterDelete = cfw.acquireLabel();
+
+                    cfw.add(ByteCode.DUP);
+                    addOptRuntimeInvoke("isNullOrUndefined", "(Ljava/lang/Object;)Z");
+                    cfw.add(ByteCode.IFEQ, doDelete);
+
+                    // Nothing to delete, the property expression is not evaluated
+                    cfw.add(ByteCode.POP);
+                    cfw.add(ByteCode.GETSTATIC, "java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;");
+                    cfw.add(ByteCode.GOTO, afterDelete);
+
+                    cfw.markLabel(doDelete);
+                }
                 generateExpression(child, node);
                 if (node.getIntProp(Node.SUPER_PROPERTY_ACCESS, 0) == 1) {
                     // We have pushed `super` and the expression, but we need to remove them because
@@ -1628,6 +1659,9 @@ class BodyCodegen {
                                     + "Ljava/lang/Object;"
                                     + "Lorg/mozilla/javascript/Context;"
                                     + "Z)Ljava/lang/Object;");
+                }
+                if (afterDelete != 0) {
+                    cfw.markLabel(afterDelete);
                 }
                 break;
 
@@ -2776,7 +2810,7 @@ class BodyCodegen {
                 "callSpecial",
                 "(Lorg/mozilla/javascript/Context;"
                         + "Lorg/mozilla/javascript/Callable;"
-                        + "Lorg/mozilla/javascript/Scriptable;"
+                        + "Ljava/lang/Object;"
                         + "[Ljava/lang/Object;"
                         + "Lorg/mozilla/javascript/VarScope;"
                         + "Ljava/lang/Object;"
@@ -2820,7 +2854,7 @@ class BodyCodegen {
                 "callSpecial",
                 "(Lorg/mozilla/javascript/Context;"
                         + "Lorg/mozilla/javascript/Callable;"
-                        + "Lorg/mozilla/javascript/Scriptable;"
+                        + "Ljava/lang/Object;"
                         + "[Ljava/lang/Object;"
                         + "Lorg/mozilla/javascript/VarScope;"
                         + "Ljava/lang/Object;"
@@ -3270,7 +3304,7 @@ class BodyCodegen {
                 ByteCode.INVOKEVIRTUAL,
                 "org.mozilla.javascript.ScriptRuntime$LookupResult",
                 "getThis",
-                "()Lorg/mozilla/javascript/Scriptable;");
+                "()Ljava/lang/Object;");
     }
 
     private void updateLineNumber(Node node) {
@@ -3621,11 +3655,14 @@ class BodyCodegen {
             Iterator<ExceptionInfo> iter = exceptionInfo.descendingIterator();
             while (iter.hasNext()) {
                 ExceptionInfo ei = iter.next();
-                for (int i = 0; i < EXCEPTION_MAX; i++) {
-                    if (ei.handlerLabels[i] != 0 && ei.currentFinally == null) {
-                        endCatch(ei, i, finallyStart);
-                        ei.exceptionStarts[i] = 0;
-                        ei.currentFinally = finallyBlock;
+                if (ei.currentFinally == null) {
+                    // stop all the handlers of this try block
+                    for (int i = 0; i < EXCEPTION_MAX; i++) {
+                        if (ei.handlerLabels[i] != 0) {
+                            endCatch(ei, i, finallyStart);
+                            ei.exceptionStarts[i] = 0;
+                            ei.currentFinally = finallyBlock;
+                        }
                     }
                 }
                 if (ei.finallyBlock == finallyBlock) {
@@ -3647,11 +3684,14 @@ class BodyCodegen {
             Iterator<ExceptionInfo> iter = exceptionInfo.descendingIterator();
             while (iter.hasNext()) {
                 ExceptionInfo ei = iter.next();
-                for (int i = 0; i < EXCEPTION_MAX; i++) {
-                    if (ei.handlerLabels[i] != 0 && ei.currentFinally == finallyBlock) {
-                        ei.exceptionStarts[i] = finallyEnd;
-                        ei.currentFinally = null;
+                if (ei.currentFinally == finallyBlock) {
+                    // resume all the handlers of this try block
+                    for (int i = 0; i < EXCEPTION_MAX; i++) {
+                        if (ei.handlerLabels[i] != 0) {
+                            ei.exceptionStarts[i] = finallyEnd;
+                        }
                     }
+                    ei.currentFinally = null;
                 }
                 if (ei.finallyBlock == finallyBlock) {
                     break;
@@ -5118,6 +5158,7 @@ class BodyCodegen {
     private int savedHomeObjectLocal;
     private int newTargetLocal;
     private int parentStrictnessLocal;
+    private int strictnessAreaStartLabel;
 
     private boolean isGenerator;
     private int generatorSwitch;

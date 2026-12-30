@@ -15,11 +15,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * This is an implementation of the standard "Symbol" type that implements all of its weird
- * properties. One of them is that some objects can have an "internal data slot" that makes them a
- * Symbol and others cannot.
+ * This is the boxed form of a symbol: the object created by {@code Object(sym)}, which has the
+ * properties of the standard "Symbol" prototype. The symbol value itself is a {@link SymbolKey}.
  */
-public class NativeSymbol extends ScriptableObject implements Symbol {
+public final class NativeSymbol extends ScriptableObject {
     @Serial private static final long serialVersionUID = -589539749749830003L;
 
     public static final String CLASS_NAME = "Symbol";
@@ -41,7 +40,21 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
         ctor.definePrototypeMethod(
                 scope, TO_PRIMITIVE, 1, NativeSymbol::js_valueOf, DONTENUM | READONLY);
         ctor.definePrototypeProperty(TO_STRING_TAG, CLASS_NAME, DONTENUM | READONLY);
-        ctor.definePrototypeProperty(cx, "description", NativeSymbol::js_description);
+        var descriptionGetter =
+                new LambdaFunction(
+                        scope, "get description", 0, NativeSymbol::js_description, false);
+        ((ScriptableObject) ctor.getPrototypeProperty())
+                .defineOwnProperty(
+                        cx,
+                        "description",
+                        new DescriptorInfo(
+                                false,
+                                NOT_FOUND,
+                                true,
+                                descriptionGetter,
+                                Undefined.instance,
+                                NOT_FOUND),
+                        false);
 
         ScriptableObject.defineProperty(scope, CLASS_NAME, ctor, DONTENUM);
 
@@ -71,11 +84,6 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
     }
 
     @Override
-    public Symbol.Kind getKind() {
-        return key.getKind();
-    }
-
-    @Override
     public String getClassName() {
         return CLASS_NAME;
     }
@@ -83,6 +91,12 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
     private static void createStandardSymbol(
             VarScope scope, LambdaConstructor ctor, String name, SymbolKey key) {
         ctor.defineProperty(name, key, DONTENUM | READONLY | PERMANENT);
+    }
+
+    private static SymbolKey getSymbol(Object thisObj) {
+        return thisObj instanceof SymbolKey
+                ? (SymbolKey) thisObj
+                : LambdaConstructor.convertThisObject(thisObj, NativeSymbol.class).key;
     }
 
     private static NativeSymbol getSelf(Object thisObj) {
@@ -97,19 +111,20 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
         } else {
             desc = null;
         }
-        return new SymbolKey(desc, Symbol.Kind.REGULAR);
+        return new SymbolKey(desc, SymbolKey.Kind.REGULAR);
     }
 
     private static String js_toString(Context cx, VarScope scope, Object thisObj, Object[] args) {
-        return getSelf(thisObj).toString();
+        return getSymbol(thisObj).toString();
     }
 
     private static Object js_valueOf(Context cx, VarScope scope, Object thisObj, Object[] args) {
-        return getSelf(thisObj).key;
+        return getSymbol(thisObj);
     }
 
-    private static Object js_description(Scriptable thisObj) {
-        return getSelf(thisObj).getKey().getDescription();
+    private static Object js_description(
+            Context cx, VarScope scope, Object thisObj, Object[] args) {
+        return getSymbol(thisObj).getDescription();
     }
 
     private static Object js_for(Context cx, VarScope scope, Object thisObj, Object[] args) {
@@ -119,7 +134,7 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
                         : ScriptRuntime.toString(Undefined.instance));
 
         Map<String, SymbolKey> table = getGlobalMap();
-        return table.computeIfAbsent(name, (k) -> new SymbolKey(k, Symbol.Kind.REGISTERED));
+        return table.computeIfAbsent(name, (k) -> new SymbolKey(k, SymbolKey.Kind.REGISTERED));
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -144,71 +159,8 @@ public class NativeSymbol extends ScriptableObject implements Symbol {
         return key.toString();
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public String getName() {
-        return key.getName();
-    }
-
-    // Symbol objects have a special property that one cannot add properties.
-
-    private static boolean isStrictMode() {
-        final Context cx = Context.getCurrentContext();
-        return (cx != null) && cx.isStrictMode();
-    }
-
-    @Override
-    public void put(String name, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(name, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    @Override
-    public void put(int index, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(index, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    @Override
-    public void put(Symbol key, Scriptable start, Object value) {
-        if (!isSymbol()) {
-            super.put(key, start, value);
-        } else if (isStrictMode()) {
-            throw ScriptRuntime.typeErrorById("msg.no.assign.symbol.strict");
-        }
-    }
-
-    /**
-     * Object() on a Symbol constructs an object which is NOT a symbol, but which has an "internal
-     * data slot" that is. Furthermore, such an object has the Symbol prototype so this particular
-     * object is still used. Account for that here: an "Object" that was created from a Symbol has a
-     * different value of the slot.
-     */
-    @SuppressWarnings("ReferenceEquality")
-    public boolean isSymbol() {
-        return false;
-    }
-
-    @Override
-    public String getTypeOf() {
-        return (isSymbol() ? TYPE_NAME : super.getTypeOf());
-    }
-
-    @Override
-    public int hashCode() {
-        return key.hashCode();
-    }
-
-    @Override
-    public boolean equals(Object x) {
-        return key.equals(x);
-    }
+    // Symbol wrapper objects (the result of Object(sym)) are objects, not symbol values: they
+    // compare by identity like any other object.
 
     SymbolKey getKey() {
         return key;

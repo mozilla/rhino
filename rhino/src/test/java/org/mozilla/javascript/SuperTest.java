@@ -1384,6 +1384,211 @@ class SuperTest {
     }
 
     @Nested
+    class NestedScope {
+        @Test
+        void readInBlockWithLet() {
+            String script =
+                    """
+                    var o = {
+                      m() { { let n = 0; return super.a; } }
+                    };
+                    Object.setPrototypeOf(o, { a: 2 });
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void writeInBlockWithConst() {
+            String script =
+                    """
+                    var o = {
+                      m() { { super.a = 1; const n = 0; return this.a; } }
+                    };
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(1, script);
+        }
+
+        @Test
+        void methodCallInBlockWithConst() {
+            String script =
+                    """
+                    var o = {
+                      m() { { const n = 0; return typeof super.toString(); } }
+                    };
+                    o.m();""";
+            Utils.assertWithAllModes_ES6("string", script);
+        }
+
+        @Test
+        void readInCatchClause() {
+            String script =
+                    """
+                    var o = {
+                      m() { try { throw 1; } catch (e) { return super.a + e; } }
+                    };
+                    Object.setPrototypeOf(o, { a: 2 });
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(3, script);
+        }
+
+        @Test
+        void writeInWith() {
+            String script =
+                    """
+                    var o = {
+                      m() { with ({}) { super.x = 1; } return this.x; }
+                    };
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(1, script);
+        }
+
+        @Test
+        void writeInForLetBody() {
+            String script =
+                    """
+                    var o = {
+                      m() {
+                        for (let i = 0; i < 3; i++) { super.x = i; }
+                        return this.x;
+                      }
+                    };
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void arrowInCatchClause() {
+            String script =
+                    """
+                    var o = {
+                      m() { try { throw 1; } catch (e) { return (() => super.a)(); } }
+                    };
+                    Object.setPrototypeOf(o, { a: 2 });
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+    }
+
+    @Nested
+    class LocalVariableKey {
+        @Test
+        void readByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 'proto' };
+                    var object = {
+                      [42]: 'obj',
+                      f() { var i = 40; i += 2; return super[i]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void readByNumericLoopVariable() {
+            String script =
+                    """
+                    var proto = { 0: 1, 1: 2, 2: 3 };
+                    var object = {
+                      f() {
+                        var s = 0;
+                        for (var i = 0; i < 3; i++) { s += super[i]; }
+                        return '' + s;
+                      }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("6", script);
+        }
+
+        @Test
+        void writeByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 'proto' };
+                    var object = {
+                      f() { var i = 41; i++; super[i] = 1.5; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();
+                    object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("1.5:proto", script);
+        }
+
+        @Test
+        void compoundAssignByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; super[i] += 1; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();
+                    object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("2:1", script);
+        }
+
+        @Test
+        void prefixIncrementByLocal() {
+            String script =
+                    """
+                    var proto = { p: 1 };
+                    var object = {
+                      p: 42,
+                      f() { var k = 'p'; return ++super[k]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object.p + ':' + proto.p + ':' + Object.keys(object);""";
+            Utils.assertWithAllModes_ES6("2:2:1:p,f", script);
+        }
+
+        @Test
+        void prefixIncrementByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; return ++super[i]; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object[42] + ':' + proto[42];""";
+            Utils.assertWithAllModes_ES6("2:2:1", script);
+        }
+
+        @Test
+        void methodCallByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]() { return 'proto' + this.x; } };
+                    var object = {
+                      x: 1,
+                      f() { var i = 42; return super[i](); }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    object.f();""";
+            Utils.assertWithAllModes_ES6("proto1", script);
+        }
+
+        @Test
+        void postfixDecrementByNumericLocal() {
+            String script =
+                    """
+                    var proto = { [42]: 1 };
+                    var object = {
+                      f() { var i = 42; return super[i]--; }
+                    };
+                    Object.setPrototypeOf(object, proto);
+                    var f = object.f();
+                    f + ':' + object[42] + ':' + proto[42] + ':' + Object.keys(object);""";
+            Utils.assertWithAllModes_ES6("1:0:1:42,f", script);
+        }
+    }
+
+    @Nested
     class Eval {
         @Test
         void evalInsideMethodCanAccessSuper() {
@@ -1458,6 +1663,75 @@ class SuperTest {
                             + "o.f();";
             Utils.assertEcmaErrorES6(
                     "SyntaxError: super should be inside a shorthand function (test#3(eval)#1)",
+                    script);
+        }
+
+        @Test
+        void evalInBlockWithLetCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    { let n = 0; return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInCatchClauseCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    try { throw 1; } catch (e) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInWithCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    with ({}) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInForLetBodyCanAccessSuper() {
+            String script =
+                    ""
+                            + "var object = {\n"
+                            + "  f() {\n"
+                            + "    for (let i = 0; i < 1; i++) { return eval('super.x'); }\n"
+                            + "  }\n"
+                            + "};\n"
+                            + "Object.setPrototypeOf(object, { x: 'proto' });\n"
+                            + "object.f();";
+
+            Utils.assertWithAllModes_ES6("proto", script);
+        }
+
+        @Test
+        void evalInFunctionInsideMethodBlockDoesNotAllowSuper() {
+            String script =
+                    "o = { f() { { let n = 0; (function() { eval('super.x') })(); } } }; o.f();";
+            Utils.assertEcmaErrorES6(
+                    "SyntaxError: super should be inside a shorthand function (test#1(eval)#1)",
                     script);
         }
     }

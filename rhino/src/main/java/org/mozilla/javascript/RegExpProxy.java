@@ -34,9 +34,10 @@ public interface RegExpProxy {
      * only a description of the compiled form: whatever recreates it when the constant is resolved
      * is not in a position to report an error against the script being compiled.
      *
-     * @return a value that one of the {@link #getDynamicConstantDescribers describers} of this
-     *     proxy can describe, or null if this implementation has no constant form, in which case
-     *     the caller falls back to compiling the expression at run time.
+     * @return a value that one of the constant describers of this proxy can describe, or null if
+     *     this implementation has no constant form, in which case the caller falls back to
+     *     compiling the expression at run time. Constant describers are registered by {@link
+     *     #registerDynamicConstantDescribers}.
      */
     default Object prepareRegExpConstant(Context cx, String source, String flags) {
         return null;

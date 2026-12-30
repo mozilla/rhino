@@ -7,7 +7,7 @@
 package org.mozilla.javascript.xmlimpl;
 
 import static org.mozilla.javascript.ClassDescriptor.Destination.CTOR;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Context;
@@ -191,10 +191,12 @@ class XML extends XMLObjectImpl {
 
     //    TODO    This is how I found it but I am not sure it makes sense
     @Override
-    public void delete(int index) {
+    public boolean delete(int index) {
         if (index == 0) {
             this.remove();
+            return true;
         }
+        return false;
     }
 
     //

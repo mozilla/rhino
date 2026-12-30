@@ -22,10 +22,14 @@ public class WithScope implements VarScope {
     }
 
     @Override
-    public void delete(int index) {}
+    public boolean delete(int index) {
+        return false;
+    }
 
     @Override
-    public void delete(Symbol arg0) {}
+    public boolean delete(SymbolKey arg0) {
+        return false;
+    }
 
     @Override
     public Object get(int index, VarScope start) {
@@ -33,7 +37,7 @@ public class WithScope implements VarScope {
     }
 
     @Override
-    public Object get(Symbol arg0, VarScope arg1) {
+    public Object get(SymbolKey arg0, VarScope arg1) {
         return NOT_FOUND;
     }
 
@@ -43,7 +47,7 @@ public class WithScope implements VarScope {
     }
 
     @Override
-    public boolean has(Symbol arg0, VarScope arg1) {
+    public boolean has(SymbolKey arg0, VarScope arg1) {
         return false;
     }
 
@@ -51,7 +55,7 @@ public class WithScope implements VarScope {
     public void put(int index, VarScope start, Object value) {}
 
     @Override
-    public void put(Symbol arg0, VarScope arg1, Object arg2) {}
+    public void put(SymbolKey arg0, VarScope arg1, Object arg2) {}
 
     @Override
     public void defineConst(Context cx, String name, VarScope start) {
@@ -84,8 +88,8 @@ public class WithScope implements VarScope {
     }
 
     @Override
-    public void delete(String name) {
-        ScriptableObject.deleteProperty(obj, name);
+    public boolean delete(String name) {
+        return ScriptableObject.deleteProperty(obj, name);
     }
 
     @Override

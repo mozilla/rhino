@@ -149,5 +149,5 @@ be updated.
 ## Prepare for Next Release
 
 Now it's time to move to the next "SNAPSHOT" release. Update gradle.properties,
-create a PR, and push the new PR. Now development can proceeed anew!
+create a PR, and push the new PR. Now development can proceed anew!
 

@@ -17,7 +17,7 @@ git submodule update
 After doing so, the `./gradlew test` command will also execute all tests that are part of the official ECMAScript Test Suite
 
 As Rhino isn't 100% compliant with the latest ECMAScript standard, there is a mechanism to define which tests to run/skip,
-through the [test262.properties](test262.properties) file, the format of which is discussed in the [test262.properties format](#test262.properties-format) section
+through the [test262.json](testsrc/test262.json) file, the format of which is discussed in the [test262.json format](#test262json-format) section
 
 ## Windows: line endings (CRLF)
 
@@ -42,74 +42,122 @@ re-cloning the repository also works.
 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest
 ```
 
-## test262.properties format
-The [test262.properties](test262.properties) file is used to specify which tests from the official ECMAScript Test Suite to include/exclude,
+## test262.json format
+The [test262.json](testsrc/test262.json) file is used to specify which tests from the official ECMAScript Test Suite to include/exclude,
 so that the test suite can pass even though Rhino is not yet 100% standards compliant
 
-The [test262.properties](test262.properties) file:
-- lists the subfolders of the [test262](../test262) folder to include or exclude when running tests
+The file is JSON in which a trailing comma is allowed after the last member of an object or array. JS comments are not
+supported, but comment text can be associated with a test using the `'comment'` property . It:
+- lists the subfolders of the [test262](test262) folder to include or exclude when running tests
 - lists the .js test files that are expected to fail per (sub)folder
+
+The top-level object has a single `"tests"` member, which maps the top-level test262 folders (relative to `test262/test`) to
+an entry for each. All the members of an entry are optional. The entry of a top-level folder can have `"excluded"`,
+`"comment"` and its own `"tests"` member, which maps paths relative to that folder to entries. Those entries can have
+`"fails"`, `"unsupported"`, `"comment"` and `"all"`.
 
 **Basics**
 ```
-built-ins/Array <- include all the tests in the test262/built-ins/Array folder
-    from/calling-from-valid-1-noStrict.js <- but expect that this tests fails
+{
+    "tests": {
+        "built-ins/Array": {                      <- include all the tests in the test262/built-ins/Array folder
+            "tests": {
+                "from/calling-from-valid-1-noStrict.js": {},   <- but expect that this test fails
+            },
+        },
+    },
+}
 ```
 If `built-ins/Array/from/calling-from-valid-1-noStrict.js` indeed fails, it wont fail the test suite. If it passes, this will be logged while running the test suite
 
+A top-level folder in which every test passes is listed with an empty entry (`"built-ins/Boolean": {},`) so that it is still run.
+
 **Skipping entire folders**
 ```
-~built-ins/decodeURI
-    name.js
-    S15.1.3.1_A2.4_T1.js
-    S15.1.3.1_A5.2.js
+"built-ins/decodeURI": {"excluded": true},
 ```
-Toplevel folders can be prefixed with a `~` to mark the folder to be skipped entirely, for example because it contains all tests for a feature not yet supported by Rhino or because running the tests take a long time.
+Top-level folders can be marked with `"excluded": true` to skip the folder entirely, for example because it contains all tests for a feature not yet supported by Rhino or because running the tests take a long time.
 Any files listed for a skipped folder will be skipped as well.
 
 **Expecting all files in a (sub)folder to fail**
 ```
-built-ins/Array <-- topLevel folder
-    prototype/flatMap <-- subfolder under topLevel folder
+"built-ins/Array": {
+    "tests": {
+        "prototype/flatMap": {"all": true},
+    },
+},
 ```
-If all files in a subfolder below a topLevel folderare expected to fail, instead of listing all files explicitly, just the path of the folder needs to be included under the topLevel folder
+If all files directly in a subfolder below a top-level folder are expected to fail, instead of listing all files explicitly, the
+path of the folder can be listed under the top-level folder with `"all": true`. Files in folders below that one are not
+covered, and have to be listed on their own.
+
+**Failing modes**
+```
+"prototype/at/x.js": {"fails": "non-strict"},
+```
+The `"fails"` member says in which modes the test fails: `strict`, `non-strict`, one of the run modes (`interpreted`,
+`interpretedV2`, `compiled`, `debugger`, `debuggerV2`), a run mode with `-strict` or `-non-strict` appended, or several of
+these separated by commas. Without it a test fails in every mode. The information is written when the file is
+regenerated, but the test suite only checks that the test fails in some mode.
+
+**Unsupported features**
+```
+"prototype/at/y.js": {"unsupported": ["class"]},
+```
+Tests that need a feature that Rhino does not support (see `UNSUPPORTED_FEATURES` in `Test262SuiteTest`), or that are
+module or async tests, are not run. They are listed with the features that make them unsupported.
 
 **Comments**
-The test262.properties file uses the Java Properties format, with the folder/.js file paths being the property key. The value of each 'property' can be used to store a comment
 ```
-~built-ins/Array All tests on the built-in Array class
-    prototype/flatMap haven't gotten around to implementing flatMap yet
+"prototype/push/S15.4.4.7_A2_T2.js": {"comment": "incorrect length handling"},
 ```
+Any entry can have a `"comment"`, which is kept when the file is regenerated.
 
-A Java Properties file can also have entire lines as comments, by prefixing the line with either `!` or `#`.
-While the test262.properties file does support this (because it is a Java Properties file), such line comments will be
-lost when (re)generating the test262.properties file!
+Neither counts nor percentages of failing tests are stored in the file. Entries are sorted with subfolders first,
+then alphabetically ignoring case, so that regenerating the file gives small diffs.
 
-## Updating the test262.properties file
-While the [test262.properties](test262.properties) file could be manually updated, the tooling also comes with a mechanism to
+## Updating the test262.json file
+While the [test262.json](testsrc/test262.json) file could be manually updated, the tooling also comes with a mechanism to
 (re)generate the file based on the current revision of the test262 submodule and the results of running
 the Test262SuiteTest in both interpreted and compiled mode, and with strict mode on and off.
 
-(Note that the logic to build and organize regenerating this file seems dependent on Java version -- it may be 
-helpful to make sure that Java 11 is the first JVM in your path before trying this if the result seems
-very unusual.)
+(Note that the logic to build and organize regenerating this file seems dependent on Java version, so it
+must be run with Java 17, as selected by `RHINO_TEST_JAVA_VERSION`.)
 
 ```
-RHINO_TEST_JAVA_VERSION=11 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest --rerun-tasks -DupdateTest262properties [-Dtest262properties=testsrc/myOwn.properties]
+RHINO_TEST_JAVA_VERSION=17 ./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest --rerun-tasks -DupdateTest262properties [-Dtest262properties=testsrc/myOwn.json]
 ```
-The .properties file generation can be parameterized to affect the output:
-- rollup: include only a single line for a subfolder that contains only failing tests
-- stats: include stats on the # of failed and total tests
+The file generation can be parameterized to affect the output:
+- rollup: include only a single `"all": true` entry for a subfolder that contains only failing tests
 - unsupported: include files containing tests for unsupported features
 
-These defaults can be overridden by specifying a value for the `generateTest262properties` parameter:
-- all: rollup, stats and unsupported all true (default)
-- none: rollup, stats and unsupported all false
-- [rollup][stats][unsupported]: the ones included will be true
+These defaults can be overridden by specifying a value for the `updateTest262properties` parameter:
+- all: rollup and unsupported both true (default)
+- none: rollup and unsupported both false
+- [rollup][unsupported]: the ones included will be true
 
-Note: the tests must actually run for the .properties file to be updated. If gradle determines that nothing has
+Note: the tests must actually run for the file to be updated. If gradle determines that nothing has
 changed since the last time the `test` command was run, it won't run the tests. The `--rerun-tasks` argument forces
 gradle to run all tests 
+
+## Test262 pass/fail statistics
+`Test262Stats` prints a markdown table of the total, passing and failing tests (and the passing percentage) for each
+top-level group in [test262.json](testsrc/test262.json), with totals at the bottom:
+```
+./gradlew -q :tests:test262Stats
+```
+The totals come from the files in the test262 submodule. Excluded groups and tests skipped for unsupported features count
+as failing.
+
+## Converting from and to the old test262.properties format
+The configuration used to be a Java `.properties`-style file. For maintaining forks and backporting changes made against
+that format, `Test262ConfigConverter` converts in either direction, chosen by the extension of the input file:
+```
+./gradlew :tests:convertTest262Config -PconfigIn=old/test262.properties -PconfigOut=testsrc/test262.json
+./gradlew :tests:convertTest262Config -PconfigIn=testsrc/test262.json -PconfigOut=/tmp/test262.properties
+```
+Relative paths are taken from the root of the repository. The counts and percentages of the old format are dropped when
+converting, and not written when converting back (the old loader treated them as optional).
 
 ## Running the tests from the official ECMAScript Test Suite (test262) in debug mode
 
@@ -123,11 +171,11 @@ and this will run the tests in all modes
 ```
 
 ## Running specific tests from the official ECMAScript Test Suite (test262)
-The default setup for running the test262 test suite is defined in [test262.properties](test262.properties).
+The default setup for running the test262 test suite is defined in [test262.json](testsrc/test262.json).
 
-Another .properties file to use can be specified using the `test262properties` commandline property
+Another configuration file to use can be specified using the `test262properties` commandline property
 ```
-./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest -Dtest262properties=testsrc/myOwn.properties
+./gradlew test --tests org.mozilla.javascript.tests.Test262SuiteTest -Dtest262properties=testsrc/myOwn.json
 ```
-This allows the creation of a custom .properties file containing for example just the tests for one specific feature
+This allows the creation of a custom configuration file containing for example just the tests for one specific feature
 being implemented, which allows for (quickly) running just the tests for that specific feature

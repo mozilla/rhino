@@ -4450,7 +4450,7 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
         return frame;
     }
 
-    private static Scriptable getApplyThis(
+    private static Object getApplyThis(
             Context cx,
             Object[] stack,
             double[] sDbl,

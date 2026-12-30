@@ -264,4 +264,48 @@ public class FunctionsRestParametersTest {
 
         Utils.assertEvaluatorExceptionES6("parameter after rest parameter (test#1)", code);
     }
+
+    @Test
+    public void restArgOfDirectCallTarget() {
+        String code =
+                "function rest(a, ...restArgs) {\n"
+                        + "  return restArgs;\n"
+                        + "}\n"
+                        + "function caller() {\n"
+                        + "  return rest(0, 7);\n"
+                        + "}\n"
+                        + "JSON.stringify([rest(0, 7), caller(), rest(0, 7, 8), rest(0)]);\n";
+
+        Utils.assertWithAllModes_ES6("[[7],[7],[7,8],[]]", code);
+    }
+
+    @Test
+    public void onlyRestArgOfDirectCallTarget() {
+        String code =
+                "function rest(...restArgs) {\n"
+                        + "  return restArgs;\n"
+                        + "}\n"
+                        + "function caller() {\n"
+                        + "  return rest(7);\n"
+                        + "}\n"
+                        + "JSON.stringify(caller());\n";
+
+        Utils.assertWithAllModes_ES6("[7]", code);
+    }
+
+    @Test
+    public void restArgOfDirectCallTargetIsNotTheCallersArray() {
+        String code =
+                "var arr = [1, 2];\n"
+                        + "function rest(a, ...restArgs) {\n"
+                        + "  restArgs.length = 0;\n"
+                        + "}\n"
+                        + "function caller() {\n"
+                        + "  rest(0, arr);\n"
+                        + "}\n"
+                        + "caller();\n"
+                        + "arr.length;\n";
+
+        Utils.assertWithAllModes_ES6(2, code);
+    }
 }

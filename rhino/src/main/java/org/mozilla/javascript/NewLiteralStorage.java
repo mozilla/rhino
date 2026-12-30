@@ -127,6 +127,34 @@ public abstract class NewLiteralStorage {
         // See ECMAScript 13.2.5.5 (Object Spread)
         if (source != null && !Undefined.isUndefined(source)) {
             Scriptable src = ScriptRuntime.toObject(cx, scope, source);
+            if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(src)) {
+                // CopyDataProperties: [[GetOwnProperty]] and [[Get]] key by key. The number of
+                // copied properties is only known at the end, so the arrays grow as needed while
+                // keeping room for the literal's properties after the spread.
+                int reserved = values.length - index;
+                AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                        cx,
+                        src,
+                        true,
+                        null,
+                        (id, value) -> {
+                            if (index + reserved >= values.length) {
+                                int newLen = values.length + Math.max(8, values.length >> 1);
+                                keys = Arrays.copyOf(keys, newLen);
+                                getterSetters = Arrays.copyOf(getterSetters, newLen);
+                                values = Arrays.copyOf(values, newLen);
+                            }
+                            pushKey(id);
+                            pushValue(value);
+                        });
+                int newLen = index + reserved;
+                if (newLen != values.length) {
+                    keys = Arrays.copyOf(keys, newLen);
+                    getterSetters = Arrays.copyOf(getterSetters, newLen);
+                    values = Arrays.copyOf(values, newLen);
+                }
+                return;
+            }
             Object[] ids;
             if (src instanceof ScriptableObject) {
                 var scriptable = (ScriptableObject) src;
@@ -207,7 +235,7 @@ public abstract class NewLiteralStorage {
         } else if (id instanceof Integer) {
             return ScriptableObject.getProperty(src, (int) id);
         } else if (ScriptRuntime.isSymbol(id)) {
-            return ScriptableObject.getProperty(src, (Symbol) id);
+            return ScriptableObject.getProperty(src, (SymbolKey) id);
         } else {
             throw Kit.codeBug();
         }
@@ -285,10 +313,10 @@ public abstract class NewLiteralStorage {
             prefix = "set ";
         }
 
-        if (propKey instanceof Symbol) {
+        if (propKey instanceof SymbolKey) {
             // For symbol keys, valid names are: `[foo]`, `get [foo]`
             // However `[]` or `get []` aren't, and become `` and `get `
-            String symbolName = ((Symbol) propKey).getName();
+            String symbolName = ((SymbolKey) propKey).getName();
             if (!symbolName.isEmpty()) {
                 fun.setFunctionName(prefix + "[" + symbolName + "]");
             } else if (!prefix.isEmpty()) {

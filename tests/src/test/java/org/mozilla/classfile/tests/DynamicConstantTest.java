@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mozilla.classfile.ClassFileWriter.ACC_PUBLIC;
 import static org.mozilla.classfile.ClassFileWriter.ACC_STATIC;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -36,7 +36,6 @@ import org.mozilla.javascript.EagerSourceCodeProvider;
 import org.mozilla.javascript.NativeArray;
 import org.mozilla.javascript.RegExpProxy;
 import org.mozilla.javascript.Scriptable;
-import org.mozilla.javascript.Symbol;
 import org.mozilla.javascript.SymbolKey;
 import org.mozilla.javascript.TemplateLiteralCallSite;
 import org.mozilla.javascript.TopLevel;
@@ -343,10 +342,10 @@ public class DynamicConstantTest {
         assertNotNull(describer.describe(SymbolKey.TO_PRIMITIVE));
         // A symbol from "Symbol()" has an identity that cannot be reconstructed, and one from
         // "Symbol.for" belongs to the global registry.
-        assertNotNull(describer.describe(new SymbolKey("regular", Symbol.Kind.REGULAR)));
+        assertNotNull(describer.describe(new SymbolKey("regular", SymbolKey.Kind.REGULAR)));
         assertThrows(
                 IllegalStateException.class,
-                () -> describer.describe(new SymbolKey("registered", Symbol.Kind.REGISTERED)));
+                () -> describer.describe(new SymbolKey("registered", SymbolKey.Kind.REGISTERED)));
     }
 
     @Test

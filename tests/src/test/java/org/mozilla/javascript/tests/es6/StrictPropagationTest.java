@@ -36,4 +36,88 @@ public class StrictPropagationTest {
                     return null;
                 });
     }
+
+    private static final String WRITE_TO_FROZEN =
+            "var o = Object.freeze({ a: 1 });\n"
+                    + "try { o.a = 2; r = 'ignored'; } catch (e) { r = e.name; }\n";
+
+    @Test
+    public void sloppyCallerAfterStrictFunctionThrew() {
+        String script =
+                "function f() { 'use strict'; throw 1; }\n"
+                        + "var r;\n"
+                        + "try { f(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "r";
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void sloppyCallerAfterStrictFunctionWithActivationThrew() {
+        String script =
+                "function f() { 'use strict'; var g = () => arguments; throw g(); }\n"
+                        + "var r;\n"
+                        + "try { f(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "r";
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void strictCallerAfterSloppyFunctionThrew() {
+        String script =
+                "function f() { throw 1; }\n"
+                        + "function caller() {\n"
+                        + "  'use strict';\n"
+                        + "  var r;\n"
+                        + "  try { f(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "  return r;\n"
+                        + "}\n"
+                        + "caller()";
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void strictCallerAfterSloppyFunctionWithActivationThrew() {
+        String script =
+                "function f() { var g = function() { return arguments; }; throw g(); }\n"
+                        + "function caller() {\n"
+                        + "  'use strict';\n"
+                        + "  var r;\n"
+                        + "  try { f(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "  return r;\n"
+                        + "}\n"
+                        + "caller()";
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
+
+    @Test
+    public void sloppyCallerAfterStrictFunctionThrewThroughSloppyOne() {
+        String script =
+                "function inner() { 'use strict'; throw 1; }\n"
+                        + "function middle() { inner(); }\n"
+                        + "var r;\n"
+                        + "try { middle(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "r";
+        Utils.assertWithAllModes_ES6("ignored", script);
+    }
+
+    @Test
+    public void strictCallerAfterSloppyFunctionThrewThroughStrictOne() {
+        String script =
+                "function inner() { throw 1; }\n"
+                        + "function middle() { 'use strict'; inner(); }\n"
+                        + "function caller() {\n"
+                        + "  'use strict';\n"
+                        + "  var r;\n"
+                        + "  try { middle(); } catch (e) {}\n"
+                        + WRITE_TO_FROZEN
+                        + "  return r;\n"
+                        + "}\n"
+                        + "caller()";
+        Utils.assertWithAllModes_ES6("TypeError", script);
+    }
 }

@@ -27,7 +27,7 @@ public class ScriptRuntimeEqualityTest {
 
     private static Stream<Arguments> eqPairs() {
         NativeObject sharedObject = new NativeObject();
-        SymbolKey sharedSymbol = new SymbolKey(null, Symbol.Kind.REGULAR);
+        SymbolKey sharedSymbol = new SymbolKey(null, SymbolKey.Kind.REGULAR);
         return Stream.of(
                 // Numbers of different subtypes compare by numeric value.
                 Arguments.of(5.0, 5, true),
@@ -118,7 +118,7 @@ public class ScriptRuntimeEqualityTest {
                 Arguments.of(sharedObject, sharedObject, true),
                 Arguments.of(new NativeObject(), new NativeObject(), false),
                 Arguments.of(sharedSymbol, sharedSymbol, true),
-                Arguments.of(sharedSymbol, new SymbolKey(null, Symbol.Kind.REGULAR), false),
+                Arguments.of(sharedSymbol, new SymbolKey(null, SymbolKey.Kind.REGULAR), false),
                 Arguments.of(sharedSymbol, "a", false),
                 Arguments.of(sharedSymbol, null, false));
     }
@@ -140,7 +140,7 @@ public class ScriptRuntimeEqualityTest {
 
     private static Stream<Arguments> shallowEqPairs() {
         NativeObject sharedObject = new NativeObject();
-        SymbolKey sharedSymbol = new SymbolKey(null, Symbol.Kind.REGULAR);
+        SymbolKey sharedSymbol = new SymbolKey(null, SymbolKey.Kind.REGULAR);
         return Stream.of(
                 // Numbers of different subtypes compare by numeric value.
                 Arguments.of(5.0, 5, true),
@@ -218,7 +218,7 @@ public class ScriptRuntimeEqualityTest {
                 Arguments.of(sharedObject, sharedObject, true),
                 Arguments.of(new NativeObject(), new NativeObject(), false),
                 Arguments.of(sharedSymbol, sharedSymbol, true),
-                Arguments.of(sharedSymbol, new SymbolKey(null, Symbol.Kind.REGULAR), false),
+                Arguments.of(sharedSymbol, new SymbolKey(null, SymbolKey.Kind.REGULAR), false),
                 Arguments.of(sharedSymbol, "a", false),
                 Arguments.of(sharedSymbol, null, false));
     }

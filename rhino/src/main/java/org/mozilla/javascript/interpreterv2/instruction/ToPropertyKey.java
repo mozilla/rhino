@@ -3,7 +3,6 @@ package org.mozilla.javascript.interpreterv2.instruction;
 import org.mozilla.javascript.CallFrameV2;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ScriptRuntime;
-import org.mozilla.javascript.Symbol;
 import org.mozilla.javascript.interpreterv2.InstructionFormatter;
 import org.mozilla.javascript.interpreterv2.operand.PopOperand;
 
@@ -22,7 +21,7 @@ public class ToPropertyKey extends Instruction {
     @Override
     public void interpret(Context cx, CallFrameV2 frame) {
         Object key = PopOperand.instance.retrieveAndWrap(cx, frame);
-        frame.push(key instanceof Symbol ? key : ScriptRuntime.toString(key));
+        frame.push(ScriptRuntime.toPropertyKey(key));
         frame.pc += 1;
     }
 

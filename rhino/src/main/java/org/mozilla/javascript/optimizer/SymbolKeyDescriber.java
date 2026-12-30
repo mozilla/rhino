@@ -6,7 +6,7 @@
 
 package org.mozilla.javascript.optimizer;
 
-import static org.mozilla.javascript.Symbol.Kind.BUILT_IN;
+import static org.mozilla.javascript.SymbolKey.Kind.BUILT_IN;
 
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;

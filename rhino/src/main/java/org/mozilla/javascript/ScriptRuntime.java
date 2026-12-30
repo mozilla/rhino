@@ -9,7 +9,7 @@ package org.mozilla.javascript;
 import static org.mozilla.javascript.ScriptableObject.DONTENUM;
 import static org.mozilla.javascript.ScriptableObject.PERMANENT;
 import static org.mozilla.javascript.ScriptableObject.READONLY;
-import static org.mozilla.javascript.Symbol.Kind.REGULAR;
+import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 import static org.mozilla.javascript.UniqueTag.NOT_FOUND;
 
 import java.io.IOException;
@@ -452,6 +452,9 @@ public class ScriptRuntime {
             if (val instanceof Number) {
                 double d = ((Number) val).doubleValue();
                 return (!Double.isNaN(d) && d != 0.0);
+            }
+            if (val instanceof SymbolKey) {
+                return true;
             }
             if (val instanceof Scriptable) {
                 if (val instanceof ScriptableObject
@@ -967,7 +970,7 @@ public class ScriptRuntime {
 
         java.util.Set<String> excludeStrings = new java.util.HashSet<>();
         java.util.Set<Integer> excludeIntegers = new java.util.HashSet<>();
-        java.util.Set<Symbol> excludeSymbols = new java.util.HashSet<>();
+        java.util.Set<SymbolKey> excludeSymbols = new java.util.HashSet<>();
 
         for (Object key : excludeKeys) {
             // null is a computed key here (ToPropertyKey(null) is "null"), not an empty slot
@@ -976,14 +979,33 @@ public class ScriptRuntime {
                 continue;
             }
             key = toPropertyKey(key);
-            if (isSymbol(key)) {
-                excludeSymbols.add(symbolKeyOf((Symbol) key));
+            if (key instanceof SymbolKey) {
+                excludeSymbols.add((SymbolKey) key);
             } else {
                 excludeStrings.add((String) key);
             }
         }
 
-        if (sourceObj instanceof ScriptableObject) {
+        if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(sourceObj)) {
+            // CopyDataProperties: excluded keys are skipped before [[GetOwnProperty]],
+            // the others are checked and read key by key
+            AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
+                    cx,
+                    sourceObj,
+                    true,
+                    id ->
+                            shouldExcludeProperty(
+                                    id, excludeStrings, excludeIntegers, excludeSymbols),
+                    (id, value) -> {
+                        if (id instanceof Integer) {
+                            result.put((Integer) id, result, value);
+                        } else if (id instanceof SymbolKey) {
+                            ((ScriptableObject) result).put((SymbolKey) id, result, value);
+                        } else {
+                            result.put((String) id, result, value);
+                        }
+                    });
+        } else if (sourceObj instanceof ScriptableObject) {
             ScriptableObject so = (ScriptableObject) sourceObj;
             try (var map = so.startCompoundOp(false)) {
                 // Get all enumerable properties (regular + symbols) in one call
@@ -1014,20 +1036,15 @@ public class ScriptRuntime {
             Object id,
             java.util.Set<String> excludeStrings,
             java.util.Set<Integer> excludeIntegers,
-            java.util.Set<Symbol> excludeSymbols) {
+            java.util.Set<SymbolKey> excludeSymbols) {
         if (id instanceof String) {
             return excludeStrings.contains((String) id);
         } else if (id instanceof Integer) {
             return excludeIntegers.contains((Integer) id) || excludeStrings.contains(id.toString());
-        } else if (id instanceof Symbol) {
-            return excludeSymbols.contains(symbolKeyOf((Symbol) id));
+        } else if (id instanceof SymbolKey) {
+            return excludeSymbols.contains((SymbolKey) id);
         }
         return false;
-    }
-
-    /** The same symbol can show up as a NativeSymbol or as its SymbolKey; compare by the key. */
-    private static Symbol symbolKeyOf(Symbol symbol) {
-        return symbol instanceof NativeSymbol ? ((NativeSymbol) symbol).getKey() : symbol;
     }
 
     /** Copy a single property from source to result */
@@ -1047,8 +1064,8 @@ public class ScriptRuntime {
             if (value != Scriptable.NOT_FOUND) {
                 result.put(propName, result, value);
             }
-        } else if (id instanceof Symbol && source instanceof ScriptableObject) {
-            Symbol sym = (Symbol) id;
+        } else if (id instanceof SymbolKey && source instanceof ScriptableObject) {
+            SymbolKey sym = (SymbolKey) id;
             value = ((ScriptableObject) source).get(sym, source);
             if (value != Scriptable.NOT_FOUND && result instanceof ScriptableObject) {
                 ((ScriptableObject) result).put(sym, result, value);
@@ -1308,6 +1325,19 @@ public class ScriptRuntime {
             result.append("(");
         }
         result.append('{');
+
+        // This used to work only because Scriptable Undefined was an
+        // instance of Scriptable. That was probably a mistake, but
+        // lets maintain that beahviour...
+
+        if (thisObj == Undefined.instance) {
+            result.append('}');
+            if (toplevel) {
+                result.append(')');
+                cx.iterating = null;
+            }
+            return result.toString();
+        }
 
         // Make sure cx.iterating is set to null when done
         // so we don't leak memory
@@ -1616,6 +1646,17 @@ public class ScriptRuntime {
     }
 
     /**
+     * Returns the property key to use for a raw JavaScript value that is about to be used as a
+     * property key without going through {@link #toPropertyKey}: a boxed Symbol ({@link
+     * NativeSymbol}) is converted via {@link #toPropertyKey} — normally yielding its {@link
+     * SymbolKey}, but honoring a redefined or removed {@code Symbol.prototype[Symbol.toPrimitive]}
+     * — and any other value is returned unchanged.
+     */
+    private static Object toKey(Object elem) {
+        return (elem instanceof NativeSymbol) ? toPropertyKey(elem) : elem;
+    }
+
+    /**
      * If "arg" is a "canonical numeric index," which means any number constructed from a string
      * that doesn't have extra whitespace or non-standard formatting, return it -- otherwise return
      * an empty option. Defined in ECMA 7.1.23.
@@ -1917,11 +1958,12 @@ public class ScriptRuntime {
 
     public static Object getObjectElem(Scriptable obj, Object elem, Context cx) {
         Object result;
+        elem = toKey(elem);
 
         if (obj instanceof XMLObject) {
             result = ((XMLObject) obj).get(cx, elem);
         } else if (isSymbol(elem)) {
-            result = ScriptableObject.getProperty(obj, (Symbol) elem);
+            result = ScriptableObject.getProperty(obj, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -1949,11 +1991,12 @@ public class ScriptRuntime {
     public static Object getSuperElem(
             Object elem, Scriptable superScriptable, Scriptable thisScriptable) {
         Object result;
+        elem = toKey(elem);
         // No XML support for super
         if (isSymbol(elem)) {
             result =
                     ScriptableObject.getSuperProperty(
-                            superScriptable, thisScriptable, (Symbol) elem);
+                            superScriptable, thisScriptable, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2136,10 +2179,11 @@ public class ScriptRuntime {
     }
 
     public static Object setObjectElem(Scriptable obj, Object elem, Object value, Context cx) {
+        elem = toKey(elem);
         if (obj instanceof XMLObject) {
             ((XMLObject) obj).put(cx, elem, value);
         } else if (isSymbol(elem)) {
-            ScriptableObject.putProperty(obj, (Symbol) elem, value);
+            ScriptableObject.putProperty(obj, (SymbolKey) elem, value);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2163,7 +2207,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, elem, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, elem, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, elem, value);
         return setSuperElem(superScriptable, thisScriptable, elem, value, cx);
     }
 
@@ -2173,10 +2217,11 @@ public class ScriptRuntime {
             Object elem,
             Object value,
             Context cx) {
+        elem = toKey(elem);
         // No XML support for super
         if (isSymbol(elem)) {
             ScriptableObject.putSuperProperty(
-                    superScriptable, thisScriptable, (Symbol) elem, value);
+                    superScriptable, thisScriptable, (SymbolKey) elem, value);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2226,7 +2271,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, property, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, property, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, property, value);
 
         return setSuperProp(superScriptable, thisScriptable, property, value, cx);
     }
@@ -2280,7 +2325,7 @@ public class ScriptRuntime {
         Scriptable superScriptable =
                 asScriptableOrThrowUndefWriteError(cx, scope, superObject, dblIndex, value);
         Scriptable thisScriptable =
-                asScriptableOrThrowUndefWriteError(cx, scope, thisObject, dblIndex, value);
+                asScriptableOrThrowUndefSuperWriteError(cx, scope, thisObject, dblIndex, value);
 
         int index = (int) dblIndex;
         if (index == dblIndex && index >= 0) {
@@ -2302,29 +2347,27 @@ public class ScriptRuntime {
 
     public static <T extends PropHolder<T>> boolean deleteObjectElem(
             T target, Object elem, Context cx) {
+        elem = toKey(elem);
         if (isSymbol(elem)) {
             if (target instanceof VarScope) {
                 Kit.codeBug();
             }
-            SymbolScriptable so = ScriptableObject.ensureSymbolScriptable(target);
-            Symbol s = (Symbol) elem;
-            so.delete(s);
-            return !so.has(s, (Scriptable) target);
+            SymbolKey s = (SymbolKey) elem;
+            return target.delete(s);
         }
         StringIdOrIndex s = toStringIdOrIndex(elem);
         if (s.stringId == null) {
-            target.delete(s.index);
-            return !target.has(s.index, target);
+            return target.delete(s.index);
         }
-        target.delete(s.stringId);
-        return !target.has(s.stringId, target);
+        return target.delete(s.stringId);
     }
 
     public static boolean hasObjectElem(Scriptable target, Object elem, Context cx) {
         boolean result;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
-            result = ScriptableObject.hasProperty(target, (Symbol) elem);
+            result = ScriptableObject.hasProperty(target, (SymbolKey) elem);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
             if (s.stringId == null) {
@@ -2420,6 +2463,9 @@ public class ScriptRuntime {
             }
             result = deleteObjectElem(sobj, id, cx);
         }
+        if (!result && cx.isStrictMode()) {
+            throw ScriptRuntime.typeErrorById("msg.delete.property.with.configurable.false", id);
+        }
         return wrapBoolean(result);
     }
 
@@ -2445,8 +2491,7 @@ public class ScriptRuntime {
             boolean asFunctionCall,
             boolean isOptionalChainingCall) {
         Object result;
-        Scriptable thisObj =
-                Undefined.SCRIPTABLE_UNDEFINED; // It is used only if asFunctionCall==true.
+        Object thisObj = Undefined.instance; // It is used only if asFunctionCall==true.
 
         XMLObject firstXMLObject = null;
         for (; ; ) {
@@ -2530,7 +2575,7 @@ public class ScriptRuntime {
             String name,
             boolean isOptionalChainingCall) {
         Object result;
-        Scriptable thisObj = Undefined.SCRIPTABLE_UNDEFINED;
+        Object thisObj = Undefined.instance;
 
         XMLObject firstXMLObject = null;
         for (; ; ) {
@@ -2915,7 +2960,7 @@ public class ScriptRuntime {
             if (x.used != null && x.used.contains(id)) {
                 continue;
             }
-            if (id instanceof Symbol) {
+            if (id instanceof SymbolKey) {
                 continue;
             } else if (id instanceof String) {
                 String strId = (String) id;
@@ -2933,7 +2978,6 @@ public class ScriptRuntime {
     private static Boolean enumNextInOrder(IdEnumeration enumObj, Context cx) {
         Object v = ScriptableObject.getProperty(enumObj.iterator, ES6Iterator.NEXT_METHOD);
         if (!(v instanceof Callable)) {
-            new Error(String.format("%s", v)).printStackTrace();
             throw notFunctionError(enumObj.iterator, ES6Iterator.NEXT_METHOD);
         }
         Callable f = (Callable) v;
@@ -2983,7 +3027,7 @@ public class ScriptRuntime {
 
         if (isSymbol(x.currentId)) {
             SymbolScriptable so = ScriptableObject.ensureSymbolScriptable(x.obj);
-            result = so.get((Symbol) x.currentId, x.obj);
+            result = so.get((SymbolKey) x.currentId, x.obj);
         } else {
             StringIdOrIndex s = toStringIdOrIndex(x.currentId);
             if (s.stringId == null) {
@@ -3102,10 +3146,6 @@ public class ScriptRuntime {
         try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, ito)) {
             for (Object val : it) {
                 Scriptable sVal = ScriptableObject.ensureScriptable(val);
-                if (sVal instanceof Symbol) {
-                    throw ScriptRuntime.typeErrorById(
-                            "msg.arg.not.object", ScriptRuntime.typeof(sVal));
-                }
                 Object finalKey = sVal.get(0, sVal);
                 if (finalKey == Scriptable.NOT_FOUND) {
                     finalKey = Undefined.instance;
@@ -3162,7 +3202,7 @@ public class ScriptRuntime {
             // Top scope is not a with scope or an activation frame,
             // the called function will resolve `globalThis` in its
             // realm.
-            storeScriptable(cx, Undefined.SCRIPTABLE_UNDEFINED);
+            storeScriptable(cx, Undefined.instance);
             return (Callable) result;
         }
 
@@ -3208,7 +3248,7 @@ public class ScriptRuntime {
                     result,
                     scope instanceof WithScope
                             ? ((WithScope) scope).getObject()
-                            : Undefined.SCRIPTABLE_UNDEFINED,
+                            : Undefined.instance,
                     name);
         }
 
@@ -3256,13 +3296,14 @@ public class ScriptRuntime {
             Object obj, Object elem, Context cx, VarScope scope, boolean isOptionalChainingCall) {
         Scriptable thisObj;
         Object value;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
             thisObj = toObjectOrNull(cx, obj, scope);
             if (thisObj == null) {
                 throw undefCallError(obj, String.valueOf(elem));
             }
-            value = ScriptableObject.getProperty(thisObj, (Symbol) elem);
+            value = ScriptableObject.getProperty(thisObj, (SymbolKey) elem);
 
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
@@ -3310,13 +3351,14 @@ public class ScriptRuntime {
             Object obj, Object elem, Context cx, VarScope scope, boolean isOptionalChainingCall) {
         Scriptable thisObj;
         Object value;
+        elem = toKey(elem);
 
         if (isSymbol(elem)) {
             thisObj = toObjectOrNull(cx, obj, scope);
             if (thisObj == null) {
                 throw undefCallError(obj, String.valueOf(elem));
             }
-            value = ScriptableObject.getProperty(thisObj, (Symbol) elem);
+            value = ScriptableObject.getProperty(thisObj, (SymbolKey) elem);
 
         } else {
             StringIdOrIndex s = toStringIdOrIndex(elem);
@@ -3341,7 +3383,7 @@ public class ScriptRuntime {
             }
         }
 
-        return new LookupResult(value, thisObj, elem.toString());
+        return new LookupResult(value, obj, elem.toString());
     }
 
     /**
@@ -3478,7 +3520,7 @@ public class ScriptRuntime {
                         || Undefined.isUndefined(value))) {
             return null;
         }
-        return new LookupResult(value, thisObj, property);
+        return new LookupResult(value, obj, property);
     }
 
     /**
@@ -3516,7 +3558,7 @@ public class ScriptRuntime {
         }
 
         Callable f = (Callable) value;
-        storeScriptable(cx, Undefined.SCRIPTABLE_UNDEFINED);
+        storeScriptable(cx, Undefined.instance);
         return f;
     }
 
@@ -3545,7 +3587,7 @@ public class ScriptRuntime {
         }
 
         Callable f = (Callable) value;
-        return new LookupResult(f, Undefined.SCRIPTABLE_UNDEFINED, value);
+        return new LookupResult(f, Undefined.instance, value);
     }
 
     /**
@@ -3556,7 +3598,7 @@ public class ScriptRuntime {
     public static Object callIterator(Object obj, Context cx, VarScope scope) {
         final Callable getIterator =
                 ScriptRuntime.getElemFunctionAndThis(obj, SymbolKey.ITERATOR, cx, scope);
-        final Scriptable iterable = ScriptRuntime.lastStoredScriptable(cx);
+        final Object iterable = ScriptRuntime.lastStoredScriptable(cx);
         return getIterator.call(cx, scope, iterable, ScriptRuntime.emptyArgs);
     }
 
@@ -3607,7 +3649,7 @@ public class ScriptRuntime {
     public static Object callSpecial(
             Context cx,
             Callable fun,
-            Scriptable thisObj,
+            Object thisObj,
             Object[] args,
             VarScope scope,
             Object callerThis,
@@ -3620,7 +3662,10 @@ public class ScriptRuntime {
         }
 
         if (callType == Node.SPECIALCALL_EVAL) {
-            if (thisObj.getParentScope() == null && NativeGlobal.isEvalFunction(fun)) {
+            if (NativeGlobal.isEvalFunction(fun)
+                    && (Undefined.isUndefined(thisObj)
+                            || !(thisObj instanceof Scriptable)
+                            || ((Scriptable) thisObj).getParentScope() == null)) {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
             }
@@ -3654,7 +3699,7 @@ public class ScriptRuntime {
         int L = args.length;
         Callable function = getCallable(thisObj);
 
-        Scriptable callThis =
+        Object callThis =
                 getApplyOrCallThis(cx, scope, L == 0 ? null : args[0], L, (Function) function);
 
         Object[] callArgs;
@@ -3674,9 +3719,9 @@ public class ScriptRuntime {
         return function.call(cx, scope, callThis, callArgs);
     }
 
-    public static Scriptable getApplyOrCallThis(
+    public static Object getApplyOrCallThis(
             Context cx, VarScope scope, Object arg0, int l, Function target) {
-        Scriptable callThis;
+        Object callThis;
         if (cx.hasFeature(Context.FEATURE_OLD_UNDEF_NULL_THIS)) {
             // Legacy behavior
             if (l != 0) {
@@ -3692,12 +3737,9 @@ public class ScriptRuntime {
         } else {
             // Spec-compliant behavior
             if (l != 0) {
-                callThis =
-                        arg0 == Undefined.instance
-                                ? Undefined.SCRIPTABLE_UNDEFINED
-                                : toObjectOrNull(cx, arg0, scope);
+                callThis = arg0;
             } else {
-                callThis = Undefined.SCRIPTABLE_UNDEFINED;
+                callThis = Undefined.instance;
             }
         }
 
@@ -3792,7 +3834,7 @@ public class ScriptRuntime {
             throw new JavaScriptException("Interpreter not present", filename, lineNumber);
         }
 
-        var homeObject = scope instanceof NativeCall ? ((NativeCall) scope).getHomeObject() : null;
+        var homeObject = findEnclosingHomeObject(scope);
 
         // Compile with explicit interpreter instance to force interpreter
         // mode.
@@ -3802,12 +3844,9 @@ public class ScriptRuntime {
                     compilerEnvs.setStrictMode(cx.isStrictMode());
 
                     // If we are inside a method, we need to allow super. Methods have the home
-                    // object set and propagated via the activation (i.e. the NativeCall),
+                    // object set and propagated via the activation (i.e. the nearest NativeCall),
                     // but non-methods will have the home object set to null.
-                    boolean isInsideMethod =
-                            scope instanceof NativeCall
-                                    && ((NativeCall) scope).getHomeObject() != null;
-                    compilerEnvs.setAllowSuper(isInsideMethod);
+                    compilerEnvs.setAllowSuper(homeObject != null);
                     compilerEnvs.setInEval(true);
                     compilerEnvs.setHomeObject(homeObject);
                 };
@@ -3821,10 +3860,8 @@ public class ScriptRuntime {
                         1,
                         null,
                         compilerEnvironsProcessor);
-        Scriptable thisObject =
-                thisArg == Undefined.instance
-                        ? Undefined.SCRIPTABLE_UNDEFINED
-                        : (Scriptable) thisArg;
+        Object thisObject =
+                thisArg == Undefined.instance ? Undefined.instance : (Scriptable) thisArg;
         VarScope evalScope;
         if (isStrict
                 || (script instanceof JSScript && ((JSScript) script).getDescriptor().isStrict())) {
@@ -3833,6 +3870,15 @@ public class ScriptRuntime {
             evalScope = scope;
         }
         return script.exec(cx, evalScope, thisObject);
+    }
+
+    private static Scriptable findEnclosingHomeObject(VarScope scope) {
+        for (VarScope s = scope; s != null; s = s.getParentScope()) {
+            if (s instanceof NativeCall call) {
+                return call.getHomeObject();
+            }
+        }
+        return null;
     }
 
     /** The typeof operator */
@@ -4439,7 +4485,7 @@ public class ScriptRuntime {
         }
 
         final Scriptable s = (Scriptable) input;
-        // to be backward compatible: getProperty(Scriptable obj, Symbol key)
+        // to be backward compatible: getProperty(Scriptable obj, SymbolKey key)
         // throws if obj is not a SymbolScriptable
         Object exoticToPrim = null;
         if (s instanceof SymbolScriptable) {
@@ -4554,6 +4600,8 @@ public class ScriptRuntime {
                 }
                 double d = by ? 1.0 : 0.0;
                 return eqNumber(d, x);
+            } else if (y instanceof CharSequence) {
+                return eqString((CharSequence) y, x);
             } else if (y instanceof BigInteger by) {
                 return eqBigInt(by, x);
             } else if (y instanceof Number ny) {
@@ -5735,8 +5783,8 @@ public class ScriptRuntime {
             Object value = propertyValues[i];
 
             if (getterSetter == 0) {
-                if (id instanceof Symbol) {
-                    Symbol sym = (Symbol) id;
+                if (id instanceof SymbolKey) {
+                    SymbolKey sym = (SymbolKey) id;
                     SymbolScriptable so = (SymbolScriptable) object;
                     so.put(sym, object, value);
                 } else if (id instanceof Integer && ((Integer) id) >= 0) {
@@ -6025,6 +6073,15 @@ public class ScriptRuntime {
         return scriptable;
     }
 
+    private static Scriptable asScriptableOrThrowUndefSuperWriteError(
+            Context cx, VarScope scope, Object obj, Object elem, Object value) {
+        if (obj == null || Undefined.isUndefined(obj)) {
+            // A super assignment converts the key before rejecting its receiver.
+            throw undefWriteError(obj, toPropertyKey(elem), value);
+        }
+        return toObjectOrNull(cx, obj, scope);
+    }
+
     private static void verifyIsScriptableOrComplainWriteErrorInEs5Strict(
             Object obj, String property, Object value, Context cx) {
         if (!(obj instanceof Scriptable)
@@ -6052,6 +6109,15 @@ public class ScriptRuntime {
     }
 
     public static RuntimeException undefWriteError(Object object, Object id, Object value) {
+        if (object == null || Undefined.isUndefined(object)) {
+            // Formatting the TypeError must not invoke conversions or property getters.
+            if (id instanceof Scriptable && !Undefined.isUndefined(id)) {
+                id = "[object]";
+            }
+            if (value instanceof Scriptable && !Undefined.isUndefined(value)) {
+                value = "[object]";
+            }
+        }
         return typeErrorById(
                 "msg.undef.prop.write", toString(object), toString(id), toString(value));
     }
@@ -6224,15 +6290,15 @@ public class ScriptRuntime {
     }
 
     @Deprecated(since = "1.8.1", forRemoval = true)
-    private static void storeScriptable(Context cx, Scriptable value) {
+    private static void storeScriptable(Context cx, Object value) {
         // The previously stored scratchScriptable should be consumed
         if (cx.scratchScriptable != null) throw new IllegalStateException();
         cx.scratchScriptable = value;
     }
 
     @Deprecated(since = "1.8.1", forRemoval = true)
-    public static Scriptable lastStoredScriptable(Context cx) {
-        Scriptable result = cx.scratchScriptable;
+    public static Object lastStoredScriptable(Context cx) {
+        Object result = cx.scratchScriptable;
         cx.scratchScriptable = null;
         return result;
     }
@@ -6258,12 +6324,11 @@ public class ScriptRuntime {
     }
 
     /**
-     * Not all "NativeSymbol" instances are actually symbols. So account for that here rather than
-     * just by using an "instanceof" check.
+     * Symbol values are represented by {@link SymbolKey}. A boxed symbol (the result of {@code
+     * Object(sym)}) is a {@link NativeSymbol}, which is an object, not a symbol value.
      */
     public static boolean isSymbol(Object obj) {
-        return ((obj instanceof NativeSymbol) && ((NativeSymbol) obj).isSymbol())
-                || (obj instanceof SymbolKey);
+        return obj instanceof SymbolKey;
     }
 
     /**
@@ -6271,14 +6336,7 @@ public class ScriptRuntime {
      * put in the registry using "for".
      */
     static boolean isUnregisteredSymbol(Object obj) {
-        if (obj instanceof NativeSymbol) {
-            NativeSymbol ns = (NativeSymbol) obj;
-            return ns.isSymbol() && ns.getKind() != Symbol.Kind.REGISTERED;
-        } else if (obj instanceof Symbol) {
-            Symbol s = (Symbol) obj;
-            return s.getKind() != Symbol.Kind.REGISTERED;
-        }
-        return false;
+        return obj instanceof SymbolKey sym && sym.getKind() != SymbolKey.Kind.REGISTERED;
     }
 
     private static RuntimeException errorWithClassName(String msg, Object val) {
@@ -6364,9 +6422,9 @@ public class ScriptRuntime {
         }
     }
 
-    public static Scriptable getThisForScope(VarScope scope, Object callThisArg) {
+    public static Object getThisForScope(VarScope scope, Object callThisArg) {
         if (Undefined.isUndefined(callThisArg)) {
-            return Undefined.SCRIPTABLE_UNDEFINED;
+            return Undefined.instance;
         }
         if (callThisArg == null) {
             return null;
@@ -6383,10 +6441,10 @@ public class ScriptRuntime {
         private static final long serialVersionUID = 8491017987326545970L;
 
         private final Object result;
-        private final Scriptable thisObj;
+        private final Object thisObj;
         private final Object name;
 
-        LookupResult(Object result, Scriptable thisObj, Object name) {
+        LookupResult(Object result, Object thisObj, Object name) {
             this.result = result;
             this.thisObj = thisObj;
             this.name = name;
@@ -6396,7 +6454,7 @@ public class ScriptRuntime {
             return result;
         }
 
-        public Scriptable getThis() {
+        public Object getThis() {
             return thisObj;
         }
 

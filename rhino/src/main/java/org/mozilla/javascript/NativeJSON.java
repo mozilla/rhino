@@ -389,7 +389,7 @@ public final class NativeJSON extends ScriptableObject {
             Map<?, ?> map = (Map<?, ?>) unwrapped;
             Scriptable nObj = state.cx.newObject(state.scope);
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (entry.getKey() instanceof Symbol) continue;
+                if (entry.getKey() instanceof SymbolKey) continue;
                 Object wrappedValue = Context.javaToJS(entry.getValue(), state.scope, state.cx);
                 int attributes;
                 String key;

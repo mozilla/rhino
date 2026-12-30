@@ -14,6 +14,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -23,7 +24,7 @@ import java.util.Objects;
  *
  * @author Ronald Brill
  */
-class NativeProxy extends ScriptableObject {
+public class NativeProxy extends ScriptableObject {
     @Serial private static final long serialVersionUID = 6676871870513494844L;
 
     private static final String PROXY_TAG = "Proxy";
@@ -233,7 +234,7 @@ class NativeProxy extends ScriptableObject {
      * [[HasProperty]] (P)</a>
      */
     @Override
-    public boolean has(Symbol key, Scriptable start) {
+    public boolean has(SymbolKey key, Scriptable start) {
         ScriptableObject target = getTargetThrowIfRevoked();
 
         Function trap = getTrap(TRAP_HAS);
@@ -381,9 +382,16 @@ class NativeProxy extends ScriptableObject {
             return filterIds(cx, trapResult, getNonEnumerable, getSymbols);
         }
 
+        // No ownKeys trap: the keys come from the target, but whether a key is enumerable is
+        // decided by the proxy's [[GetOwnProperty]], i.e. its getOwnPropertyDescriptor trap
+        Object[] targetIds;
         try (var targetMap = target.startCompoundOp(false)) {
-            return target.getIds(targetMap, getNonEnumerable, getSymbols);
+            targetIds = target.getIds(targetMap, true, getSymbols);
         }
+        if (getNonEnumerable) {
+            return targetIds;
+        }
+        return filterIds(Context.getContext(), Arrays.asList(targetIds), false, getSymbols);
     }
 
     /**
@@ -403,11 +411,8 @@ class NativeProxy extends ScriptableObject {
         return ScriptRuntime.isSymbol(id) ? id : ScriptRuntime.toString(id);
     }
 
-    /** A value to compare ids with: a symbol by its SymbolKey, everything else as an id. */
+    /** A value to compare ids with: everything but a string becomes an id. */
     private static Object compareKey(Object id) {
-        if (id instanceof NativeSymbol) {
-            return ((NativeSymbol) id).getKey();
-        }
         if (id instanceof CharSequence) {
             return toId(id);
         }
@@ -481,7 +486,7 @@ class NativeProxy extends ScriptableObject {
         // 10. If targetDesc is not undefined (null here) and targetDesc.[[Configurable]] is false
         if (targetDesc != null && targetDesc.isConfigurable(false)) {
             if (targetDesc.isDataDescriptor() && targetDesc.isWritable(false)) {
-                if (!Objects.equals(trapResult, targetDesc.value)) {
+                if (!ScriptRuntime.shallowEq(trapResult, targetDesc.value)) {
                     throw ScriptRuntime.typeError(
                             "proxy get has to return the same value as the plain call");
                 }
@@ -564,7 +569,7 @@ class NativeProxy extends ScriptableObject {
      * [[Get]] (P, Receiver)</a>
      */
     @Override
-    public Object get(Symbol key, Scriptable start) {
+    public Object get(SymbolKey key, Scriptable start) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -749,7 +754,7 @@ class NativeProxy extends ScriptableObject {
      * [[Set]] (P, V, Receiver)</a>
      */
     @Override
-    public void put(Symbol key, Scriptable start, Object value) {
+    public void put(SymbolKey key, Scriptable start, Object value) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -810,7 +815,7 @@ class NativeProxy extends ScriptableObject {
      * [[Delete]] (P)</a>
      */
     @Override
-    public void delete(String name) {
+    public boolean delete(String name) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -836,22 +841,22 @@ class NativeProxy extends ScriptableObject {
             boolean booleanTrapResult =
                     ScriptRuntime.toBoolean(callTrap(trap, new Object[] {target, name}));
             if (!booleanTrapResult) {
-                return; // false
+                return false;
             }
 
             DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), name);
             if (targetDesc == null) {
-                return; // true
+                return true;
             }
             if (targetDesc.isConfigurable(false) || !target.isExtensible()) {
                 throw ScriptRuntime.typeError(
                         "proxy can't delete an existing own property ' + name + ' on an not configurable or not extensible object");
             }
 
-            return; // true
+            return true;
         }
 
-        target.delete(name);
+        return target.delete(name);
     }
 
     /**
@@ -860,7 +865,7 @@ class NativeProxy extends ScriptableObject {
      * [[Delete]] (P)</a>
      */
     @Override
-    public void delete(int index) {
+    public boolean delete(int index) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -887,23 +892,23 @@ class NativeProxy extends ScriptableObject {
                     ScriptRuntime.toBoolean(
                             callTrap(trap, new Object[] {target, ScriptRuntime.toString(index)}));
             if (!booleanTrapResult) {
-                return; // false
+                return false;
             }
 
             DescriptorInfo targetDesc =
                     target.getOwnPropertyDescriptor(Context.getContext(), index);
             if (targetDesc == null) {
-                return; // true
+                return true;
             }
             if (targetDesc.isConfigurable(false) || !target.isExtensible()) {
                 throw ScriptRuntime.typeError(
                         "proxy can't delete an existing own property ' + name + ' on an not configurable or not extensible object");
             }
 
-            return; // true
+            return true;
         }
 
-        target.delete(index);
+        return target.delete(index);
     }
 
     /**
@@ -912,7 +917,7 @@ class NativeProxy extends ScriptableObject {
      * [[Delete]] (P)</a>
      */
     @Override
-    public void delete(Symbol key) {
+    public boolean delete(SymbolKey key) {
         /*
          * 1. Assert: IsPropertyKey(P) is true.
          * 2. Let handler be O.[[ProxyHandler]].
@@ -938,23 +943,22 @@ class NativeProxy extends ScriptableObject {
             boolean booleanTrapResult =
                     ScriptRuntime.toBoolean(callTrap(trap, new Object[] {target, key}));
             if (!booleanTrapResult) {
-                return; // false
+                return false;
             }
 
             DescriptorInfo targetDesc = target.getOwnPropertyDescriptor(Context.getContext(), key);
             if (targetDesc == null) {
-                return; // true
+                return true;
             }
             if (targetDesc.isConfigurable(false) || !target.isExtensible()) {
                 throw ScriptRuntime.typeError(
                         "proxy can't delete an existing own property ' + name + ' on an not configurable or not extensible object");
             }
 
-            return; // true
+            return true;
         }
 
-        SymbolScriptable symbolScriptableTarget = ensureSymbolScriptable(target);
-        symbolScriptableTarget.delete(key);
+        return target.delete(key);
     }
 
     /**
@@ -999,9 +1003,7 @@ class NativeProxy extends ScriptableObject {
         Function trap = getTrap(TRAP_GET_OWN_PROPERTY_DESCRIPTOR);
         if (trap != null) {
             Object trapResultObj = callTrap(trap, new Object[] {target, trapKey(id)});
-            if (!Undefined.isUndefined(trapResultObj)
-                    && !(trapResultObj instanceof Scriptable
-                            && !ScriptRuntime.isSymbol(trapResultObj))) {
+            if (!Undefined.isUndefined(trapResultObj) && !(trapResultObj instanceof Scriptable)) {
                 throw ScriptRuntime.typeError(
                         "getOwnPropertyDescriptor trap has to return undefined or an object");
             }
@@ -1260,7 +1262,7 @@ class NativeProxy extends ScriptableObject {
 
             Scriptable handlerProtoScriptable = null;
             if (handlerProto != null) {
-                if (Undefined.isUndefined(handlerProto) || ScriptRuntime.isSymbol(handlerProto)) {
+                if (Undefined.isUndefined(handlerProto)) {
                     throw ScriptRuntime.typeErrorById(
                             "msg.arg.not.object", ScriptRuntime.typeof(handlerProto));
                 }
@@ -1336,8 +1338,8 @@ class NativeProxy extends ScriptableObject {
                     "2",
                     Integer.toString(args.length));
         }
-        ScriptableObject target = ensureScriptableObjectButNotSymbol(args[0]);
-        ScriptableObject handler = ensureScriptableObjectButNotSymbol(args[1]);
+        ScriptableObject target = ensureScriptableObject(args[0]);
+        ScriptableObject handler = ensureScriptableObject(args[1]);
 
         NativeProxy proxy;
         if (target instanceof Function) {
@@ -1434,7 +1436,7 @@ class NativeProxy extends ScriptableObject {
             if (trap != null) {
                 Scriptable argumentsList = cx.newArray(scope, args);
                 Object result = callTrap(trap, new Object[] {target, argumentsList, nt});
-                if (!(result instanceof Scriptable) || ScriptRuntime.isSymbol(result)) {
+                if (!(result instanceof Scriptable)) {
                     throw ScriptRuntime.typeError("Constructor trap has to return a scriptable.");
                 }
                 return (ScriptableObject) result;
