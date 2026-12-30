@@ -176,13 +176,7 @@ final class MemberBox implements Serializable {
                                 VarScope callScope,
                                 Object thisObj,
                                 Object[] originalArgs) {
-                            MemberBox nativeGetter = MemberBox.this;
-                            if (nativeGetter.delegateTo == null) {
-                                return nativeGetter.invoke(thisObj, ScriptRuntime.emptyArgs);
-                            } else {
-                                return nativeGetter.invoke(
-                                        nativeGetter.delegateTo, new Object[] {thisObj});
-                            }
+                            return invokeGetter(toThisObject(callScope, thisObj), name);
                         }
 
                         @Override
@@ -200,7 +194,9 @@ final class MemberBox implements Serializable {
         // is constant for this member box.
         // Because of this we can cache the function in the attribute
         if (asSetterFunction == null) {
-            var setterTypeTag = FunctionObject.getTypeTag(this.argTypes[0]);
+            // the value is the last parameter, a delegate gets the object first
+            int valueIndex = argTypes.length - 1;
+            var setterTypeTag = FunctionObject.getTypeTag(argTypes[valueIndex]);
             asSetterFunction =
                     new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
                         @Override
@@ -210,22 +206,19 @@ final class MemberBox implements Serializable {
                                 VarScope callScope,
                                 Object thisObj,
                                 Object[] originalArgs) {
-                            MemberBox nativeSetter = MemberBox.this;
+                            Object realThis = toThisObject(callScope, thisObj);
+                            checkThis(realThis, name);
                             Object value =
-                                    originalArgs.length > 0
-                                            ? FunctionObject.convertArg(
-                                                    cx,
-                                                    callScope,
-                                                    originalArgs[0],
-                                                    setterTypeTag,
-                                                    nativeSetter.getArgNullability().isNullable(0))
-                                            : Undefined.instance;
-                            if (nativeSetter.delegateTo == null) {
-                                return nativeSetter.invoke(thisObj, new Object[] {value});
-                            } else {
-                                return nativeSetter.invoke(
-                                        nativeSetter.delegateTo, new Object[] {thisObj, value});
-                            }
+                                    FunctionObject.convertArg(
+                                            cx,
+                                            callScope,
+                                            originalArgs.length > 0
+                                                    ? originalArgs[0]
+                                                    : Undefined.instance,
+                                            setterTypeTag,
+                                            getArgNullability().isNullable(valueIndex));
+                            invokeSetter(realThis, value, name);
+                            return Undefined.instance;
                         }
 
                         @Override
@@ -235,6 +228,59 @@ final class MemberBox implements Serializable {
                     };
         }
         return asSetterFunction;
+    }
+
+    /** Calls the getter for the object, throws a TypeError if it can't handle this object. */
+    Object invokeGetter(Object thisObj, String name) {
+        checkThis(thisObj, name);
+        return delegateTo == null
+                ? invoke(thisObj, ScriptRuntime.emptyArgs)
+                : invoke(delegateTo, new Object[] {thisObj});
+    }
+
+    /** Calls the setter for the object, throws a TypeError if it can't handle this object. */
+    void invokeSetter(Object thisObj, Object value, String name) {
+        checkThis(thisObj, name);
+        if (delegateTo == null) {
+            invoke(thisObj, new Object[] {value});
+        } else {
+            invoke(delegateTo, new Object[] {thisObj, value});
+        }
+    }
+
+    /**
+     * Converts the {@code this} of a call from a script, in the same way as {@link FunctionObject}
+     * does it: null and undefined are replaced by the global object, primitives by their wrapper
+     * object.
+     */
+    private Object toThisObject(VarScope callScope, Object thisObj) {
+        VarScope declarationScope = scope == null ? callScope : scope;
+        if (thisObj != null && !Undefined.isUndefined(thisObj)) {
+            return ScriptRuntime.toObject(declarationScope, thisObj);
+        }
+        Object global = ScriptableObject.getTopLevelScope(declarationScope).getGlobalThis();
+        if (!isCompatibleThis(global)) {
+            Object callerGlobal = ScriptableObject.getTopLevelScope(callScope).getGlobalThis();
+            if (isCompatibleThis(callerGlobal)) {
+                return callerGlobal;
+            }
+        }
+        return global;
+    }
+
+    private void checkThis(Object thisObj, String name) {
+        if (!isCompatibleThis(thisObj)) {
+            throw ScriptRuntime.typeErrorById("msg.incompat.call", name);
+        }
+    }
+
+    private boolean isCompatibleThis(Object thisObj) {
+        if (thisObj instanceof Delegator) {
+            thisObj = ((Delegator) thisObj).getDelegee();
+        }
+        // a delegate gets the object as first argument
+        Class<?> type = delegateTo == null ? getDeclaringClass() : argTypes[0];
+        return type.isInstance(thisObj);
     }
 
     Object invoke(Object target, Object[] args) {
