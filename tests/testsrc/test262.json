@@ -5417,7 +5417,6 @@
                 "dstr/obj-ptrn-id-init-fn-name-fn.js": {},
                 "dstr/obj-ptrn-id-init-fn-name-gen.js": {},
                 "completion-values.js": {},
-                "completion-values-fn-finally-abrupt.js": {"fails": "compiled"},
                 "cptn-catch.js": {},
                 "cptn-catch-empty-break.js": {},
                 "cptn-catch-empty-continue.js": {},
