@@ -219,20 +219,10 @@ public class NativeMap extends ScriptableObject {
         }
         final Callable f = (Callable) arg1;
 
-        boolean isStrict = cx.isStrictMode();
         for (Hashtable.Entry entry : entries) {
-            // Per spec must convert every time so that primitives are always regenerated...
-            Object thisObj = ScriptRuntime.toObjectOrNull(cx, arg2, scope);
-
-            if (thisObj == null && !isStrict) {
-                thisObj = ScriptableObject.getTopLevelScope(scope).getGlobalThis();
-            }
-            if (thisObj == null) {
-                thisObj = Undefined.instance;
-            }
-
             final Hashtable.Entry e = entry;
-            f.call(cx, scope, thisObj, new Object[] {e.value, e.key, this});
+            // arg2 is passed as it is, a non-strict function converts it for every call
+            f.call(cx, scope, arg2, new Object[] {e.value, e.key, this});
         }
         return Undefined.instance;
     }

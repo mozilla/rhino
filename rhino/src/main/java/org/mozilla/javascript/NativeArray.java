@@ -706,7 +706,7 @@ public class NativeArray extends ScriptableObject implements List {
         final Scriptable items =
                 ScriptRuntime.toObject(s, (args.length >= 1) ? args[0] : Undefined.instance);
         Object mapArg = (args.length >= 2) ? args[1] : Undefined.instance;
-        Object thisArg = null;
+        Object thisArg = args.length > 2 ? args[2] : Undefined.instance;
         final boolean mapping = !Undefined.isUndefined(mapArg);
         Function mapFn = null;
 
@@ -715,9 +715,6 @@ public class NativeArray extends ScriptableObject implements List {
                 throw ScriptRuntime.typeErrorById("msg.map.function.not");
             }
             mapFn = (Function) mapArg;
-
-            Object callThisArg = args.length >= 3 ? args[2] : Undefined.instance;
-            thisArg = ScriptRuntime.getThisForScope(mapFn.getDeclarationScope(), callThisArg);
         }
 
         Object iteratorProp = ScriptableObject.getProperty(items, SymbolKey.ITERATOR);
@@ -2155,12 +2152,7 @@ public class NativeArray extends ScriptableObject implements List {
         Object callbackArg = args.length > 0 ? args[0] : Undefined.instance;
         Function cbf = ArrayLikeAbstractOperations.getCallbackArg(cx, callbackArg);
         VarScope parent = ScriptableObject.getTopLevelScope(f.getDeclarationScope());
-        Object thisArg;
-        if (args.length < 2 || args[1] == null || args[1] == Undefined.instance) {
-            thisArg = Undefined.instance;
-        } else {
-            thisArg = ScriptRuntime.toObject(cx, s, args[1]);
-        }
+        Object thisArg = args.length > 1 ? args[1] : Undefined.instance;
 
         Scriptable result = ArrayLikeAbstractOperations.arraySpeciesCreate(cx, s, o, 0);
         flattenIntoArray(cx, result, o, sourceLen, 0, 1, cbf, parent, thisArg);

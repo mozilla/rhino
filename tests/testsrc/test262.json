@@ -176,7 +176,6 @@
                 "prototype/find/resizable-buffer.js": {},
                 "prototype/find/resizable-buffer-grow-mid-iteration.js": {},
                 "prototype/find/resizable-buffer-shrink-mid-iteration.js": {},
-                "prototype/flatMap/thisArg-argument.js": {"fails": "strict"},
                 "prototype/forEach/callbackfn-resize-arraybuffer.js": {},
                 "prototype/forEach/resizable-buffer.js": {},
                 "prototype/forEach/resizable-buffer-grow-mid-iteration.js": {},
