@@ -4303,7 +4303,7 @@ public class ScriptRuntime {
 
     /**
      * Adds or subtracts one from a numeric value, as the ++ and -- operators do: a BigInt stays a
-     * BigInt and an Integer stays an Integer.
+     * BigInt and an Integer stays an Integer unless it overflows.
      */
     public static Number incrDecrNumber(Number number, int incrDecrMask) {
         if (number instanceof BigInteger) {
@@ -4312,10 +4312,11 @@ public class ScriptRuntime {
             }
             return ((BigInteger) number).subtract(BigInteger.ONE);
         } else if (number instanceof Integer) {
-            if ((incrDecrMask & Node.DECR_FLAG) == 0) {
-                return ((Integer) number).intValue() + 1;
+            long result = number.longValue() + ((incrDecrMask & Node.DECR_FLAG) == 0 ? 1 : -1);
+            if (result != (int) result) {
+                return (double) result;
             }
-            return ((Integer) number).intValue() - 1;
+            return (int) result;
         } else {
             if ((incrDecrMask & Node.DECR_FLAG) == 0) {
                 return number.doubleValue() + 1.0;
