@@ -311,7 +311,7 @@ some time to get back to you.
 ## Updating Test262 tests
 
 If you are adding new capabilities to Rhino, you may be making more test262 tests pass, which is
-a good thing. Please [see the instructions](./tests/testsrc/README.md) on how to update our test262 configuration.
+a good thing. Please [see the instructions](./tests/README.md#updating-the-test262properties-file) on how to update our test262 configuration.
 
 Because of differences between Java and JavaScript, when testing on newer Java versions, many
 Unicode-related test262 tests appear to pass, but they will fail on Java 17. Please ignore these!
