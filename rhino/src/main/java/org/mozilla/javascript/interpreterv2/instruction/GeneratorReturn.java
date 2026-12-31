@@ -4,8 +4,7 @@ import static org.mozilla.javascript.UniqueTag.DOUBLE_MARK;
 
 import org.mozilla.javascript.CallFrameV2;
 import org.mozilla.javascript.Context;
-import org.mozilla.javascript.JavaScriptException;
-import org.mozilla.javascript.NativeIterator;
+import org.mozilla.javascript.ES6Generator;
 import org.mozilla.javascript.interpreterv2.InstructionFormatter;
 import org.mozilla.javascript.interpreterv2.operand.Operand;
 
@@ -24,15 +23,13 @@ public class GeneratorReturn extends Instruction {
         frame.frozen = true;
         value.setResult(cx, frame);
 
-        NativeIterator.StopIteration si =
-                new NativeIterator.StopIteration(
+        // Signal completion with the "return" value; the generator resume call
+        // site converts this into the appropriate completion protocol.
+        frame.generatorState.generatorReturnResult =
+                ES6Generator.GeneratorReturnResult.forValue(
                         (frame.result == DOUBLE_MARK)
                                 ? Double.valueOf(frame.resultDbl)
                                 : frame.result);
-
-        frame.generatorState.returnedException =
-                new JavaScriptException(
-                        si, frame.fnOrScript.getDescriptor().getSourceName(), lineNumber);
         frame.shouldYieldToParent = true;
     }
 

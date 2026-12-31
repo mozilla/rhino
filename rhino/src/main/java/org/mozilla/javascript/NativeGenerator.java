@@ -126,7 +126,20 @@ public final class NativeGenerator extends ScriptableObject {
                 if (locked) throw ScriptRuntime.typeErrorById("msg.already.exec.gen");
                 locked = true;
             }
-            return function.resumeGenerator(cx, scope, operation, savedState, value);
+            Object r = function.resumeGenerator(cx, scope, operation, savedState, value);
+            if (r instanceof ES6Generator.GeneratorReturnResult) {
+                // Older generator consumers expect StopIteration to be thrown
+                // when the generator completes. Build it from the sentinel's own
+                // value: savedState is an OptRuntime.GeneratorState for compiled
+                // generators, but a CallFrame for interpreted ones.
+                Object stopValue = ((ES6Generator.GeneratorReturnResult) r).getValue();
+                Object si =
+                        Undefined.isUndefined(stopValue)
+                                ? NativeIterator.getStopIterationObject(scope)
+                                : new NativeIterator.StopIteration(stopValue);
+                throw new JavaScriptException(si, "", 0);
+            }
+            return r;
         } catch (GeneratorClosedException e) {
             // On closing a generator in the compile path, the generator
             // throws a special exception. This ensures execution of all pending
