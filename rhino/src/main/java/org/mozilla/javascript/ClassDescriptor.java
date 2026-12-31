@@ -795,7 +795,7 @@ public class ClassDescriptor {
         }
     }
 
-    static boolean isBuiltIn(JSCode<?> code) {
+    public static boolean isBuiltIn(JSCode<?> code) {
         return code instanceof BuiltInJSCode;
     }
 
