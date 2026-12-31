@@ -14,6 +14,72 @@ import org.mozilla.javascript.testutils.Utils;
 public class SetMethodsTest {
 
     @Test
+    public void testNegativeSizeThrowsBeforeReadingOtherMethods() {
+        final String script =
+                """
+                const methods = [
+                  'intersection', 'union', 'difference', 'symmetricDifference',
+                  'isSubsetOf', 'isSupersetOf', 'isDisjointFrom'
+                ];
+                methods.every(method => {
+                  const accesses = [];
+                  const other = {
+                    get size() { accesses.push('size'); return -1; },
+                    get has() { accesses.push('has'); return () => false; },
+                    get keys() { accesses.push('keys'); return () => [].values(); }
+                  };
+                  try {
+                    new Set([1])[method](other);
+                  } catch (error) {
+                    return error instanceof RangeError && accesses.join(',') === 'size';
+                  }
+                  return false;
+                });
+                """;
+        Utils.assertWithAllModes_ES6(true, script);
+    }
+
+    @Test
+    public void testSetRecordCoercesSizeBeforeLookingUpMethods() {
+        final String script =
+                """
+                const calls = [];
+                const other = {
+                  get size() {
+                    calls.push('size');
+                    return { valueOf() { calls.push('valueOf'); return 0; } };
+                  },
+                  get has() { calls.push('has'); return 0; },
+                  get keys() { calls.push('keys'); return () => [].values(); }
+                };
+                try {
+                  new Set().union(other);
+                } catch (error) {
+                  calls.push(error.name);
+                }
+                calls.join(',');
+                """;
+        Utils.assertWithAllModes_ES6("size,valueOf,has,TypeError", script);
+    }
+
+    @Test
+    public void testFractionalNegativeSizeTruncatesToZero() {
+        final String script =
+                """
+                const other = {
+                  size: -0.5,
+                  has() { throw new Error('unexpected has call'); },
+                  keys() { throw new Error('unexpected keys call'); }
+                };
+                const empty = new Set();
+                empty.isSubsetOf(other) && empty.isDisjointFrom(other)
+                  && empty.intersection(other).size === 0
+                  && empty.difference(other).size === 0;
+                """;
+        Utils.assertWithAllModes_ES6(true, script);
+    }
+
+    @Test
     public void testIntersectionBasic() {
         final String script =
                 "var set1 = new Set([1, 2, 3]);"
