@@ -1470,6 +1470,64 @@ class SuperTest {
     }
 
     @Nested
+    class NestedLiteral {
+        @Test
+        void protoLiteralBeforeMethod() {
+            String script =
+                    """
+                    var o = { __proto__: { a: 2 }, m() { return super.a; } };
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void literalValueBeforeMethod() {
+            String script =
+                    """
+                    var o = { x: { a: 3 }, m() { return super.a; } };
+                    Object.setPrototypeOf(o, { a: 2 });
+                    o.m();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void literalInArrayBeforeGetter() {
+            String script =
+                    """
+                    var o = { x: [{}], get g() { return super.a; } };
+                    Object.setPrototypeOf(o, { a: 2 });
+                    o.g;""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+
+        @Test
+        void methodsInOuterAndInnerLiteral() {
+            String script =
+                    """
+                    var o = {
+                      inner: { m() { return super.a; } },
+                      m() { return super.a + '|' + this.inner.m(); }
+                    };
+                    Object.setPrototypeOf(o, { a: 'outer' });
+                    Object.setPrototypeOf(o.inner, { a: 'inner' });
+                    o.m();""";
+            Utils.assertWithAllModes_ES6("outer|inner", script);
+        }
+
+        @Test
+        void literalValueBeforeMethodInFunction() {
+            String script =
+                    """
+                    function f() {
+                      var o = { __proto__: { a: 2 }, x: {}, m() { return super.a; } };
+                      return o.m();
+                    }
+                    f();""";
+            Utils.assertWithAllModes_ES6(2, script);
+        }
+    }
+
+    @Nested
     class LocalVariableKey {
         @Test
         void readByNumericLocal() {

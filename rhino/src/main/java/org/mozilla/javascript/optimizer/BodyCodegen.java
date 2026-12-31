@@ -2723,11 +2723,13 @@ class BodyCodegen {
                 "newObject",
                 "(Lorg/mozilla/javascript/VarScope;)Lorg/mozilla/javascript/Scriptable;");
         cfw.add(ByteCode.DUP);
+        int enclosingHomeObjectLocal = savedHomeObjectLocal;
         savedHomeObjectLocal = getNewWordLocal();
         cfw.addAStore(savedHomeObjectLocal);
         cfw.add(ByteCode.DUP);
 
         addLoadProperties(node, child, properties, count);
+        savedHomeObjectLocal = enclosingHomeObjectLocal;
 
         // stack: [store]
         cfw.add(ByteCode.DUP); // stack: [store, store]
