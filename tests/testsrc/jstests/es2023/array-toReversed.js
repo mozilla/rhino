@@ -28,4 +28,22 @@ load("testsrc/assert.js");
     );
 })();
 
+(function toReversedDefinesOwnElement() {
+    var input = [3, 1];
+    var setterCalls = 0;
+    var result;
+    Object.defineProperty(Array.prototype, "0", {
+        configurable: true,
+        set: function () { setterCalls++; }
+    });
+    try {
+        result = input.toReversed();
+    } finally {
+        delete Array.prototype[0];
+    }
+    assertEquals(0, setterCalls);
+    assertEquals(true, Object.prototype.hasOwnProperty.call(result, "0"));
+    assertEquals("1,3", result.toString());
+})();
+
 "success";

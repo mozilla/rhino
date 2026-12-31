@@ -58,4 +58,22 @@ load("testsrc/assert.js");
     );
 })();
 
+(function toSplicedDefinesOwnElement() {
+    var input = [3, 1];
+    var setterCalls = 0;
+    var result;
+    Object.defineProperty(Array.prototype, "0", {
+        configurable: true,
+        set: function () { setterCalls++; }
+    });
+    try {
+        result = input.toSpliced(0, 0, 2);
+    } finally {
+        delete Array.prototype[0];
+    }
+    assertEquals(0, setterCalls);
+    assertEquals(true, Object.prototype.hasOwnProperty.call(result, "0"));
+    assertEquals("2,3,1", result.toString());
+})();
+
 "success";
