@@ -850,6 +850,11 @@ public class ScriptRuntime {
                     radix = 2;
                 }
                 if (radix != -1) {
+                    // BigInteger accepts a sign, but it is not allowed after the prefix
+                    final char firstDigit = s.charAt(start + 2);
+                    if (firstDigit == '+' || firstDigit == '-') {
+                        throw syntaxErrorById("msg.bigint.bad.form");
+                    }
                     try {
                         return new BigInteger(s.substring(start + 2, end + 1), radix);
                     } catch (NumberFormatException ex) {
