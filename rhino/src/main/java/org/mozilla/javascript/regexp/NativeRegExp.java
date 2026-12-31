@@ -212,50 +212,37 @@ public class NativeRegExp extends ScriptableObject {
                         .withAccessor(
                                 PROTO,
                                 "global",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "get global").re.flags & JSREG_GLOB)
-                                                        != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_GLOB),
                                 null,
                                 DONTENUM | READONLY)
                         .withAccessor(
                                 PROTO,
                                 "ignoreCase",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "").re.flags & JSREG_FOLD) != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_FOLD),
                                 null,
                                 DONTENUM | READONLY)
                         .withAccessor(
                                 PROTO,
                                 "multiline",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "").re.flags & JSREG_MULTILINE) != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_MULTILINE),
                                 null,
                                 DONTENUM | READONLY)
                         .withAccessor(
                                 PROTO,
                                 "dotAll",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "").re.flags & JSREG_DOTALL) != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_DOTALL),
                                 null,
                                 DONTENUM | READONLY)
                         .withAccessor(
                                 PROTO,
                                 "sticky",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "").re.flags & JSREG_STICKY) != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_STICKY),
                                 null,
                                 DONTENUM | READONLY)
                         .withAccessor(
                                 PROTO,
                                 "unicode",
-                                (cx, f, nt, s, c, args) ->
-                                        ScriptRuntime.wrapBoolean(
-                                                (realThis(c, "").re.flags & JSREG_UNICODE) != 0),
+                                (cx, f, nt, s, c, args) -> getFlag(c, f, JSREG_UNICODE),
                                 null,
                                 DONTENUM | READONLY)
                         .build();
@@ -266,6 +253,7 @@ public class NativeRegExp extends ScriptableObject {
 
         NativeRegExp proto = NativeRegExpInstantiator.withLanguageVersion(cx.getLanguageVersion());
         proto.re = compileRE(cx, "", null, false);
+        proto.isPrototype = true;
 
         return DESCRIPTOR.buildConstructor(cx, scope, proto, sealed);
     }
@@ -512,19 +500,21 @@ public class NativeRegExp extends ScriptableObject {
         return buf.toString();
     }
 
+    /** The flags in the order of the spec, thisObj can be any object. */
     private static void appendFlags(Scriptable thisObj, StringBuilder buf) {
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "global")))
-            buf.append('g');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "ignoreCase")))
-            buf.append('i');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "multiline")))
-            buf.append('m');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "dotAll")))
-            buf.append('s');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "sticky")))
-            buf.append('y');
-        if (ScriptRuntime.toBoolean(ScriptableObject.getProperty(thisObj, "unicode")))
-            buf.append('u');
+        if (isFlagSet(thisObj, "hasIndices")) buf.append('d');
+        if (isFlagSet(thisObj, "global")) buf.append('g');
+        if (isFlagSet(thisObj, "ignoreCase")) buf.append('i');
+        if (isFlagSet(thisObj, "multiline")) buf.append('m');
+        if (isFlagSet(thisObj, "dotAll")) buf.append('s');
+        if (isFlagSet(thisObj, "unicode")) buf.append('u');
+        if (isFlagSet(thisObj, "unicodeSets")) buf.append('v');
+        if (isFlagSet(thisObj, "sticky")) buf.append('y');
+    }
+
+    private static boolean isFlagSet(Scriptable obj, String name) {
+        Object value = ScriptableObject.getProperty(obj, name);
+        return value != Scriptable.NOT_FOUND && ScriptRuntime.toBoolean(value);
     }
 
     private static RegExpImpl getImpl(Context cx) {
@@ -5128,6 +5118,21 @@ public class NativeRegExp extends ScriptableObject {
         return ScriptRuntime.toLength(ScriptRuntime.getObjectProp(thisObj, "lastIndex", cx));
     }
 
+    /** Implements the getters for the flags. */
+    private static Object getFlag(Object thisObj, JSFunction getter, int flag) {
+        NativeRegExp regExp = realThis(thisObj, getter);
+        if (regExp.isPrototype) {
+            // The spec has a plain object as prototype. There is no flag, but only the prototype
+            // that belongs to the getter is accepted.
+            TopLevel top = getTopLevelScope(getter.getDeclarationScope());
+            if (regExp == TopLevel.getBuiltinPrototype(top, TopLevel.Builtins.RegExp)) {
+                return Undefined.instance;
+            }
+            throw ScriptRuntime.typeErrorById("msg.incompat.call", getter.getFunctionName());
+        }
+        return ScriptRuntime.wrapBoolean((regExp.re.flags & flag) != 0);
+    }
+
     private static NativeRegExp realThis(Object thisObj, JSFunction f) {
         return realThis(thisObj, f.getFunctionName());
     }
@@ -5169,6 +5174,7 @@ public class NativeRegExp extends ScriptableObject {
     }
 
     private RECompiled re;
+    private boolean isPrototype; /* true for RegExp.prototype */
     Object lastIndex = ScriptRuntime.zeroObj; /* index after last match, for //g iterator */
     private int lastIndexAttr = DONTENUM | PERMANENT;
 } // class NativeRegExp
