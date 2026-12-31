@@ -415,6 +415,7 @@ public class ScopeObject extends SlotMapOwner<VarScope> implements VarScope, Ser
         return slot.value == VarScope.UNINITIALIZED;
     }
 
+    @Override
     public boolean initializeBinding(String name, Object value) {
         var slot = getMap().query(name, 0);
         if ((slot.getAttributes() & READONLY) != 0 && slot.value != VarScope.UNINITIALIZED) {

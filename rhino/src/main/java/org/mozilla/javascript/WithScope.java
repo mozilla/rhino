@@ -124,6 +124,7 @@ public class WithScope implements VarScope {
         return false;
     }
 
+    @Override
     public boolean initializeBinding(String name, Object value) {
         Kit.codeBug();
         return true;

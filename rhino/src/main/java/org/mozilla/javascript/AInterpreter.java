@@ -329,6 +329,7 @@ public abstract class AInterpreter<T extends ACallFrame<T, U>, U extends ACompil
             return false;
         }
 
+        @Override
         public boolean initializeBinding(String name, Object value) {
             return true;
         }
