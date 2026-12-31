@@ -311,9 +311,9 @@ public class NativeObject extends ScriptableObject implements Map {
         Scriptable o = ScriptRuntime.toObject(scope, thisObj);
 
         // 2. If IsCallable(getter) is false, throw a TypeError exception.
-        Object getterOrSetter = args.length < 2 ? Undefined.instance : args[1];
-        if (!(getterOrSetter instanceof Callable)) {
-            throw ScriptRuntime.notFunctionError(getterOrSetter);
+        Object arg = args.length < 2 ? Undefined.instance : args[1];
+        if (!(arg instanceof Callable getterOrSetter)) {
+            throw ScriptRuntime.notFunctionError(arg);
         }
 
         // 3. Let desc be PropertyDescriptor { [[Get]]: getter, [[Enumerable]]: true,
@@ -321,10 +321,10 @@ public class NativeObject extends ScriptableObject implements Map {
         var desc =
                 new PropertyDescriptor(
                         Boolean.TRUE,
-                        NOT_FOUND,
+                        null,
                         Boolean.TRUE,
-                        isSetter ? NOT_FOUND : getterOrSetter,
-                        isSetter ? getterOrSetter : NOT_FOUND,
+                        isSetter ? null : getterOrSetter,
+                        isSetter ? getterOrSetter : null,
                         NOT_FOUND);
 
         // 4. Let key be ? ToPropertyKey(P).
@@ -398,8 +398,8 @@ public class NativeObject extends ScriptableObject implements Map {
             if (desc != null) {
                 // i. If IsAccessorDescriptor(desc) is true, return desc.[[Get]] / desc.[[Set]].
                 if (desc.isAccessorDescriptor()) {
-                    Object getterOrSetter = isSetter ? desc.setter : desc.getter;
-                    return getterOrSetter == NOT_FOUND ? Undefined.instance : getterOrSetter;
+                    Callable getterOrSetter = isSetter ? desc.getSetter() : desc.getGetter();
+                    return getterOrSetter == null ? Undefined.instance : getterOrSetter;
                 }
                 // ii. Return undefined.
                 return Undefined.instance;

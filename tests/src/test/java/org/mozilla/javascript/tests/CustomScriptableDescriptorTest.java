@@ -65,15 +65,7 @@ class CustomScriptableDescriptorTest {
         CustomScriptableWithDescriptors obj = new CustomScriptableWithDescriptors();
         obj.put("prop", obj, 42);
         obj.defineOwnProperty(
-                cx,
-                "prop",
-                new PropertyDescriptor(
-                        true,
-                        true,
-                        false,
-                        ScriptableObject.NOT_FOUND,
-                        ScriptableObject.NOT_FOUND,
-                        42));
+                cx, "prop", new PropertyDescriptor(true, true, false, null, null, 42));
 
         Object result =
                 cx.evaluateString(

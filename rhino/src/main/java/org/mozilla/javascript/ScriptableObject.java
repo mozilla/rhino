@@ -1663,18 +1663,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         slot = new StandardSlot<>(k, ix, 0);
                         attributes =
                                 applyDescriptorToAttributeBitset(
-                                        DONTENUM | READONLY | PERMANENT,
-                                        info.enumerable,
-                                        info.writable,
-                                        info.configurable);
+                                        DONTENUM | READONLY | PERMANENT, info);
                     } else {
                         slot = existing;
                         attributes =
-                                applyDescriptorToAttributeBitset(
-                                        existing.getAttributes(),
-                                        info.enumerable,
-                                        info.writable,
-                                        info.configurable);
+                                applyDescriptorToAttributeBitset(existing.getAttributes(), info);
                     }
 
                     slot =
@@ -1721,12 +1714,12 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 }
                 slot = fslot;
             }
-            if (info.getter != NOT_FOUND) {
-                fslot.getter = new AccessorSlot.FunctionGetter(info.getter);
+            if (info.hasGetter()) {
+                fslot.getter = new AccessorSlot.FunctionGetter(info.getGetter());
             }
 
-            if (info.setter != NOT_FOUND) {
-                fslot.setter = new AccessorSlot.FunctionSetter(info.setter);
+            if (info.hasSetter()) {
+                fslot.setter = new AccessorSlot.FunctionSetter(info.getSetter());
             }
             fslot.value = Undefined.instance;
             booleanResult.set(true);
@@ -1936,14 +1929,6 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     }
 
     protected static void checkPropertyDefinition(PropertyDescriptor desc) {
-        Object getter = desc.getter;
-        if (getter != NOT_FOUND && getter != Undefined.instance && !(getter instanceof Callable)) {
-            throw ScriptRuntime.notFunctionError(getter);
-        }
-        Object setter = desc.setter;
-        if (setter != NOT_FOUND && setter != Undefined.instance && !(setter instanceof Callable)) {
-            throw ScriptRuntime.notFunctionError(setter);
-        }
         if (desc.isDataDescriptor() && desc.isAccessorDescriptor()) {
             throw ScriptRuntime.typeErrorById("msg.both.data.and.accessor.desc");
         }
@@ -1987,11 +1972,19 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                     }
                 } else if (isAccessor && current instanceof AccessorSlot) {
                     AccessorSlot accessor = (AccessorSlot) current;
-                    if (!accessor.isSameSetterFunction(info.setter))
+                    if (info.hasSetter()
+                            && !accessor.isSameSetterFunction(
+                                    info.getSetter() == null
+                                            ? Undefined.instance
+                                            : info.getSetter()))
                         throw ScriptRuntime.typeErrorById(
                                 "msg.change.setter.with.configurable.false", id);
 
-                    if (!accessor.isSameGetterFunction(info.getter))
+                    if (info.hasGetter()
+                            && !accessor.isSameGetterFunction(
+                                    info.getGetter() == null
+                                            ? Undefined.instance
+                                            : info.getGetter()))
                         throw ScriptRuntime.typeErrorById(
                                 "msg.change.getter.with.configurable.false", id);
                 } else {
@@ -2060,6 +2053,22 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                     ScriptRuntime.toBoolean(configurable)
                             ? attributes & ~PERMANENT
                             : attributes | PERMANENT;
+        }
+
+        return attributes;
+    }
+
+    protected static int applyDescriptorToAttributeBitset(int attributes, PropertyDescriptor desc) {
+        if (desc.hasEnumerable()) {
+            attributes = desc.enumerable ? attributes & ~DONTENUM : attributes | DONTENUM;
+        }
+
+        if (desc.hasWritable()) {
+            attributes = desc.writable ? attributes & ~READONLY : attributes | READONLY;
+        }
+
+        if (desc.hasConfigurable()) {
+            attributes = desc.configurable ? attributes & ~PERMANENT : attributes | PERMANENT;
         }
 
         return attributes;

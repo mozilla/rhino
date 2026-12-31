@@ -108,18 +108,18 @@ public class ClassDescriptor {
 
         @Override
         void makeProp(Context cx, VarScope scope, ScriptableObject obj) {
-            Object g =
+            Function g =
                     getter == null
-                            ? Scriptable.NOT_FOUND
+                            ? null
                             : new JSFunction(scope, getter, null, Undefined.instance, null);
-            Object s =
+            Function s =
                     setter == null
-                            ? Scriptable.NOT_FOUND
+                            ? null
                             : new JSFunction(scope, setter, null, Undefined.instance, null);
             var desc =
                     new PropertyDescriptor(
                             (attributes & DONTENUM) == 0,
-                            Scriptable.NOT_FOUND,
+                            null,
                             (attributes & PERMANENT) == 0,
                             g,
                             s,

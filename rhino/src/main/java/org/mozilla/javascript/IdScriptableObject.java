@@ -447,8 +447,9 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                 if (start == this) {
                     int id = (info & 0xFFFF);
                     setInstanceIdValue(id, value);
+                    return true;
                 } else {
-                    start.put(name, start, value);
+                    return start.put(name, start, value);
                 }
             }
             return false;
@@ -895,9 +896,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                             setInstanceIdValue(id, value);
                         }
                     }
-                    attr =
-                            applyDescriptorToAttributeBitset(
-                                    attr, desc.enumerable, desc.writable, desc.configurable);
+                    attr = applyDescriptorToAttributeBitset(attr, desc);
                     setAttributes(name, attr);
                     return true;
                 }
@@ -920,9 +919,7 @@ public abstract class IdScriptableObject extends ScriptableObject implements IdF
                             }
                         }
                         prototypeValues.setAttributes(
-                                id,
-                                applyDescriptorToAttributeBitset(
-                                        attr, desc.enumerable, desc.writable, desc.configurable));
+                                id, applyDescriptorToAttributeBitset(attr, desc));
 
                         // Handle the regular slot that was created if this property was previously
                         // replaced

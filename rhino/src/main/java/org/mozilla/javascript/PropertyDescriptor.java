@@ -17,13 +17,30 @@ package org.mozilla.javascript;
  *     Property Descriptor Specification Type</a>
  */
 public final class PropertyDescriptor {
-    public Object enumerable = ScriptableObject.NOT_FOUND;
-    public Object writable = ScriptableObject.NOT_FOUND;
-    public Object configurable = ScriptableObject.NOT_FOUND;
-    public Object getter = ScriptableObject.NOT_FOUND;
-    public Object setter = ScriptableObject.NOT_FOUND;
+    public Boolean enumerable = null;
+    public Boolean writable = null;
+    public Boolean configurable = null;
+    private Callable getter = null;
+    private Callable setter = null;
+    // A getter or setter may be present but undefined, which is represented by null
+    private boolean hasGetter;
+    private boolean hasSetter;
     public Object value = ScriptableObject.NOT_FOUND;
     boolean accessorDescriptor;
+
+    private static Boolean asBoolean(Object value) {
+        return value == Scriptable.NOT_FOUND ? null : ScriptRuntime.toBoolean(value);
+    }
+
+    private static Callable asCallable(Object value) {
+        if (value == Scriptable.NOT_FOUND || value == Undefined.instance) {
+            return null;
+        } else if (value instanceof Callable f) {
+            return f;
+        } else {
+            throw ScriptRuntime.notFunctionError(value);
+        }
+    }
 
     /**
      * Create a property descriptor from a JavaScript descriptor object.
@@ -34,14 +51,17 @@ public final class PropertyDescriptor {
      * @param desc the descriptor object
      */
     public PropertyDescriptor(ScriptableObject desc) {
-        enumerable = ScriptableObject.getProperty(desc, "enumerable");
-        writable = ScriptableObject.getProperty(desc, "writable");
-        configurable = ScriptableObject.getProperty(desc, "configurable");
-        getter = ScriptableObject.getProperty(desc, "get");
-        setter = ScriptableObject.getProperty(desc, "set");
+        enumerable = asBoolean(ScriptableObject.getProperty(desc, "enumerable"));
+        writable = asBoolean(ScriptableObject.getProperty(desc, "writable"));
+        configurable = asBoolean(ScriptableObject.getProperty(desc, "configurable"));
+        Object get = ScriptableObject.getProperty(desc, "get");
+        getter = asCallable(get);
+        hasGetter = get != Scriptable.NOT_FOUND;
+        Object set = ScriptableObject.getProperty(desc, "set");
+        setter = asCallable(set);
+        hasSetter = set != Scriptable.NOT_FOUND;
         value = ScriptableObject.getProperty(desc, "value");
-        accessorDescriptor =
-                getter != ScriptableObject.NOT_FOUND || setter != ScriptableObject.NOT_FOUND;
+        accessorDescriptor = hasGetter || hasSetter;
     }
 
     /**
@@ -57,8 +77,6 @@ public final class PropertyDescriptor {
         this.enumerable = enumerable;
         this.writable = writable;
         this.configurable = configurable;
-        this.getter = ScriptableObject.NOT_FOUND;
-        this.setter = ScriptableObject.NOT_FOUND;
         this.value = value;
         accessorDescriptor = false;
     }
@@ -66,7 +84,7 @@ public final class PropertyDescriptor {
     /**
      * Create a property descriptor with explicit attribute objects.
      *
-     * <p>Attributes can be either Boolean objects or NOT_FOUND to indicate absence.
+     * <p>A null attribute, getter or setter is absent, as is a value of NOT_FOUND.
      *
      * @param enumerable the enumerable attribute
      * @param writable the writable attribute
@@ -76,20 +94,21 @@ public final class PropertyDescriptor {
      * @param value the property value
      */
     public PropertyDescriptor(
-            Object enumerable,
-            Object writable,
-            Object configurable,
-            Object getter,
-            Object setter,
+            Boolean enumerable,
+            Boolean writable,
+            Boolean configurable,
+            Callable getter,
+            Callable setter,
             Object value) {
         this.enumerable = enumerable;
         this.writable = writable;
         this.configurable = configurable;
         this.getter = getter;
         this.setter = setter;
+        this.hasGetter = getter != null;
+        this.hasSetter = setter != null;
         this.value = value;
-        accessorDescriptor =
-                getter != ScriptableObject.NOT_FOUND || setter != ScriptableObject.NOT_FOUND;
+        accessorDescriptor = hasGetter || hasSetter;
     }
 
     /**
@@ -119,8 +138,12 @@ public final class PropertyDescriptor {
         ScriptRuntime.setBuiltinProtoAndParent(desc, scope, TopLevel.Builtins.Object);
         if (hasValue()) desc.defineProperty("value", value, ScriptableObject.EMPTY);
         if (hasWritable()) desc.defineProperty("writable", writable, ScriptableObject.EMPTY);
-        if (hasGetter()) desc.defineProperty("get", getter, ScriptableObject.EMPTY);
-        if (hasSetter()) desc.defineProperty("set", setter, ScriptableObject.EMPTY);
+        if (hasGetter())
+            desc.defineProperty(
+                    "get", getter == null ? Undefined.instance : getter, ScriptableObject.EMPTY);
+        if (hasSetter())
+            desc.defineProperty(
+                    "set", setter == null ? Undefined.instance : setter, ScriptableObject.EMPTY);
         if (hasEnumerable()) desc.defineProperty("enumerable", enumerable, ScriptableObject.EMPTY);
         if (hasConfigurable())
             desc.defineProperty("configurable", configurable, ScriptableObject.EMPTY);
@@ -136,7 +159,7 @@ public final class PropertyDescriptor {
     }
 
     public boolean hasWritable() {
-        return writable != ScriptableObject.NOT_FOUND;
+        return writable != null;
     }
 
     public boolean isEnumerable() {
@@ -148,7 +171,7 @@ public final class PropertyDescriptor {
     }
 
     public boolean hasEnumerable() {
-        return enumerable != ScriptableObject.NOT_FOUND;
+        return enumerable != null;
     }
 
     public boolean isConfigurable() {
@@ -160,7 +183,7 @@ public final class PropertyDescriptor {
     }
 
     public boolean hasConfigurable() {
-        return configurable != ScriptableObject.NOT_FOUND;
+        return configurable != null;
     }
 
     public boolean hasValue() {
@@ -168,11 +191,35 @@ public final class PropertyDescriptor {
     }
 
     public boolean hasGetter() {
-        return getter != ScriptableObject.NOT_FOUND;
+        return hasGetter;
     }
 
     public boolean hasSetter() {
-        return setter != ScriptableObject.NOT_FOUND;
+        return hasSetter;
+    }
+
+    /** Returns the getter, or null if it is absent or undefined. */
+    public Callable getGetter() {
+        return getter;
+    }
+
+    /** Returns the setter, or null if it is absent or undefined. */
+    public Callable getSetter() {
+        return setter;
+    }
+
+    /** Sets the getter as present, with null meaning undefined. */
+    public void setGetter(Callable getter) {
+        this.getter = getter;
+        hasGetter = true;
+        accessorDescriptor = true;
+    }
+
+    /** Sets the setter as present, with null meaning undefined. */
+    public void setSetter(Callable setter) {
+        this.setter = setter;
+        hasSetter = true;
+        accessorDescriptor = true;
     }
 
     public boolean isDataDescriptor() {

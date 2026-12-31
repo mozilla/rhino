@@ -651,10 +651,10 @@ public class AbstractEcmaObjectOperations {
             }
         } else {
             if (current.isConfigurable(false)) {
-                if (desc.hasSetter() && !Objects.equals(desc.setter, current.setter)) {
+                if (desc.hasSetter() && !Objects.equals(desc.getSetter(), current.getSetter())) {
                     return false;
                 }
-                if (desc.hasGetter() && !Objects.equals(desc.getter, current.getter)) {
+                if (desc.hasGetter() && !Objects.equals(desc.getGetter(), current.getGetter())) {
                     return false;
                 }
                 return true;
@@ -801,8 +801,7 @@ public class AbstractEcmaObjectOperations {
                     return false;
                 }
                 PropertyDescriptor valueDesc =
-                        new PropertyDescriptor(
-                                NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND, v);
+                        new PropertyDescriptor(null, null, null, null, null, v);
                 return receiverObj.defineOwnProperty(cx, p, valueDesc);
             }
 
@@ -811,11 +810,11 @@ public class AbstractEcmaObjectOperations {
             return true;
         }
 
-        Object setter = ownDesc.setter;
-        if (setter == null || setter == NOT_FOUND || Undefined.isUndefined(setter)) {
+        Callable setter = ownDesc.getSetter();
+        if (setter == null) {
             return false;
         }
-        ((Function) setter).call(cx, s, receiver, new Object[] {v});
+        setter.call(cx, s, receiver, new Object[] {v});
         return true;
     }
 }

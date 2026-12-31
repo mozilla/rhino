@@ -145,12 +145,13 @@ public class ArrayDeletePropertyOrThrowTest {
     public void lengthShrinkSparse() {
         assertBothStrictness(
                 "1 true false",
-                "var a = [];\n"
-                        + "a[0] = 1;\n"
-                        + "nc(a, 0);\n"
-                        + "a[10000] = 2;\n"
-                        + "t(function () { a.length = 0; });\n"
-                        + "[a.length, a.hasOwnProperty(0), a.hasOwnProperty(10000)].join(' ')");
+                """
+                    var a = [];
+                    a[0] = 1;
+                    nc(a, 0);
+                    a[10000] = 2;
+                    t(function () { a.length = 0; });
+                    [a.length, a.hasOwnProperty(0), a.hasOwnProperty(10000)].join(' ')""");
     }
 
     @Test

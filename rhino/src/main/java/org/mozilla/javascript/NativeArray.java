@@ -484,7 +484,7 @@ public class NativeArray extends ScriptableObject implements List {
     }
 
     private PropertyDescriptor defaultIndexPropertyDescriptor(Object value) {
-        return new PropertyDescriptor(true, true, true, NOT_FOUND, NOT_FOUND, value);
+        return new PropertyDescriptor(true, true, true, null, null, value);
     }
 
     @Override
@@ -643,7 +643,7 @@ public class NativeArray extends ScriptableObject implements List {
         long newLength = checkLength(value);
         info.value = (double) newLength;
 
-        Object writable = info.writable;
+        Boolean writable = info.writable;
         // 10.2.4.2 9 is true by definition
 
         try (var map = builtIn.startCompoundOp(true)) {
@@ -658,8 +658,8 @@ public class NativeArray extends ScriptableObject implements List {
                 throw ScriptRuntime.typeErrorById("msg.change.value.with.writable.false", id);
             }
             boolean newWritable = true;
-            if (writable != NOT_FOUND) {
-                newWritable = isTrue(writable);
+            if (writable != null) {
+                newWritable = writable;
                 info.writable = true;
             }
 

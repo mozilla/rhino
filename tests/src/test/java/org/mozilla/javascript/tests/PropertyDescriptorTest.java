@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.mozilla.javascript.Callable;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.PropertyDescriptor;
@@ -38,16 +39,25 @@ class PropertyDescriptorTest {
 
     @Test
     void testAccessorDescriptor() {
-        Object getter = new Object();
-        Object setter = new Object();
+        Callable getter =
+                new Callable() {
+                    @Override
+                    public Object call(Context cx, VarScope scope, Object thisObj, Object[] args) {
+                        // TODO Auto-generated method stub
+                        return null;
+                    }
+                };
+        Callable setter =
+                new Callable() {
+                    @Override
+                    public Object call(Context cx, VarScope scope, Object thisObj, Object[] args) {
+                        // TODO Auto-generated method stub
+                        return null;
+                    }
+                };
         PropertyDescriptor desc =
                 new PropertyDescriptor(
-                        true,
-                        ScriptableObject.NOT_FOUND,
-                        true,
-                        getter,
-                        setter,
-                        ScriptableObject.NOT_FOUND);
+                        true, null, true, getter, setter, ScriptableObject.NOT_FOUND);
 
         assertTrue(desc.isEnumerable());
         assertFalse(desc.hasWritable());
@@ -60,13 +70,7 @@ class PropertyDescriptorTest {
     @Test
     void testGenericDescriptor() {
         PropertyDescriptor desc =
-                new PropertyDescriptor(
-                        true,
-                        ScriptableObject.NOT_FOUND,
-                        false,
-                        ScriptableObject.NOT_FOUND,
-                        ScriptableObject.NOT_FOUND,
-                        ScriptableObject.NOT_FOUND);
+                new PropertyDescriptor(true, null, false, null, null, ScriptableObject.NOT_FOUND);
 
         assertTrue(desc.isGenericDescriptor());
         assertFalse(desc.isDataDescriptor());

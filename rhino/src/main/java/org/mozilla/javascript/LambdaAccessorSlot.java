@@ -93,13 +93,13 @@ public class LambdaAccessorSlot extends StandardSlot<Scriptable> {
         }
 
         if (getterFunction != null) {
-            desc.getter = this.getterFunction;
+            desc.setGetter(this.getterFunction);
         }
 
         if (setterFunction != null) {
-            desc.setter = this.setterFunction;
+            desc.setSetter(this.setterFunction);
         } else if (es6) {
-            desc.setter = Undefined.instance;
+            desc.setSetter(null);
         }
 
         if (es6) {

@@ -306,7 +306,7 @@ public class BaseFunction extends ScriptableObject implements Function {
 
     static PropertyDescriptor createThrowingProp(Context cx, VarScope scope, ScriptableObject obj) {
         var thrower = ScriptRuntime.typeErrorThrower(scope);
-        return new PropertyDescriptor(false, NOT_FOUND, true, thrower, thrower, null);
+        return new PropertyDescriptor(false, null, true, thrower, thrower, null);
     }
 
     protected final boolean defaultHas(String name) {

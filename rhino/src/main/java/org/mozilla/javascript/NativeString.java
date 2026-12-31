@@ -557,7 +557,7 @@ final class NativeString extends ScriptableObject {
     }
 
     private PropertyDescriptor defaultIndexPropertyDescriptor(Object value) {
-        return new PropertyDescriptor(true, false, false, NOT_FOUND, NOT_FOUND, value);
+        return new PropertyDescriptor(true, false, false, null, null, value);
     }
 
     /*

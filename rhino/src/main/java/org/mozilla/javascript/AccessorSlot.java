@@ -67,13 +67,13 @@ public class AccessorSlot extends StandardSlot<Scriptable> {
         String fName = getName() == null ? "f" : getName().toString();
         if (getter != null) {
             Function f = getter.asGetterFunction(fName, scope);
-            desc.getter = f == null ? Undefined.instance : f;
+            desc.setGetter(f);
         }
         if (setter != null) {
             Function f = setter.asSetterFunction(fName, scope);
-            desc.setter = f == null ? Undefined.instance : f;
+            desc.setSetter(f);
         } else if (es6) {
-            desc.setter = Undefined.instance;
+            desc.setSetter(null);
         }
 
         if (es6) {

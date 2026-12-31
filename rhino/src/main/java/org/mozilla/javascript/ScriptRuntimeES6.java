@@ -37,7 +37,7 @@ public class ScriptRuntimeES6 {
             Context cx, VarScope scope, ScriptableObject constructor) {
         return new PropertyDescriptor(
                 false,
-                ScriptableObject.NOT_FOUND,
+                null,
                 true,
                 new LambdaFunction(
                         scope,
@@ -45,7 +45,7 @@ public class ScriptRuntimeES6 {
                         0,
                         (Context lcx, VarScope lscope, Object thisObj, Object[] args) -> thisObj,
                         false),
-                ScriptableObject.NOT_FOUND,
+                null,
                 ScriptableObject.NOT_FOUND);
     }
 

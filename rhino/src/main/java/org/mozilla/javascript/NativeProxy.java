@@ -490,7 +490,7 @@ public class NativeProxy extends ScriptableObject {
                             "proxy get has to return the same value as the plain call");
                 }
             }
-            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+            if (targetDesc.isAccessorDescriptor() && targetDesc.getGetter() == null) {
                 if (!Undefined.isUndefined(trapResult)) {
                     throw ScriptRuntime.typeError(
                             "proxy get has to return the same value as the plain call");
@@ -552,7 +552,7 @@ public class NativeProxy extends ScriptableObject {
                             "proxy get has to return the same value as the plain call");
                 }
             }
-            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+            if (targetDesc.isAccessorDescriptor() && targetDesc.getGetter() == null) {
                 if (!Undefined.isUndefined(trapResult)) {
                     throw ScriptRuntime.typeError(
                             "proxy get has to return the same value as the plain call");
@@ -612,7 +612,7 @@ public class NativeProxy extends ScriptableObject {
                             "proxy get has to return the same value as the plain call");
                 }
             }
-            if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.getter)) {
+            if (targetDesc.isAccessorDescriptor() && targetDesc.getGetter() == null) {
                 if (!Undefined.isUndefined(trapResult)) {
                     throw ScriptRuntime.typeError(
                             "proxy get has to return the same value as the plain call");
@@ -671,11 +671,11 @@ public class NativeProxy extends ScriptableObject {
                                 "proxy set has to use the same value as the plain call");
                     }
                 }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.setter)) {
+                if (targetDesc.isAccessorDescriptor() && targetDesc.getSetter() == null) {
                     throw ScriptRuntime.typeError("proxy set has to be available");
                 }
             }
-            return false;
+            return true;
         }
 
         if (start == this) {
@@ -736,7 +736,7 @@ public class NativeProxy extends ScriptableObject {
                                 "proxy set has to use the same value as the plain call");
                     }
                 }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.setter)) {
+                if (targetDesc.isAccessorDescriptor() && targetDesc.getSetter() == null) {
                     throw ScriptRuntime.typeError("proxy set has to be available");
                 }
             }
@@ -797,7 +797,7 @@ public class NativeProxy extends ScriptableObject {
                                 "proxy set has to use the same value as the plain call");
                     }
                 }
-                if (targetDesc.isAccessorDescriptor() && Undefined.isUndefined(targetDesc.setter)) {
+                if (targetDesc.isAccessorDescriptor() && targetDesc.getSetter() == null) {
                     throw ScriptRuntime.typeError("proxy set has to be available");
                 }
             }
