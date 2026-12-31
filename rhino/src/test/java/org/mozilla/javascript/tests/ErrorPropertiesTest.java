@@ -27,11 +27,10 @@ public class ErrorPropertiesTest {
 
     private void testScriptStackTrace(
             final String script, final String expectedStackTrace, final boolean interpreted) {
-        try {
-            Utils.executeScript(script, interpreted);
-        } catch (final RhinoException e) {
-            Assertions.assertEquals(expectedStackTrace, e.getScriptStackTrace());
-        }
+        final RhinoException e =
+                Assertions.assertThrows(
+                        RhinoException.class, () -> Utils.executeScript(script, interpreted));
+        Assertions.assertEquals(expectedStackTrace, e.getScriptStackTrace());
     }
 
     @Test
