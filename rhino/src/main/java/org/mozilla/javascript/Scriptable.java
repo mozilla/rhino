@@ -260,7 +260,7 @@ public interface Scriptable extends PropHolder<Scriptable> {
             return false;
         }
         if (!desc.hasValue()) {
-            return true;
+            return false;
         }
         if (key instanceof String) {
             return put((String) key, this, desc.value);

@@ -731,7 +731,7 @@ public class NativeObject extends ScriptableObject implements Map {
             return arg;
         }
 
-        ScriptableObject obj = ensureScriptableObject(arg);
+        Scriptable obj = ensureScriptable(arg);
         if (!obj.preventExtensions()) {
             throw ScriptRuntime.typeError("Object.preventExtensions is not allowed");
         }
@@ -746,6 +746,10 @@ public class NativeObject extends ScriptableObject implements Map {
         Scriptable props = Context.toObject(propsObj, s);
         if (obj instanceof ScriptableObject) {
             if (!((ScriptableObject) obj).defineOwnProperties(cx, ensureScriptableObject(props))) {
+                throw ScriptRuntime.typeErrorById("msg.props.redefinition.failed");
+            }
+        } else {
+            if (!ScriptableObject.defineOwnProperties(cx, obj, ensureScriptableObject(props))) {
                 throw ScriptRuntime.typeErrorById("msg.props.redefinition.failed");
             }
         }

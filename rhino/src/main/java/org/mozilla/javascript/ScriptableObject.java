@@ -1511,6 +1511,10 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @param props a map of property ids to property descriptors
      */
     public boolean defineOwnProperties(Context cx, ScriptableObject props) {
+        return defineOwnProperties(cx, this, props);
+    }
+
+    public static boolean defineOwnProperties(Context cx, Scriptable obj, ScriptableObject props) {
         if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(props)) {
             // ObjectDefineProperties: [[GetOwnProperty]], [[Get]] and ToPropertyDescriptor key by
             // key; the properties are defined after all descriptors are read
@@ -1528,7 +1532,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         descs.add(desc);
                     });
             for (int i = 0; i < keys.size(); i++) {
-                if (!defineOwnProperty(cx, keys.get(i), descs.get(i))) {
+                if (!obj.defineOwnProperty(cx, keys.get(i), descs.get(i))) {
                     return false;
                 }
             }
@@ -1546,7 +1550,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             descs[i] = desc;
         }
         for (int i = 0, len = ids.length; i < len; ++i) {
-            if (!defineOwnProperty(cx, ids[i], descs[i])) {
+            if (!obj.defineOwnProperty(cx, ids[i], descs[i])) {
                 return false;
             }
         }
