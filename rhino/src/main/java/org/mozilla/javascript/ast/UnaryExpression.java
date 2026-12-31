@@ -43,10 +43,8 @@ public class UnaryExpression extends AstNode {
      */
     public UnaryExpression(int operator, int operatorPosition, AstNode operand) {
         assertNotNull(operand);
-        int beg = operand.getPosition();
-        // JavaScript only has ++ and -- postfix operators, so length is 2
         int end = operand.getPosition() + operand.getLength();
-        setBounds(beg, end);
+        setBounds(operatorPosition, end);
         setOperator(operator);
         setOperand(operand);
     }
