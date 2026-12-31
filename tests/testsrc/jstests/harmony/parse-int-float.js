@@ -58,6 +58,16 @@ assertEquals(0.1, parseFloat('0.1aaa'));
 assertEquals(0, parseFloat('0aaa'));
 assertEquals(0, parseFloat('0x12'));
 assertEquals(77, parseFloat('077'));
+assertEquals(100, parseFloat('1e2.3'));
+assertEquals(1, parseFloat('1e.5'));
+assertEquals(2, parseFloat('2e+.5'));
+assertEquals(-3, parseFloat('-3E-.2'));
+assertEquals(0.01, parseFloat('1e-2.0'));
+assertEquals(2000, parseFloat('2E3.0'));
+assertEquals(100, parseFloat('1e2.'));
+assertEquals(1200, parseFloat('1.2e3.4'));
+assertEquals(100, parseFloat('1e2x'));
+assertEquals(100, Number.parseFloat('1e2.3'));
 
 assertEquals(Infinity, parseInt('1000000000000000000000000000000000000000000000'
     + '000000000000000000000000000000000000000000000000000000000000000000000000'
