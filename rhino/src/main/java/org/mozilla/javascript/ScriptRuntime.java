@@ -768,6 +768,18 @@ public class ScriptRuntime {
         }
     }
 
+    /**
+     * Convert the value to a BigInt as the ToBigInt operation in the specification does. Unlike
+     * {@link #toBigInt(Object)}, this throws a TypeError for numbers.
+     */
+    public static BigInteger toBigIntStrict(Object val) {
+        val = toPrimitive(val, NumberClass);
+        if (val instanceof Number && !(val instanceof BigInteger)) {
+            throw typeErrorById("msg.cant.convert.to.bigint", toString(val));
+        }
+        return toBigInt(val);
+    }
+
     /** Convert the value to a BigInt. */
     public static BigInteger toBigInt(Object val) {
         val = toPrimitive(val, NumberClass);

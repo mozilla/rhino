@@ -3,6 +3,7 @@ package org.mozilla.javascript.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
@@ -50,5 +51,12 @@ public class ScriptRuntimeTest {
         assertEquals(10, ScriptRuntime.clamp(20, 0, 10));
         assertEquals(0, ScriptRuntime.clamp(0, 0, 10));
         assertEquals(0, ScriptRuntime.clamp(-10, 0, 10));
+    }
+
+    @Test
+    public void toBigIntAcceptsNumbers() {
+        assertEquals(BigInteger.valueOf(5), ScriptRuntime.toBigInt(5));
+        assertEquals(BigInteger.valueOf(5), ScriptRuntime.toBigInt(5.0));
+        assertEquals(BigInteger.valueOf(5), ScriptRuntime.toBigInt(5L));
     }
 }

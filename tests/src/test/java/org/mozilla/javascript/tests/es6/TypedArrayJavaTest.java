@@ -17,7 +17,7 @@ public class TypedArrayJavaTest {
      */
     @Test
     public void subarrayWithoutParams() throws Exception {
-        String script = "var ta = new §§type§§([1, 2]);\n" + "'' + ta.subarray();";
+        String script = "var ta = new §§type§§(['1', '2']);\n" + "'' + ta.subarray();";
 
         allTypes(script, "1,2");
     }
@@ -96,7 +96,7 @@ public class TypedArrayJavaTest {
     private static void subarrayFromSubarray(int from, int to, int from2, int to2, String expected)
             throws Exception {
         String script =
-                "var arr = new §§type§§([1, 2, 3, 4, 5, 6, 7]);\n"
+                "var arr = new §§type§§([...'1234567']);\n"
                         + "var sub1 = arr.subarray("
                         + from
                         + (Integer.MIN_VALUE != to ? (", " + to) : "")
@@ -110,6 +110,7 @@ public class TypedArrayJavaTest {
         allTypes(script, expected);
     }
 
+    // Strings are used as elements, because they convert to both numbers and BigInts.
     private static void allTypes(String script, String expected) throws Exception {
         String[] allNativeTypes = {
             "BigInt64Array",
