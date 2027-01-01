@@ -175,6 +175,19 @@ public class NativeRegExpTest {
         assertExec("null", "(?<!a)b", "ab");
     }
 
+    @Test
+    public void namedReplacementWithIndexKey() {
+        String script =
+                "var re = /a/;"
+                        + "re.exec = function () {"
+                        + "  var m = ['a']; m.index = 0;"
+                        + "  m.groups = {0: 'A', 12: 'B', '01': 'C', b: 'D'};"
+                        + "  return m;"
+                        + "};"
+                        + "'a'.replace(re, '$<0>|$<12>|$<01>|$<b>|$<x>')";
+        Utils.assertWithAllModes_ES6("A|B|C|D|", script);
+    }
+
     private static void assertExec(String expected, String regExp, String input) {
         String script =
                 "var m = /" + regExp + "/.exec('" + input + "'); m ? m.index + ':' + m[0] : 'null'";
