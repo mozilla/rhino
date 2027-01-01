@@ -6,9 +6,39 @@ dependencies {
     implementation project(':rhino')
     implementation project(':rhino-tools')
     implementation project(':rhino-xml')
+
+    testImplementation project(':testutils')
 }
 
 tasks.withType(Javadoc) {
     failOnError = false
     options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+
+// "Run" tasks for the example programs: each task runs the "main" method of
+// the class it is named after. Arguments can be passed with --args, e.g.:
+//   ./gradlew :examples:runRunScript --args="1 + 2"
+//   ./gradlew :examples:runFetch --args="https://example.com"
+def exampleMainClasses = [
+    'runControl'      : 'Control',
+    'runCounterTest'  : 'CounterTest',
+    'runDynamicScopes': 'DynamicScopes',
+    'runFetch'        : 'Fetch',
+    'runRunScript'    : 'RunScript',
+    'runRunScript2'   : 'RunScript2',
+    'runRunScript3'   : 'RunScript3',
+    'runRunScript4'   : 'RunScript4',
+    'runShell'        : 'Shell',
+]
+
+exampleMainClasses.each { taskName, mainClassName ->
+    tasks.register(taskName, JavaExec) {
+        mainClass = mainClassName
+        classpath = sourceSets.main.runtimeClasspath
+    }
+}
+
+// The example shell reads from standard input in interactive mode.
+tasks.named('runShell', JavaExec) {
+    standardInput = System.in
 }
