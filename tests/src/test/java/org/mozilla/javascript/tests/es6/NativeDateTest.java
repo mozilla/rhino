@@ -601,6 +601,15 @@ public class NativeDateTest {
     }
 
     @Test
+    public void setterPreservesArgumentSideEffectsOnInvalidDate() {
+        Utils.assertWithAllModes(
+                "NaN,42",
+                "var d = new Date(NaN);"
+                        + "var minutes = { valueOf: function() { d.setTime(42); return 1; } };"
+                        + "[d.setUTCHours(NaN, minutes), d.getTime()].join(',');");
+    }
+
+    @Test
     public void parseLegacyMonthOutOfRange() {
         // 20 is not a valid month in month/day/year order (issue #2411)
         // Previously it used to roll over and give a number - needs NaN now.

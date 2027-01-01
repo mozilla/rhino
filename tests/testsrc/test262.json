@@ -306,18 +306,6 @@
         "built-ins/Date": {
             "tests": {
                 "parse/year-zero.js": {},
-                "prototype/setDate/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setHours/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setMilliseconds/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setMinutes/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setMonth/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setSeconds/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCDate/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCHours/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCMilliseconds/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCMinutes/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCMonth/date-value-read-before-tonumber-when-date-is-invalid.js": {},
-                "prototype/setUTCSeconds/date-value-read-before-tonumber-when-date-is-invalid.js": {},
                 "prototype/Symbol.toPrimitive/prop-desc.js": {},
                 "prototype/Symbol.toPrimitive/this-val-non-obj.js": {},
                 "prototype/toJSON/invoke-result.js": {},

@@ -534,124 +534,97 @@ final class NativeDate extends ScriptableObject {
         return ScriptRuntime.wrapNumber(t);
     }
 
+    private Number setIfDateWasValid(double previousTime, double newTime) {
+        // Converting the arguments can change this Date. If its original time was NaN,
+        // return NaN without overwriting changes made during conversion.
+        if (!Double.isNaN(previousTime)) {
+            date = newTime;
+        }
+        return ScriptRuntime.wrapNumber(newTime);
+    }
+
     private static Object js_setMilliseconds(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setMilliseconds);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setMilliseconds));
     }
 
     private static Object js_setUTCMilliseconds(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setUTCMilliseconds);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setUTCMilliseconds));
     }
 
     private static Object js_setSeconds(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setSeconds);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setSeconds));
     }
 
     private static Object js_setUTCSeconds(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setUTCSeconds);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setUTCSeconds));
     }
 
     private static Object js_setMinutes(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setMinutes);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setMinutes));
     }
 
     private static Object js_setUTCMinutes(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setUTCMinutes);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setUTCMinutes));
     }
 
     private static Object js_setHours(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setHours);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setHours));
     }
 
     private static Object js_setUTCHours(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeTime(cx, t, args, Id_setUTCHours);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeTime(cx, t, args, Id_setUTCHours));
     }
 
     private static Object js_setDate(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeDate(cx, t, args, Id_setDate);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeDate(cx, t, args, Id_setDate));
     }
 
     private static Object js_setUTCDate(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeDate(cx, t, args, Id_setUTCDate);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeDate(cx, t, args, Id_setUTCDate));
     }
 
     private static Object js_setMonth(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeDate(cx, t, args, Id_setMonth);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeDate(cx, t, args, Id_setMonth));
     }
 
     private static Object js_setUTCMonth(
             Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         var realThis = realThis(thisObj);
         double t = realThis.date;
-
-        t = makeDate(cx, t, args, Id_setUTCMonth);
-        realThis.date = t;
-        return ScriptRuntime.wrapNumber(t);
+        return realThis.setIfDateWasValid(t, makeDate(cx, t, args, Id_setUTCMonth));
     }
 
     private static Object js_setFullYear(
