@@ -94,6 +94,22 @@ public class BigIntTest {
     }
 
     @Test
+    public void signInString() {
+        Utils.assertWithAllModes_ES6("-1", "BigInt('-1').toString()");
+        Utils.assertWithAllModes_ES6("1", "BigInt('+1').toString()");
+        Utils.assertWithAllModes_ES6("31", "BigInt(' 0x1F ').toString()");
+
+        String[] invalid = {
+            "0x-1", "0x+1", "0X-1", "0o-7", "0O+7", "0b-1", "0B+1", " 0x-1 ", "0x-", "-0x1", "+0b1"
+        };
+        for (String value : invalid) {
+            Utils.assertWithAllModes_ES6(
+                    "SyntaxError", "try { BigInt('" + value + "') } catch (e) { e.name }");
+            Utils.assertWithAllModes_ES6(false, "-1n == '" + value + "'");
+        }
+    }
+
+    @Test
     public void manyBigIntLiteral() {
         // We want to ensure we use all the icode, so we need to have a bigint literal that doesn't
         // fit in an ushort
