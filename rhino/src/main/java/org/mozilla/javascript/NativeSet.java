@@ -253,8 +253,9 @@ public class NativeSet extends ScriptableObject {
     private Object js_intersection(Context cx, VarScope scope, Object[] args) {
         Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
 
-        NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
+        NativeSet result = new NativeSet();
         result.instanceOfSet = true;
+        ScriptRuntime.setBuiltinProtoAndParent(result, scope, TopLevel.Builtins.Set);
 
         // ES2025: GetSetRecord requires size, has, and keys properties
         Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
@@ -340,8 +341,9 @@ public class NativeSet extends ScriptableObject {
     private Object js_union(Context cx, VarScope scope, Object[] args) {
         Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
 
-        NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
+        NativeSet result = new NativeSet();
         result.instanceOfSet = true;
+        ScriptRuntime.setBuiltinProtoAndParent(result, scope, TopLevel.Builtins.Set);
 
         // Add all elements from this set
         for (Hashtable.Entry entry : entries) {
@@ -396,8 +398,9 @@ public class NativeSet extends ScriptableObject {
     private Object js_difference(Context cx, VarScope scope, Object[] args) {
         Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
 
-        NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
+        NativeSet result = new NativeSet();
         result.instanceOfSet = true;
+        ScriptRuntime.setBuiltinProtoAndParent(result, scope, TopLevel.Builtins.Set);
 
         // ES2025: GetSetRecord requires size, has, and keys properties
         Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);
@@ -496,8 +499,9 @@ public class NativeSet extends ScriptableObject {
     private Object js_symmetricDifference(Context cx, VarScope scope, Object[] args) {
         Object otherObj = args.length > 0 ? args[0] : Undefined.instance;
 
-        NativeSet result = (NativeSet) cx.newObject(scope, CLASS_NAME);
+        NativeSet result = new NativeSet();
         result.instanceOfSet = true;
+        ScriptRuntime.setBuiltinProtoAndParent(result, scope, TopLevel.Builtins.Set);
 
         // ES2025: GetSetRecord requires size, has, and keys properties
         Scriptable scriptable = ScriptableObject.ensureScriptable(otherObj);

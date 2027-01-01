@@ -213,6 +213,16 @@ final class NativeError extends ScriptableObject {
         return toString instanceof String ? (String) toString : super.toString();
     }
 
+    static NativeError makeAggregateError(VarScope scope, Scriptable errorsArray) {
+        NativeError obj = new NativeError();
+        TopLevel top = ScriptableObject.getTopLevelScope(scope);
+        obj.setParentScope(scope);
+        obj.setPrototype(TopLevel.getBuiltinPrototype(top, TopLevel.NativeErrors.AggregateError));
+        obj.defineProperty("errors", errorsArray, DONTENUM);
+        obj.setStackProvider(new EvaluatorException(""));
+        return obj;
+    }
+
     public void setStackProvider(RhinoException re) {
         // We go some extra miles to make sure the stack property is only
         // generated on demand, is cached after the first access, and is
@@ -271,10 +281,7 @@ final class NativeError extends ScriptableObject {
 
         // The "prepareStackTrace" function takes an array of CallSite objects.
         for (int i = 0; i < stack.length; i++) {
-            NativeCallSite site =
-                    (NativeCallSite) cx.newObject(prepare.getDeclarationScope(), "CallSite");
-            site.setElement(stack[i]);
-            elts[i] = site;
+            elts[i] = NativeCallSite.create(prepare.getDeclarationScope(), stack[i]);
         }
 
         Scriptable eltArray = cx.newArray(prepare.getDeclarationScope(), elts);

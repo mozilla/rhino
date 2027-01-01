@@ -109,7 +109,9 @@ public class NativeMap extends ScriptableObject {
                         callback,
                         AbstractEcmaObjectOperations.KEY_COERCION.COLLECTION);
 
-        NativeMap map = (NativeMap) cx.newObject(s, "Map");
+        NativeMap map = new NativeMap();
+        map.instanceOfMap = true;
+        ScriptRuntime.setBuiltinProtoAndParent(map, s, TopLevel.Builtins.Map);
 
         for (Hashtable.Entry entry : groups) {
             Scriptable elements = cx.newArray(s, ((List<?>) entry.value()).toArray());
