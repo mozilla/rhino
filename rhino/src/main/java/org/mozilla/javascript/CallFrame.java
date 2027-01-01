@@ -171,15 +171,12 @@ final class CallFrame extends ACallFrame<CallFrame, InterpreterData<?>> implemen
             Object[] vals;
             int offset = desc.getParamCount() - 1;
             if (argCount >= desc.getParamCount()) {
-                vals = new Object[argCount - offset];
-
-                argShift = argShift + offset;
-                for (int valsIdx = 0; valsIdx != vals.length; ++argShift, ++valsIdx) {
-                    Object val = args[argShift];
-                    if (val == UniqueTag.DOUBLE_MARK) {
-                        val = ScriptRuntime.wrapNumber(argsDbl[argShift]);
-                    }
-                    vals[valsIdx] = val;
+                int boundCount = boundArgs == null ? 0 : boundArgs.length;
+                vals =
+                        Interpreter.getArgsArray(
+                                args, argsDbl, boundArgs, boundCount, argShift, argCount);
+                if (offset > 0) {
+                    vals = Arrays.copyOfRange(vals, offset, argCount);
                 }
             } else {
                 vals = ScriptRuntime.emptyArgs;

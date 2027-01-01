@@ -308,4 +308,47 @@ public class FunctionsRestParametersTest {
 
         Utils.assertWithAllModes_ES6(2, code);
     }
+
+    @Test
+    public void restArgsFromApply() {
+        String code =
+                "function rest(...restArgs) { return restArgs; }\n"
+                        + "function named(a, b, ...restArgs) { return [a, b, restArgs]; }\n"
+                        + "JSON.stringify([\n"
+                        + "  rest.apply(null, [1, 'x', 2.5]),\n"
+                        + "  named.apply(null, [1, 'x', 2.5, 4]),\n"
+                        + "  named.apply(null, [1, 'x']),\n"
+                        + "  rest.apply(null)\n"
+                        + "]);\n";
+
+        Utils.assertWithAllModes_ES6("[[1,\"x\",2.5],[1,\"x\",[2.5,4]],[1,\"x\",[]],[]]", code);
+    }
+
+    @Test
+    public void restArgsFromApplyWithManyArgs() {
+        String code =
+                "function rest(a, ...restArgs) { return restArgs; }\n"
+                        + "var args = [];\n"
+                        + "for (var i = 0; i < 100; i++) args.push(i);\n"
+                        + "var r = rest.apply(null, args);\n"
+                        + "r.length + '-' + r[0] + '-' + r[98];\n";
+
+        Utils.assertWithAllModes_ES6("99-1-99", code);
+    }
+
+    @Test
+    public void restArgsFromBoundAndCallArgs() {
+        String code =
+                "function named(a, b, ...restArgs) { return [a, b, restArgs]; }\n"
+                        + "JSON.stringify([\n"
+                        // fewer, as many, and more bound arguments than named parameters
+                        + "  named.bind(null, 1)(2.5, 3.5, 'x'),\n"
+                        + "  named.bind(null, 1, 2)(3.5, 'x'),\n"
+                        + "  named.bind(null, 1, 2, 3)(4.5, 'x'),\n"
+                        + "  named.bind(null, 1, 2, 3)()\n"
+                        + "]);\n";
+
+        Utils.assertWithAllModes_ES6(
+                "[[1,2.5,[3.5,\"x\"]],[1,2,[3.5,\"x\"]],[1,2,[3,4.5,\"x\"]],[1,2,[3]]]", code);
+    }
 }
