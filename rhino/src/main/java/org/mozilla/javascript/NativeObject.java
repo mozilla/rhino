@@ -191,6 +191,13 @@ public class NativeObject extends ScriptableObject implements Map {
 
         Scriptable so = ScriptRuntime.toObject(s, thisObj);
 
+        // propertyIsEnumerable is defined in terms of [[GetOwnProperty]], so
+        // for a Proxy the getOwnPropertyDescriptor trap decides, not the has trap.
+        if (so instanceof NativeProxy proxy) {
+            DescriptorInfo desc = proxy.getOwnPropertyDescriptor(cx, key);
+            return ScriptRuntime.wrapBoolean(desc != null && desc.isEnumerable());
+        }
+
         boolean result;
         if (ScriptRuntime.isSymbol(key)) {
             result = ScriptableObject.ensureSymbolScriptable(so).has((SymbolKey) key, so);
