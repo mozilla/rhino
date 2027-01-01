@@ -177,6 +177,10 @@ public class ArrayLikeAbstractOperations {
     static Scriptable arraySpeciesCreate(Context cx, VarScope scope, Object o, int length) {
         if (NativeArray.js_isArray(o)) {
             Object c = ScriptableObject.getProperty((Scriptable) o, "constructor");
+            // Get() gives undefined for a missing property, e.g. with a null prototype
+            if (c == NOT_FOUND) {
+                c = Undefined.instance;
+            }
             if (c instanceof Function f && f.isConstructor()) {
                 VarScope ctorScope = ScriptableObject.getTopLevelScope(f.getDeclarationScope());
                 if (ctorScope != ScriptableObject.getTopLevelScope(scope)
