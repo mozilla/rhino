@@ -10,7 +10,7 @@ package org.mozilla.javascript.tests;
  *
  * @author Donna Malayeri
  */
-public class PrivateAccessClass {
+public class PrivateAccessClass implements PrivateAccessConstants {
     private PrivateAccessClass() {}
 
     PrivateAccessClass(String s) {}
