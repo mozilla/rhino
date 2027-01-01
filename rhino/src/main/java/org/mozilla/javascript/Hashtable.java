@@ -51,7 +51,7 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
         boolean deleted;
         Entry next;
         Entry prev;
-        final int hashCode;
+        private int hashCode;
 
         Entry() {
             hashCode = 0;
@@ -74,15 +74,15 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
                 key = k;
             }
 
-            if (key == null) {
-                hashCode = 0;
-            } else if (k.equals(ScriptRuntime.negativeZeroObj)) {
-                hashCode = 0;
-            } else {
-                hashCode = key.hashCode();
-            }
-
+            hashCode = hashKey();
             this.value = value;
+        }
+
+        private int hashKey() {
+            if (key == null || key.equals(ScriptRuntime.negativeZeroObj)) {
+                return 0;
+            }
+            return key.hashCode();
         }
 
         public Object key() {
@@ -332,6 +332,13 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
         if (first == null) {
             // Written by a version that had no placeholder in an empty table
             first = last = makeDummy();
+        }
+
+        // Most objects use their identity hash code, which is different after deserialization
+        map.clear();
+        for (Entry e : this) {
+            e.hashCode = e.hashKey();
+            map.put(e, e);
         }
     }
 

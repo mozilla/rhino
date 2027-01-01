@@ -16,7 +16,10 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
+import org.mozilla.javascript.ClassDescriptor;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.JSFunction;
+import org.mozilla.javascript.LambdaConstructor;
 import org.mozilla.javascript.PropHolder;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
@@ -149,6 +152,23 @@ public class ScriptableOutputStream extends ObjectOutputStream {
         for (String optionalName : optionalNames) {
             addOptionalExcludedName(optionalName);
         }
+
+        // Most of these are missing in older versions, where scripts may define their own
+        String[] newerNames = {
+            "BigInt", "Boolean", "Map", "Promise", "Set", "Symbol", "WeakMap", "WeakSet",
+        };
+        for (String name : newerNames) {
+            if (isBuiltInFunction(lookupQualifiedName(scope, name))) {
+                addOptionalExcludedName(name);
+                addOptionalExcludedName(name + ".prototype");
+            }
+        }
+    }
+
+    private static boolean isBuiltInFunction(Object obj) {
+        return obj instanceof LambdaConstructor
+                || (obj instanceof JSFunction
+                        && ClassDescriptor.isBuiltIn(((JSFunction) obj).getDescriptor().getCode()));
     }
 
     static Object lookupQualifiedName(VarScope scope, String qualifiedName) {

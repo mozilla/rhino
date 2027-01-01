@@ -1,6 +1,8 @@
 package org.mozilla.javascript.tests;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -8,10 +10,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.TopLevel;
+import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.serialize.ScriptableInputStream;
 import org.mozilla.javascript.serialize.ScriptableOutputStream;
 import org.mozilla.javascript.testutils.TestSource;
@@ -79,6 +86,29 @@ public class NativeSerializationTest {
                 "TESTOBJ = new Set();\nTESTOBJ.add('testing');",
                 "assertTrue(TESTOBJ.has('testing'));"
             },
+            {
+                "Map with object keys",
+                "let key = {};\n"
+                        + "TESTOBJ = {key: key, map: new Map([[key, 1], [NaN, 2], [-0, 3], ['a', 4]])};\n"
+                        + "TESTOBJ.map.set('deleted', 5);\nTESTOBJ.map.delete('deleted');",
+                "assertEquals(4, TESTOBJ.map.size);\n"
+                        + "assertEquals(1, TESTOBJ.map.get(TESTOBJ.key));\n"
+                        + "assertEquals(2, TESTOBJ.map.get(NaN));\n"
+                        + "assertEquals(3, TESTOBJ.map.get(0));\n"
+                        + "assertFalse(TESTOBJ.map.has('deleted'));\n"
+                        + "TESTOBJ.map.set(TESTOBJ.key, 1);\n"
+                        + "assertEquals('1,2,3,4', Array.from(TESTOBJ.map.values()).join());"
+            },
+            {
+                "Set with object keys",
+                "let key = {};\nTESTOBJ = {key: key, set: new Set([key, 'a'])};",
+                "assertEquals(2, TESTOBJ.set.size);\nassertTrue(TESTOBJ.set.has(TESTOBJ.key));"
+            },
+            {
+                "Map containing itself",
+                "TESTOBJ = new Map();\nTESTOBJ.set(TESTOBJ, {map: TESTOBJ});",
+                "assertTrue(TESTOBJ.get(TESTOBJ).map === TESTOBJ);"
+            },
             // Don't expect WeakMap and WeakSet to retain values after serialization.
             // However, do expect them to serialize without error and work after
             // serialization.
@@ -128,15 +158,55 @@ public class NativeSerializationTest {
         cx.evaluateString(scope, testScript, "test.js", 1, null);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "new Map()",
+                "new Set()",
+                "new WeakMap()",
+                "new WeakSet()",
+                "new Boolean(true)",
+                "Object(Symbol())",
+                "Object(1n)",
+                "Promise.resolve(1)",
+            })
+    public void prototypeIsKept(String expression) throws IOException, ClassNotFoundException {
+        Object original = cx.evaluateString(scope, expression, "test.js", 1, null);
+        Scriptable copy = (Scriptable) serializeLoop(original);
+        assertSame(((Scriptable) original).getPrototype(), copy.getPrototype());
+    }
+
+    @Test
+    public void scriptDefinedMapIsWritten() throws IOException, ClassNotFoundException {
+        cx.setInterpretedMode(true);
+        cx.setLanguageVersion(Context.VERSION_1_7);
+        TopLevel source = cx.initStandardObjects();
+        Object obj =
+                cx.evaluateString(
+                        source,
+                        "function Map() {}; Map.prototype.name = function () { return 'mine'; }; new Map()",
+                        "test.js",
+                        1,
+                        null);
+        TopLevel target = cx.initStandardObjects();
+        target.put("copy", target, serializeLoop(obj, source, target));
+        assertEquals("mine", cx.evaluateString(target, "copy.name()", "test.js", 1, null));
+    }
+
     private Object serializeLoop(Object obj) throws IOException, ClassNotFoundException {
+        return serializeLoop(obj, scope, scope);
+    }
+
+    private static Object serializeLoop(Object obj, VarScope source, VarScope target)
+            throws IOException, ClassNotFoundException {
         ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
         // We need to use ScriptableOutputStream here to ensure that Rhino objects
         // are properly serialized, including classloading of generated code.
-        ScriptableOutputStream out = new ScriptableOutputStream(outBuf, scope);
+        ScriptableOutputStream out = new ScriptableOutputStream(outBuf, source);
         out.writeObject(obj);
         out.close();
         ByteArrayInputStream inBuf = new ByteArrayInputStream(outBuf.toByteArray());
-        ScriptableInputStream in = new ScriptableInputStream(inBuf, scope);
+        ScriptableInputStream in = new ScriptableInputStream(inBuf, target);
         return in.readObject();
     }
 }
