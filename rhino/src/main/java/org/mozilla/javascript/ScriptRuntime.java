@@ -3662,10 +3662,7 @@ public class ScriptRuntime {
         }
 
         if (callType == Node.SPECIALCALL_EVAL) {
-            if (NativeGlobal.isEvalFunction(fun)
-                    && (Undefined.isUndefined(thisObj)
-                            || !(thisObj instanceof Scriptable)
-                            || ((Scriptable) thisObj).getParentScope() == null)) {
+            if (ScriptableObject.getTopLevelScope(scope).isBuiltinEval(fun)) {
                 return evalSpecial(
                         cx, scope, callerThis, args, filename, lineNumber, cx.isStrictMode());
             }
@@ -3840,8 +3837,10 @@ public class ScriptRuntime {
         // mode.
         Consumer<CompilerEnvirons> compilerEnvironsProcessor =
                 compilerEnvs -> {
-                    // `eval` propagates strict mode
-                    compilerEnvs.setStrictMode(cx.isStrictMode());
+                    // A direct `eval` propagates strict mode
+                    if (isStrict) {
+                        compilerEnvs.setStrictMode(true);
+                    }
 
                     // If we are inside a method, we need to allow super. Methods have the home
                     // object set and propagated via the activation (i.e. the nearest NativeCall),

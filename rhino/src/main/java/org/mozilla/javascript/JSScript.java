@@ -36,6 +36,8 @@ public class JSScript implements Script, ScriptOrFn<JSScript> {
             ret = ScriptRuntime.doTopCall(this, cx, scope, thisObj, descriptor.isStrict());
             cx.processMicrotasks();
         } else {
+            boolean previousStrictness = cx.isStrictMode();
+            cx.setIsStrictMode(descriptor.isStrict());
             var event = InstrumentEmitter.emitter.startEvent(InstrumentEmitter.Type.SCRIPT_EXEC);
             try {
                 ret =
@@ -44,6 +46,7 @@ public class JSScript implements Script, ScriptOrFn<JSScript> {
                                 .execute(cx, this, null, scope, thisObj, ScriptRuntime.emptyArgs);
             } finally {
                 InstrumentEmitter.emitter.endEvent(event, getDescriptor().getSourceName());
+                cx.setIsStrictMode(previousStrictness);
             }
         }
         return ret;

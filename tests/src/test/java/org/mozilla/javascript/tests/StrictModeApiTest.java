@@ -35,6 +35,20 @@ public class StrictModeApiTest {
                 "({}.nonexistent);");
     }
 
+    @Test
+    public void strictModeErrorInIndirectEval() {
+        final ContextFactory contextFactory =
+                Utils.contextFactoryWithFeatures(
+                        Context.FEATURE_STRICT_MODE, Context.FEATURE_WARNING_AS_ERROR);
+
+        Utils.assertException(
+                contextFactory,
+                Context.VERSION_ES6,
+                EcmaError.class,
+                "SyntaxError: missing ; after statement",
+                "var indirectEval = eval; indirectEval('var a = 1; a');");
+    }
+
     /** Unit test for bug 604674 https://bugzilla.mozilla.org/show_bug.cgi?id=604674 */
     @Test
     public void onlyGetterError() {
