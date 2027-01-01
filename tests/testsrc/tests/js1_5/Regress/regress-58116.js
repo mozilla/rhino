@@ -24,6 +24,9 @@ status = summary + ' ' + inSection(2) + ' 1965-07-1 ';
 actual = (new Date(1965, 7, 1).getTimezoneOffset());
 reportCompare(expect, actual, status);
  
+// There was no daylight savings time in 1900.
+expect = Math.max(new Date(2005, 0, 1).getTimezoneOffset(), new Date(2005, 7, 1).getTimezoneOffset());
+
 status = summary + ' ' + inSection(3) + ' 0000-07-1 ';
 actual = (new Date(0, 7, 1).getTimezoneOffset());
 reportCompare(expect, actual, status);
