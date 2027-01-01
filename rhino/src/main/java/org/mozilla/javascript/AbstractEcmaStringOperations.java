@@ -319,7 +319,9 @@ public class AbstractEcmaStringOperations {
                         + ">";
             }
 
-            Object capture = ScriptRuntime.getObjectProp(namedCaptures, groupName, cx, scope);
+            // Get(namedCaptures, groupName): an element read, so that a key such as "0"
+            // is found when it is stored as an index
+            Object capture = ScriptRuntime.getObjectElem(namedCaptures, groupName, cx, scope);
             if (Undefined.isUndefined(capture)) {
                 return "";
             } else {
