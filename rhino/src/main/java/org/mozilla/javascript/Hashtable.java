@@ -34,8 +34,11 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
 
     @Serial private static final long serialVersionUID = -7151554912419543747L;
     private final HashMap<Object, Entry> map = new HashMap<>();
-    private Entry first = null;
-    private Entry last = null;
+
+    // The list is never empty: it starts with a placeholder, which the first put() links to the new
+    // entry, so iterators created before that see the entry.
+    private Entry first = makeDummy();
+    private Entry last = first;
 
     /**
      * One entry in the hash table. Override equals and hashcode because this is another area in
@@ -151,9 +154,7 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
                 (k, existing) -> {
                     if (existing == null) {
                         // New value -- insert to end of doubly-linked list
-                        if (first == null) {
-                            first = last = nv;
-                        } else if (last.deleted) {
+                        if (last.deleted) {
                             // The last entry is a deleted placeholder (see unlink() and clear()).
                             // Link it to the new entry, so iterators positioned on it continue
                             // with the new entry, but drop it from the list.
@@ -272,11 +273,9 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
         // of the current list. If new nodes are added now, existing iterators
         // will drive forward right into the new list. If they are not, then
         // nothing is referencing the old list and it'll get GCed.
-        if (first != null) {
-            Entry dummy = makeDummy();
-            last.next = dummy;
-            first = last = dummy;
-        }
+        Entry dummy = makeDummy();
+        last.next = dummy;
+        first = last = dummy;
 
         // Now we can clear the actual hashtable!
         map.clear();
@@ -330,6 +329,10 @@ public class Hashtable implements Serializable, Iterable<Hashtable.Entry> {
     private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
         Context.checkDeserializationEnabled();
         stream.defaultReadObject();
+        if (first == null) {
+            // Written by a version that had no placeholder in an empty table
+            first = last = makeDummy();
+        }
     }
 
     @Serial

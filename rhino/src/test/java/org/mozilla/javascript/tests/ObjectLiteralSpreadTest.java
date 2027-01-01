@@ -131,4 +131,40 @@ public class ObjectLiteralSpreadTest {
                         + "result[0] + result[1] + result[2] + ':' + Object.keys(result).length";
         Utils.assertWithAllModes_ES6("abc:3", script);
     }
+
+    @Test
+    public void testObjectSpreadNumberLiterals() {
+        assertSpreadCopiesNothing("127");
+        assertSpreadCopiesNothing("2147483646");
+        assertSpreadCopiesNothing("1.5");
+    }
+
+    @Test
+    public void testObjectSpreadComputedNumbers() {
+        assertSpreadCopiesNothing("(n + 2)");
+        assertSpreadCopiesNothing("-n");
+        assertSpreadCopiesNothing("three()");
+        assertSpreadCopiesNothing("(5 || n)");
+    }
+
+    @Test
+    public void testObjectSpreadConditionalWithComputedZero() {
+        assertSpreadCopiesNothing("(total - used && { left: total - used })");
+    }
+
+    @Test
+    public void testObjectSpreadNumberWithOtherProperties() {
+        String script = "var result = { a: 1, ...127, b: 2 };\n" + "Object.keys(result).join()";
+        Utils.assertWithAllModes_ES6("a,b", script);
+    }
+
+    private static void assertSpreadCopiesNothing(String source) {
+        String script =
+                "var n = 0, total = 5, used = 5;\n"
+                        + "function three() { return 3; }\n"
+                        + "Object.keys({ ..."
+                        + source
+                        + " }).join()";
+        Utils.assertWithAllModes_ES6("", script);
+    }
 }

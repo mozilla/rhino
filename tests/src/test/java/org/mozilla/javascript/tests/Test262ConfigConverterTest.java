@@ -75,6 +75,9 @@ public class Test262ConfigConverterTest {
                 Files.readString(
                         Path.of(TestSource.resolve("testsrc/test262.json")),
                         StandardCharsets.UTF_8);
+        // The file may be checked out with CRLF line endings on Windows, while
+        // the generated JSON always uses LF.
+        json = json.replace("\r\n", "\n").replace('\r', '\n');
         String properties = Test262ConfigConverter.jsonToProperties(json);
         assertEquals(json, Test262ConfigConverter.propertiesToJson(properties));
     }

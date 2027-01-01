@@ -278,4 +278,25 @@ test(function TestSetFromSet() {
   assertTrue(n.has(2));
 });
 
+test(function TestSetIteratorCreatedBeforeFirstAdd() {
+  var s = new Set;
+  var iter = s.values();
+  var finished = s.values();
+  assertTrue(finished.next().done);
+  s.add(1);
+  s.add(2);
+  assertEquals(1, iter.next().value);
+  assertEquals(2, iter.next().value);
+  assertTrue(iter.next().done);
+  assertTrue(finished.next().done);
+});
+
+test(function TestMapIteratorCreatedBeforeFirstSet() {
+  var m = new Map;
+  var iter = m.entries();
+  m.set('a', 1);
+  assertArrayEquals(['a', 1], iter.next().value);
+  assertTrue(iter.next().done);
+});
+
 "success";
