@@ -252,10 +252,8 @@ final class NativeNumber extends ScriptableObject {
     }
 
     private static Number argToNumber(Object[] args) {
-        if (args.length > 0) {
-            if (args[0] instanceof Number) {
-                return (Number) args[0];
-            }
+        if (args.length > 0 && args[0] instanceof Number n && !(n instanceof BigInteger)) {
+            return n;
         }
         return null;
     }

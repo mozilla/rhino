@@ -57,4 +57,12 @@ assertThrows(() => {
   1n >> (MAX_INT + 1n);
 }, RangeError);
 
+for (const value of [0n, 1n, 9007199254740993n]) {
+  assertFalse(Number.isInteger(value));
+  assertFalse(Number.isSafeInteger(value));
+  assertFalse(Number.isFinite(value));
+  assertFalse(Number.isNaN(value));
+}
+assertThrows(() => isFinite(1n), TypeError);
+
 "success";
