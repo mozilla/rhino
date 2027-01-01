@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import org.mozilla.javascript.debug.DebuggableObject;
+import org.mozilla.javascript.xml.XMLLib;
 
 /**
  * An object that implements deep equality test of objects, including their reference graph
@@ -145,9 +146,10 @@ final class EqualObjectGraphs {
         } else if (o1 instanceof NativeJavaTopPackage) {
             // stateless objects, must check before Scriptable
             return o2 instanceof NativeJavaTopPackage;
-        } else if (o1 instanceof ScriptOrFn) {
-            return o2 instanceof ScriptOrFn
-                    && equalJSFunctions((ScriptOrFn<?>) o1, (ScriptOrFn<?>) o2);
+        } else if (o1 instanceof JSScript) {
+            return o2 instanceof JSScript
+                    && Interpreter.compareDescs(
+                            ((JSScript) o1).getDescriptor(), ((JSScript) o2).getDescriptor());
         } else if (o1 instanceof Scriptable) {
             return o2 instanceof Scriptable && equalScriptables((Scriptable) o1, (Scriptable) o2);
         } else if (o1 instanceof VarScope) {
@@ -169,6 +171,8 @@ final class EqualObjectGraphs {
             return o2 instanceof NativeGlobal; // stateless objects
         } else if (o1 instanceof JavaAdapter) {
             return o2 instanceof JavaAdapter; // stateless objects
+        } else if (o1 instanceof XMLLib) {
+            return o2 instanceof XMLLib; // settings are properties of the XML constructor
         }
 
         // Fallback case for everything else.
@@ -223,6 +227,9 @@ final class EqualObjectGraphs {
             return s2 instanceof IdFunctionObject
                     && IdFunctionObject.equalObjectGraphs(
                             (IdFunctionObject) s1, (IdFunctionObject) s2, this);
+        } else if (s1 instanceof JSFunction) {
+            return s2 instanceof JSFunction
+                    && JSFunction.equalObjectGraphs((JSFunction) s1, (JSFunction) s2, this);
         } else if (s1 instanceof BoundFunction) {
             return s2 instanceof BoundFunction
                     && BoundFunction.equalObjectGraphs(
@@ -301,10 +308,6 @@ final class EqualObjectGraphs {
         return a;
     }
 
-    private static boolean equalJSFunctions(final ScriptOrFn<?> f1, final ScriptOrFn<?> f2) {
-        return Objects.equals(f1.getDescriptor().getSource(), f2.getDescriptor().getSource());
-    }
-
     // Sort IDs deterministically
     private static <T extends PropHolder<T>> Object[] getSortedIds(final PropHolder<T> s) {
         final Object[] ids = getIds(s);
@@ -355,14 +358,19 @@ final class EqualObjectGraphs {
     }
 
     private static Object getValue(final Scriptable s, final Object id) {
-        if (id instanceof SymbolKey) {
-            return ScriptableObject.getProperty(s, (SymbolKey) id);
-        } else if (id instanceof Integer) {
-            return ScriptableObject.getProperty(s, (Integer) id);
-        } else if (id instanceof String) {
-            return ScriptableObject.getProperty(s, (String) id);
-        } else {
-            throw new ClassCastException();
+        try {
+            if (id instanceof SymbolKey) {
+                return ScriptableObject.getProperty(s, (SymbolKey) id);
+            } else if (id instanceof Integer) {
+                return ScriptableObject.getProperty(s, (Integer) id);
+            } else if (id instanceof String) {
+                return ScriptableObject.getProperty(s, (String) id);
+            } else {
+                throw new ClassCastException();
+            }
+        } catch (EcmaError e) {
+            // Some built-in getters always throw, such as "callee" of strict arguments
+            return e.details();
         }
     }
 

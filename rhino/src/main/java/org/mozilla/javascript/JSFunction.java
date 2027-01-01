@@ -271,4 +271,13 @@ public class JSFunction extends BaseFunction implements ScriptOrFn<JSFunction> {
     public boolean isConstructor() {
         return descriptor.getConstructor() != null;
     }
+
+    static boolean equalObjectGraphs(JSFunction f1, JSFunction f2, EqualObjectGraphs eq) {
+        return Interpreter.compareDescs(f1.descriptor, f2.descriptor)
+                // The interpreter also sets lexicalThis on functions that never read it
+                && (!f1.descriptor.hasLexicalThis()
+                        || eq.equalGraphs(f1.lexicalThis, f2.lexicalThis))
+                && eq.equalGraphs(f1.lexicalNewTarget, f2.lexicalNewTarget)
+                && eq.equalGraphs(f1.homeObject, f2.homeObject);
+    }
 }
