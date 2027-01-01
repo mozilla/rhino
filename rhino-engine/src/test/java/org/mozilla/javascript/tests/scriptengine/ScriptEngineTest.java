@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.LinkedHashMap;
 import javax.script.Bindings;
 import javax.script.Compilable;
 import javax.script.CompiledScript;
@@ -110,6 +111,66 @@ public class ScriptEngineTest {
         engineBindings.remove("string");
         // This will throw because string is undefined
         assertThrows(ScriptException.class, () -> engine.eval("let failing = string + '123';"));
+    }
+
+    @Test
+    public void bindingOwnProperties() throws ScriptException {
+        Bindings globals = new SimpleBindings();
+        globals.put("inherited", 42);
+        engine.setBindings(globals, ScriptContext.GLOBAL_SCOPE);
+        engine.put("foo", 1);
+
+        assertEquals("foo", engine.eval("Object.keys(this).join()"));
+        assertEquals("foo", engine.eval("Object.getOwnPropertyNames(this).join()"));
+        assertEquals("foo", engine.eval("Reflect.ownKeys(this).join()"));
+        assertEquals(1L, engine.eval("Object.assign({}, this).foo"));
+        assertEquals(
+                Boolean.TRUE,
+                engine.eval("Object.getOwnPropertyDescriptor(this, 'inherited') === undefined"));
+    }
+
+    @Test
+    public void bindingDescriptorValues() throws ScriptException {
+        String read = "Object.getOwnPropertyDescriptor(this, 'bar').value";
+        assertEquals(3L, engine.eval("var bar = 3; " + read));
+        assertEquals(3L, engine.eval(read));
+
+        engine.put("bar", null);
+        assertNull(engine.eval(read));
+        engine.getBindings(ScriptContext.ENGINE_SCOPE).remove("bar");
+        assertEquals(
+                Boolean.TRUE,
+                engine.eval("Object.getOwnPropertyDescriptor(this, 'bar') === undefined"));
+    }
+
+    @Test
+    public void bindingOrderAndAttributes() throws ScriptException {
+        engine.setBindings(new SimpleBindings(new LinkedHashMap<>()), ScriptContext.ENGINE_SCOPE);
+        engine.put("z", 1);
+        assertEquals("z,a", engine.eval("var a = 4; Object.keys(this).join()"));
+        assertEquals("z,a", engine.eval("Reflect.ownKeys(this).join()"));
+        assertEquals(
+                "a",
+                engine.eval(
+                        "Object.defineProperty(this, 'z', {enumerable: false}); Object.keys(this).join()"));
+        assertEquals("z,a", engine.eval("var b = 2; delete this.b; Object.keys(this).join()"));
+    }
+
+    @Test
+    public void nonEnumerableBinding() throws ScriptException {
+        engine.put("hidden", 1);
+        String hide = "Object.defineProperty(this, 'hidden', {enumerable: false}); ";
+        assertEquals("", engine.eval(hide + "Object.keys(this).join()"));
+        assertEquals("", engine.eval(hide + "Object.keys(Object.assign({}, this)).join()"));
+        assertEquals("hidden", engine.eval(hide + "Reflect.ownKeys(this).join()"));
+    }
+
+    @Test
+    public void bindingAndSlotWithSameIndex() throws ScriptException {
+        engine.put("3", 9);
+        assertEquals(
+                7L, engine.eval("this[3] = 7; Object.getOwnPropertyDescriptor(this, '3').value"));
+        assertEquals("3", engine.eval("this[3] = 7; Reflect.ownKeys(this).join()"));
     }
 
     @Test

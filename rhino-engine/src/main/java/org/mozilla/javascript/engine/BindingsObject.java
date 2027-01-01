@@ -4,8 +4,10 @@
 
 package org.mozilla.javascript.engine;
 
+import java.util.LinkedHashSet;
 import javax.script.Bindings;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.VarScope;
@@ -56,7 +58,56 @@ public class BindingsObject extends ScriptableObject {
     }
 
     @Override
-    public Object[] getIds() {
-        return bindings.keySet().toArray();
+    protected Object[] combineOwnPropertyIds(
+            Object[] ids, boolean getNonEnumerable, boolean getSymbols) {
+        if (super.isEmpty()) {
+            return bindings.keySet().toArray();
+        }
+        var result = new LinkedHashSet<Object>();
+        for (Object id : ids) {
+            if (id instanceof Integer) {
+                result.add(id);
+            }
+        }
+        // Keep the bindings' order even when a declaration also created a slot.
+        for (String name : bindings.keySet()) {
+            long index = ScriptRuntime.indexFromString(name);
+            if (index >= 0 && super.has((int) index, this)) {
+                continue;
+            }
+            if (getNonEnumerable
+                    || !super.has(name, this)
+                    || (getAttributes(name) & DONTENUM) == 0) {
+                result.add(name);
+            }
+        }
+        // String slots alone are not visible through has(String, Scriptable).
+        for (Object id : ids) {
+            if (getNonEnumerable || !(id instanceof String)) {
+                result.add(id);
+            }
+        }
+        return result.toArray();
+    }
+
+    @Override
+    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+        var desc = super.getOwnPropertyDescriptor(cx, id);
+        if (!(id instanceof String name) || name.isEmpty()) {
+            return desc;
+        }
+        if (desc != null && (!desc.hasValue() || ScriptRuntime.indexFromString(name) >= 0)) {
+            return desc;
+        }
+        Object value = get(name, this);
+        if (value == NOT_FOUND) {
+            return desc;
+        }
+        if (desc == null) {
+            return buildDataDescriptor(value, EMPTY);
+        }
+        // A var declaration stores the attributes in the slot and the value in the binding.
+        desc.value = value;
+        return desc;
     }
 }

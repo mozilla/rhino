@@ -3106,7 +3106,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             }
         }
         if (map.isEmpty()) {
-            return a;
+            return combineOwnPropertyIds(a, getNonEnumerable, getSymbols);
         }
 
         int c = externalLen;
@@ -3139,7 +3139,17 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Arrays.sort(result, KEY_COMPARATOR);
         }
 
-        return result;
+        return combineOwnPropertyIds(result, getNonEnumerable, getSymbols);
+    }
+
+    /**
+     * Allows subclasses to include own properties stored outside this object. The supplied ids have
+     * already been filtered according to getNonEnumerable and getSymbols. Overrides must respect
+     * the same filters and must not modify the object during enumeration.
+     */
+    protected Object[] combineOwnPropertyIds(
+            Object[] ids, boolean getNonEnumerable, boolean getSymbols) {
+        return ids;
     }
 
     /*
