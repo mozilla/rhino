@@ -1626,6 +1626,7 @@ public class NativeRegExp extends ScriptableObject {
                     && node.op != REOP_ASSERTBACK
                     && node.op != REOP_ASSERTBACK_NOT) {
                 node.kid = reverseNodeList(node.kid);
+                if (isAlternative(node)) reverseAlternatives(node);
             }
             // What follows is matched first now, so the quantifier has to be able to backtrack
             node.atomic = false;
@@ -1635,6 +1636,22 @@ public class NativeRegExp extends ScriptableObject {
             node = next;
         }
         return prev;
+    }
+
+    /** Reverses the other alternatives of an ALT whose kid is already reversed. */
+    private static void reverseAlternatives(RENode alt) {
+        while (true) {
+            // the prerequisite is for the first character, but the last one is matched first now
+            alt.op = REOP_ALT;
+            RENode nextAlt = alt.kid2;
+            // a|b|c|... is a chain of ALT nodes nested in kid2, don't recurse for each of them
+            if (!isAlternative(nextAlt) || nextAlt.next != null) {
+                alt.kid2 = reverseNodeList(nextAlt);
+                return;
+            }
+            nextAlt.kid = reverseNodeList(nextAlt.kid);
+            alt = nextAlt;
+        }
     }
 
     private static boolean extractCaptureGroupName(CompilerState state, StringBuilder builder) {
@@ -3248,7 +3265,7 @@ public class NativeRegExp extends ScriptableObject {
                 (gData.regexp.flags & JSREG_FOLD) != 0 && (gData.regexp.flags & JSREG_UNICODE) != 0;
         boolean prevIsWord, currIsWord;
 
-        if ((gData.regexp.flags & JSREG_UNICODE) != 0 && gData.cp < end) {
+        if ((gData.regexp.flags & JSREG_UNICODE) != 0 && (matchBackward || gData.cp < end)) {
             if (matchBackward) {
                 if (gData.cp - 2 >= 0
                         && Character.isSurrogatePair(
@@ -3656,14 +3673,12 @@ public class NativeRegExp extends ScriptableObject {
                             char matchCh2 = (char) getIndex(program, pc);
                             pc += INDEX_LEN;
 
-                            final int cpToMatch = gData.cp + (matchBackward ? -1 : 0);
-                            final boolean cpInBounds = cpToMatch >= 0 && cpToMatch < end;
-
-                            if (!cpInBounds) {
+                            // not used in lookbehinds, see reverseAlternatives()
+                            if (gData.cp >= end) {
                                 result = false;
                                 break;
                             }
-                            char c = input.charAt(cpToMatch);
+                            char c = input.charAt(gData.cp);
                             if (op == REOP_ALTPREREQ2) {
                                 if (c != matchCh1
                                         && !classMatcher(

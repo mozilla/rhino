@@ -1828,6 +1828,32 @@ public class NativeRegExpTest {
     }
 
     @Test
+    public void lookbehindWithAlternatives() {
+        Utils.assertWithAllModes_ES6("15", "/(?<=USD|EUR)\\d+/.exec('EUR15')[0]");
+        Utils.assertWithAllModes_ES6("E", "/(?<=ab|cd)e/i.exec('CDE')[0]");
+        Utils.assertWithAllModes_ES6("e", "/(?<=ab|[c])e/.exec('abe')[0]");
+        Utils.assertWithAllModes_ES6("g", "/(?<=ab|cd|ef)g/.exec('efg')[0]");
+        Utils.assertWithAllModes_ES6("e,bc", "/(?<=(a|bc)d)e/.exec('bcde').join()");
+        Utils.assertWithAllModes_ES6("e", "/(?<=^(?:ab|cd)+)e/.exec('abcde')[0]");
+        Utils.assertWithAllModes_ES6(null, "/(?<!ab|cd)e/.exec('abe')");
+        // sequences in the last alternative
+        Utils.assertWithAllModes_ES6(null, "/(?<=c|a^)./.exec('ab')");
+        Utils.assertWithAllModes_ES6("c", "/(?<=x|a\\d)c/.exec('a1c')[0]");
+        Utils.assertWithAllModes_ES6("c", "/(?<=x|y|a\\d)c/.exec('a1c')[0]");
+        // a lookahead is still matched forward
+        Utils.assertWithAllModes_ES6("c", "/(?<=a(?=bc|xy)b)c/.exec('abc')[0]");
+    }
+
+    @Test
+    public void lookbehindForNonBMPAtEndOfInput() {
+        Utils.assertWithAllModes_ES6("x😀!", "'x😀'.replace(/(?<=😀)$/u, '!')");
+        Utils.assertWithAllModes_ES6(true, "/(?<=^.)$/u.test('😀')");
+        Utils.assertWithAllModes_ES6(true, "/(?<=^[\\p{So}])$/u.test('😀')");
+        Utils.assertWithAllModes_ES6(false, "/(?<=\\ude00)$/u.test('😀')");
+        Utils.assertWithAllModes_ES6(false, "/(?<=^.)$/.test('😀')");
+    }
+
+    @Test
     public void testNonBMPCharacterClassRangeCaseInsensitive() {
         // Test non-BMP character class ranges in /iu mode (case-insensitive)
         // DESERET CAPITAL LETTER LONG I (U+10400) to DESERET CAPITAL LETTER LONG A (U+10402)
