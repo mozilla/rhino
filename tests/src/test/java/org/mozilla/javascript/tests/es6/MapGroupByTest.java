@@ -55,6 +55,14 @@ public class MapGroupByTest {
     }
 
     @Test
+    public void bigIntZeroAndZeroAreDifferentKeys() {
+        Utils.assertWithAllModes_ES6(
+                "2 1 2",
+                "var m = Map.groupBy([1, 2], function (v) { return v === 1 ? 0n : 0; });\n"
+                        + "m.size + ' ' + m.get(0n) + ' ' + m.get(0)");
+    }
+
+    @Test
     public void nanIsSameKey() {
         Utils.assertWithAllModes_ES6(
                 "1 1,2",

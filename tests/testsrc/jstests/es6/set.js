@@ -95,4 +95,17 @@ function logElement(value, key) {
   assertEquals(Set, symbolSpeciesValue);
 })();
 
+(function TestBigIntZeroAndZeroAreDifferentValues() {
+  var mySet = new Set([0n]);
+  assertTrue(mySet.has(0n));
+  assertFalse(mySet.has(0));
+  assertFalse(mySet.has(-0));
+  assertEquals('bigint', typeof mySet.values().next().value);
+
+  mySet.add(-0);
+  assertEquals(2, mySet.size);
+  assertTrue(mySet.delete(0n));
+  assertTrue(Object.is(mySet.values().next().value, 0));
+})();
+
 "success";

@@ -2,6 +2,7 @@ package org.mozilla.javascript;
 
 import static org.mozilla.javascript.Scriptable.NOT_FOUND;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -331,10 +332,7 @@ public class AbstractEcmaObjectOperations {
                     key = ScriptRuntime.toPropertyKey(key);
                 } else {
                     assert keyCoercion == KEY_COERCION.COLLECTION;
-                    if ((key instanceof Number)
-                            && ((Number) key).doubleValue() == ScriptRuntime.negativeZero) {
-                        key = ScriptRuntime.zeroObj;
-                    }
+                    key = canonicalizeKeyedCollectionKey(key);
                 }
 
                 Hashtable.Entry groupEntry = groups.getEntry(key);
@@ -354,6 +352,19 @@ public class AbstractEcmaObjectOperations {
         }
 
         return groups;
+    }
+
+    /**
+     * CanonicalizeKeyedCollectionKey ( key ). Only the Number -0 is replaced; the BigInt 0n is a
+     * different key than 0.
+     *
+     * @see <a href="https://tc39.es/ecma262/#sec-canonicalizekeyedcollectionkey"></a>
+     */
+    static Object canonicalizeKeyedCollectionKey(Object key) {
+        if (key instanceof Number n && !(key instanceof BigInteger) && n.doubleValue() == 0.0) {
+            return ScriptRuntime.zeroObj;
+        }
+        return key;
     }
 
     /**
