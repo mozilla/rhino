@@ -12,6 +12,7 @@ import static org.mozilla.javascript.SymbolKey.Kind.REGULAR;
 
 import java.io.Serial;
 import java.lang.reflect.Array;
+import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1244,13 +1245,20 @@ public abstract class NativeTypedArrayView<T> extends NativeArrayBufferView
         if (args.length > 0 && Undefined.instance != args[0]) {
             comparator = ArrayLikeAbstractOperations.getSortComparator(cx, scope, args);
         } else {
-            comparator = Comparator.comparingDouble(e -> ((Number) e).doubleValue());
+            comparator = NativeTypedArrayView::compareElements;
         }
 
         // Temporary array to rely on Java's built-in sort, which is stable.
         Object[] working = toArray();
         Arrays.sort(working, comparator);
         return working;
+    }
+
+    private static int compareElements(Object x, Object y) {
+        if (x instanceof BigInteger bigX && y instanceof BigInteger bigY) {
+            return bigX.compareTo(bigY);
+        }
+        return Double.compare(((Number) x).doubleValue(), ((Number) y).doubleValue());
     }
 
     private static Object js_copyWithin(
