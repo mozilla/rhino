@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
-import org.mozilla.javascript.ScriptableObject.DescriptorInfo;
 
 /**
  * Abstract Object Operations as defined by EcmaScript
@@ -54,7 +53,7 @@ public class AbstractEcmaObjectOperations {
         // using instanceof is correct here
         // (see org.mozilla.javascript.tests.es6.Symbol3Test.hasOwnProperty)
         if (property instanceof SymbolKey) {
-            return ScriptableObject.ensureSymbolScriptable(o).has((SymbolKey) property, obj);
+            return obj.has((SymbolKey) property, obj);
         }
         ScriptRuntime.StringIdOrIndex s = ScriptRuntime.toStringIdOrIndex(property);
         if (s.stringId == null) {
@@ -83,7 +82,7 @@ public class AbstractEcmaObjectOperations {
             ids = obj.getIds(map, true, true);
         }
         for (Object name : ids) {
-            DescriptorInfo desc = obj.getOwnPropertyDescriptor(cx, name);
+            PropertyDescriptor desc = obj.getOwnPropertyDescriptor(cx, name);
             if (desc.isConfigurable()) return false;
 
             if (level == INTEGRITY_LEVEL.FROZEN && desc.isDataDescriptor() && desc.isWritable())
@@ -149,7 +148,7 @@ public class AbstractEcmaObjectOperations {
             ids = obj.getIds(map, true, true);
         }
         for (Object key : ids) {
-            DescriptorInfo desc = obj.getOwnPropertyDescriptor(cx, key);
+            PropertyDescriptor desc = obj.getOwnPropertyDescriptor(cx, key);
 
             if (level == INTEGRITY_LEVEL.SEALED) {
                 if (desc.isConfigurable()) {
@@ -268,9 +267,9 @@ public class AbstractEcmaObjectOperations {
         if (base instanceof ScriptableObject) {
             if (((ScriptableObject) base).putOwnProperty(p, o, v, isThrow)) return;
 
-            ScriptableObject.ensureSymbolScriptable(o).put(p, o, v);
+            o.put(p, o, v);
         } else {
-            ScriptableObject.ensureSymbolScriptable(base).put(p, o, v);
+            base.put(p, o, v);
         }
     }
 
@@ -415,7 +414,7 @@ public class AbstractEcmaObjectOperations {
      * failure become false.
      */
     static boolean defineOwnPropertyOrFalse(
-            Context cx, ScriptableObject o, Object key, DescriptorInfo desc) {
+            Context cx, ScriptableObject o, Object key, PropertyDescriptor desc) {
         if (o instanceof NativeProxy) {
             return ((NativeProxy) o).defineOwnPropertyOrFalse(cx, key, desc);
         }
@@ -514,7 +513,7 @@ public class AbstractEcmaObjectOperations {
             if (excluded != null && excluded.test(id)) {
                 continue;
             }
-            DescriptorInfo desc = proxy.getOwnPropertyDescriptor(cx, id);
+            var desc = proxy.getOwnPropertyDescriptor(cx, id);
             if (desc == null || !desc.isEnumerable()) {
                 continue;
             }
@@ -563,7 +562,7 @@ public class AbstractEcmaObjectOperations {
      * IsCompatiblePropertyDescriptor (Extensible, Desc, Current)</a>
      */
     static boolean isCompatiblePropertyDescriptor(
-            Context cx, boolean extensible, DescriptorInfo desc, DescriptorInfo current) {
+            Context cx, boolean extensible, PropertyDescriptor desc, PropertyDescriptor current) {
         return validateAndApplyPropertyDescriptor(
                 cx, Undefined.instance, Undefined.instance, extensible, desc, current);
     }
@@ -580,8 +579,8 @@ public class AbstractEcmaObjectOperations {
             Object o,
             Object p,
             boolean extensible,
-            DescriptorInfo desc,
-            DescriptorInfo current) {
+            PropertyDescriptor desc,
+            PropertyDescriptor current) {
         if (Undefined.isUndefined(current)) {
             if (!extensible) {
                 return false;
@@ -652,10 +651,10 @@ public class AbstractEcmaObjectOperations {
             }
         } else {
             if (current.isConfigurable(false)) {
-                if (desc.hasSetter() && !Objects.equals(desc.setter, current.setter)) {
+                if (desc.hasSetter() && !Objects.equals(desc.getSetter(), current.getSetter())) {
                     return false;
                 }
-                if (desc.hasGetter() && !Objects.equals(desc.getter, current.getter)) {
+                if (desc.hasGetter() && !Objects.equals(desc.getGetter(), current.getGetter())) {
                     return false;
                 }
                 return true;
@@ -720,7 +719,7 @@ public class AbstractEcmaObjectOperations {
          * 1. Let ownDesc be ? O.[[GetOwnProperty]](P).
          * 2. Return ? OrdinarySetWithOwnDescriptor(O, P, V, Receiver, ownDesc).
          */
-        DescriptorInfo ownDesc =
+        PropertyDescriptor ownDesc =
                 ScriptRuntime.isSymbol(p)
                         ? o.getOwnPropertyDescriptor(cx, p)
                         : o.getOwnPropertyDescriptor(cx, ScriptRuntime.toString(p));
@@ -741,7 +740,7 @@ public class AbstractEcmaObjectOperations {
             Object p,
             Object v,
             Scriptable receiver,
-            DescriptorInfo ownDesc) {
+            PropertyDescriptor ownDesc) {
         /*
          * 1. If ownDesc is undefined, then
          *    a. Let parent be ? O.[[GetPrototypeOf]]().
@@ -783,7 +782,7 @@ public class AbstractEcmaObjectOperations {
                 return true;
             }
 
-            ownDesc = new DescriptorInfo(true, true, true, Undefined.instance);
+            ownDesc = new PropertyDescriptor(true, true, true, Undefined.instance);
         }
 
         if (ownDesc.isDataDescriptor()) {
@@ -792,7 +791,7 @@ public class AbstractEcmaObjectOperations {
             }
             ScriptableObject receiverObj = (ScriptableObject) receiver;
 
-            DescriptorInfo existingDesc =
+            PropertyDescriptor existingDesc =
                     ScriptRuntime.isSymbol(p)
                             ? receiverObj.getOwnPropertyDescriptor(cx, p)
                             : receiverObj.getOwnPropertyDescriptor(cx, ScriptRuntime.toString(p));
@@ -801,22 +800,21 @@ public class AbstractEcmaObjectOperations {
                 if (existingDesc.isAccessorDescriptor() || existingDesc.isWritable(false)) {
                     return false;
                 }
-                DescriptorInfo valueDesc =
-                        new DescriptorInfo(
-                                NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND, v);
+                PropertyDescriptor valueDesc =
+                        new PropertyDescriptor(null, null, null, null, null, v);
                 return receiverObj.defineOwnProperty(cx, p, valueDesc);
             }
 
-            DescriptorInfo newDesc = new DescriptorInfo(true, true, true, v);
+            PropertyDescriptor newDesc = new PropertyDescriptor(true, true, true, v);
             receiverObj.defineOwnProperty(cx, p, newDesc);
             return true;
         }
 
-        Object setter = ownDesc.setter;
-        if (setter == null || setter == NOT_FOUND || Undefined.isUndefined(setter)) {
+        Callable setter = ownDesc.getSetter();
+        if (setter == null) {
             return false;
         }
-        ((Function) setter).call(cx, s, receiver, new Object[] {v});
+        setter.call(cx, s, receiver, new Object[] {v});
         return true;
     }
 }

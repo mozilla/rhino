@@ -47,13 +47,8 @@ public final class NativeSymbol extends ScriptableObject {
                 .defineOwnProperty(
                         cx,
                         "description",
-                        new DescriptorInfo(
-                                false,
-                                NOT_FOUND,
-                                true,
-                                descriptionGetter,
-                                Undefined.instance,
-                                NOT_FOUND),
+                        new PropertyDescriptor(
+                                false, null, true, descriptionGetter, null, NOT_FOUND),
                         false);
 
         ScriptableObject.defineProperty(scope, CLASS_NAME, ctor, DONTENUM);

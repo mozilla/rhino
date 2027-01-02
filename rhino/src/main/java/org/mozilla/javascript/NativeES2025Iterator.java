@@ -166,13 +166,14 @@ public final class NativeES2025Iterator extends ScriptableObject {
         if (thisObj == getIteratorPrototype(f.getDeclarationScope())) {
             throw ScriptRuntime.typeErrorById("msg.iterator.proto.assign", key.toString());
         }
+        var thisScrpt = (Scriptable) thisObj;
         boolean hasOwn =
                 key instanceof SymbolKey
-                        ? ((SymbolScriptable) thisObj).has((SymbolKey) key, (Scriptable) thisObj)
-                        : ((Scriptable) thisObj).has((String) key, (Scriptable) thisObj);
+                        ? thisScrpt.has((SymbolKey) key, thisScrpt)
+                        : thisScrpt.has((String) key, thisScrpt);
         if (!hasOwn && thisObj instanceof ScriptableObject) {
             ((ScriptableObject) thisObj)
-                    .defineOwnProperty(cx, key, new DescriptorInfo(true, true, true, value));
+                    .defineOwnProperty(cx, key, new PropertyDescriptor(true, true, true, value));
         } else if (key instanceof SymbolKey) {
             ScriptableObject.putProperty((Scriptable) thisObj, (SymbolKey) key, value);
         } else {

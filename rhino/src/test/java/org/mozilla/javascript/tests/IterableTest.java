@@ -11,7 +11,6 @@ import org.mozilla.javascript.EcmaError;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.SymbolKey;
-import org.mozilla.javascript.SymbolScriptable;
 import org.mozilla.javascript.TopLevel;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
@@ -86,14 +85,13 @@ public class IterableTest {
     }
 
     /**
-     * Regression test for a Scriptable not implementing SymbolScriptable, used in for a for-of
-     * loop.
+     * Regression test for a Scriptable without symbol properties, used in for a for-of loop.
      *
      * <p>Note: no spec is (knowingly) being adhered to with the "expected" in this test, merely the
      * situation as-is being "noted".
      */
     @Test
-    public void forOfUsingNonSymbolScriptable() {
+    public void forOfUsingScriptableWithoutSymbols() {
         Utils.runWithAllModes(
                 cx -> {
                     cx.setLanguageVersion(Context.VERSION_ES6);
@@ -120,7 +118,7 @@ public class IterableTest {
     }
 
     /**
-     * Regression test for a Scriptable implementing SymbolScriptable that doesn't implement the
+     * Regression test for a Scriptable supporting symbol properties that doesn't implement the
      * iterable protocol, used in for a for-of loop.
      *
      * <p>Note: no spec is (knowingly) being adhered to with the "expected" in this test, merely the
@@ -241,12 +239,12 @@ public class IterableTest {
         }
 
         @Override
-        public void put(String name, Scriptable start, Object value) {
+        public boolean put(String name, Scriptable start, Object value) {
             throw new UnsupportedOperationException("Not supported yet.");
         }
 
         @Override
-        public void put(int index, Scriptable start, Object value) {
+        public boolean put(int index, Scriptable start, Object value) {
             throw new UnsupportedOperationException("Not supported yet.");
         }
 
@@ -266,7 +264,7 @@ public class IterableTest {
         }
 
         @Override
-        public void setPrototype(Scriptable prototype) {
+        public boolean setPrototype(Scriptable prototype) {
             throw new UnsupportedOperationException("Not supported yet.");
         }
 
@@ -286,7 +284,7 @@ public class IterableTest {
         }
     }
 
-    public static class SymbolFooBoilerplate extends FooBoilerplate implements SymbolScriptable {
+    public static class SymbolFooBoilerplate extends FooBoilerplate {
 
         public SymbolFooBoilerplate(TopLevel scope) {
             super(scope);
@@ -310,7 +308,7 @@ public class IterableTest {
         }
 
         @Override
-        public void put(SymbolKey key, Scriptable start, Object value) {
+        public boolean put(SymbolKey key, Scriptable start, Object value) {
             throw new UnsupportedOperationException(
                     "Not supported yet."); // To change body of generated methods, choose Tools |
             // Templates.

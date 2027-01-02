@@ -457,20 +457,16 @@ public class LambdaConstructor extends LambdaFunction {
         if (getter == null && setter == null)
             throw ScriptRuntime.typeError("at least one of {getter, setter} is required");
         VarScope scope = getDeclarationScope();
-        Object getterFn =
-                getter == null
-                        ? Undefined.instance
-                        : new LambdaFunction(scope, "get " + name, 0, getter, false);
-        Object setterFn =
-                setter == null
-                        ? Undefined.instance
-                        : new LambdaFunction(scope, "set " + name, 1, setter, false);
+        Function getterFn =
+                getter == null ? null : new LambdaFunction(scope, "get " + name, 0, getter, false);
+        Function setterFn =
+                setter == null ? null : new LambdaFunction(scope, "set " + name, 1, setter, false);
         target.defineOwnProperty(
                 cx,
                 key,
-                new DescriptorInfo(
+                new PropertyDescriptor(
                         (attributes & DONTENUM) == 0,
-                        NOT_FOUND,
+                        null,
                         (attributes & PERMANENT) == 0,
                         getterFn,
                         setterFn,

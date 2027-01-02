@@ -19,7 +19,6 @@ import org.mozilla.javascript.Ref;
 import org.mozilla.javascript.ScriptRuntime;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.SymbolScriptable;
 import org.mozilla.javascript.Undefined;
 import org.mozilla.javascript.VarScope;
 import org.mozilla.javascript.WithScope;
@@ -151,9 +150,8 @@ abstract class XMLObjectImpl extends XMLObject {
     private static XMLLibImpl getLib(Object obj) {
         if (obj instanceof XMLObjectImpl) {
             return ((XMLObjectImpl) obj).lib;
-        } else if (obj instanceof SymbolScriptable) {
-            var sobj = (SymbolScriptable) obj;
-            var lib = sobj.get(XML.LIB_KEY, (Scriptable) obj);
+        } else if (obj instanceof Scriptable sobj) {
+            var lib = sobj.get(XML.LIB_KEY, sobj);
             if (lib instanceof XMLLibImpl) {
                 return (XMLLibImpl) lib;
             }
@@ -365,25 +363,26 @@ abstract class XMLObjectImpl extends XMLObject {
 
     /** Implementation of ECMAScript [[Put]] */
     @Override
-    public final void put(Context cx, Object id, Object value) {
+    public final boolean put(Context cx, Object id, Object value) {
         if (cx == null) cx = Context.getCurrentContext();
         XMLName xmlName = lib.toXMLNameOrIndex(cx, id);
         if (xmlName == null) {
             long index = ScriptRuntime.lastUint32Result(cx);
             // XXX Fix this cast
-            put((int) index, this, value);
-            return;
+            return put((int) index, this, value);
         }
         putXMLProperty(xmlName, value);
+        return true;
     }
 
     @Override
-    public void put(String name, Scriptable start, Object value) {
+    public boolean put(String name, Scriptable start, Object value) {
         if (prototypeFlag) {
-            super.put(name, start, value);
+            return super.put(name, start, value);
         } else {
             Context cx = Context.getCurrentContext();
             putXMLProperty(lib.toXMLNameFromString(cx, name), value);
+            return true;
         }
     }
 

@@ -53,11 +53,7 @@ import org.mozilla.javascript.debug.DebuggableObject;
  * @author Norris Boyd
  */
 public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
-        implements Scriptable,
-                SymbolScriptable,
-                Serializable,
-                DebuggableObject,
-                ConstProperties<Scriptable> {
+        implements Scriptable, Serializable, DebuggableObject, ConstProperties<Scriptable> {
 
     @Serial private static final long serialVersionUID = 2829861078851942586L;
 
@@ -160,8 +156,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
     }
 
-    protected static DescriptorInfo buildDataDescriptor(Object value, int attributes) {
-        return new DescriptorInfo(value, attributes, true);
+    protected static PropertyDescriptor buildDataDescriptor(Object value, int attributes) {
+        return new PropertyDescriptor(value, attributes, true);
     }
 
     protected void setCommonDescriptorProperties(int attributes, boolean defineWritable) {
@@ -266,11 +262,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @param value value to set the property to
      */
     @Override
-    public void put(String name, Scriptable start, Object value) {
-        if (putOwnProperty(name, start, value, Context.isCurrentContextStrict())) return;
+    public boolean put(String name, Scriptable start, Object value) {
+        if (putOwnProperty(name, start, value, Context.isCurrentContextStrict())) return true;
 
         if (start == this) throw Kit.codeBug();
-        start.put(name, start, value);
+        return start.put(name, start, value);
     }
 
     /**
@@ -293,10 +289,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      */
     @SuppressWarnings("resource")
     @Override
-    public void put(int index, Scriptable start, Object value) {
+    public boolean put(int index, Scriptable start, Object value) {
         if (externalData != null) {
             if (index < externalData.getArrayLength()) {
                 externalData.setArrayElement(index, value);
+                return true;
             } else {
                 throw new JavaScriptException(
                         ScriptRuntime.newNativeError(
@@ -307,13 +304,12 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         null,
                         0);
             }
-            return;
         }
 
-        if (putOwnProperty(index, start, value, Context.isCurrentContextStrict())) return;
+        if (putOwnProperty(index, start, value, Context.isCurrentContextStrict())) return true;
 
         if (start == this) throw Kit.codeBug();
-        start.put(index, start, value);
+        return start.put(index, start, value);
     }
 
     /**
@@ -330,13 +326,13 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return putImpl(null, index, start, value, isThrow);
     }
 
-    /** Implementation of put required by SymbolScriptable objects. */
+    /** Implementation of put required by Scriptable objects. */
     @Override
-    public void put(SymbolKey key, Scriptable start, Object value) {
-        if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return;
+    public boolean put(SymbolKey key, Scriptable start, Object value) {
+        if (putOwnProperty(key, start, value, Context.isCurrentContextStrict())) return true;
 
         if (start == this) throw Kit.codeBug();
-        ensureSymbolScriptable(start).put(key, start, value);
+        return start.put(key, start, value);
     }
 
     /**
@@ -635,8 +631,9 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
     /** Sets the prototype of the object. */
     @Override
-    public void setPrototype(Scriptable m) {
+    public boolean setPrototype(Scriptable m) {
         prototypeObject = m;
+        return true;
     }
 
     /** Returns the parent (enclosing) scope of the object. */
@@ -1514,24 +1511,28 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @param props a map of property ids to property descriptors
      */
     public boolean defineOwnProperties(Context cx, ScriptableObject props) {
+        return defineOwnProperties(cx, this, props);
+    }
+
+    public static boolean defineOwnProperties(Context cx, Scriptable obj, ScriptableObject props) {
         if (AbstractEcmaObjectOperations.canEnumerateOwnPropertiesPerKey(props)) {
             // ObjectDefineProperties: [[GetOwnProperty]], [[Get]] and ToPropertyDescriptor key by
             // key; the properties are defined after all descriptors are read
             List<Object> keys = new ArrayList<>();
-            List<DescriptorInfo> descs = new ArrayList<>();
+            List<PropertyDescriptor> descs = new ArrayList<>();
             AbstractEcmaObjectOperations.forEachEnumerableOwnProperty(
                     cx,
                     props,
                     true,
                     null,
                     (id, descObj) -> {
-                        var desc = new DescriptorInfo(ensureScriptableObject(descObj));
+                        var desc = new PropertyDescriptor(ensureScriptableObject(descObj));
                         checkPropertyDefinition(desc);
                         keys.add(id);
                         descs.add(desc);
                     });
             for (int i = 0; i < keys.size(); i++) {
-                if (!defineOwnProperty(cx, keys.get(i), descs.get(i))) {
+                if (!obj.defineOwnProperty(cx, keys.get(i), descs.get(i))) {
                     return false;
                 }
             }
@@ -1541,15 +1542,15 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         try (var map = props.startCompoundOp(false)) {
             ids = props.getIds(map, false, true);
         }
-        DescriptorInfo[] descs = new DescriptorInfo[ids.length];
+        PropertyDescriptor[] descs = new PropertyDescriptor[ids.length];
         for (int i = 0, len = ids.length; i < len; ++i) {
             Object descObj = ScriptRuntime.getObjectElem(props, ids[i], cx);
-            var desc = new DescriptorInfo(ensureScriptableObject(descObj));
+            var desc = new PropertyDescriptor(ensureScriptableObject(descObj));
             checkPropertyDefinition(desc);
             descs[i] = desc;
         }
         for (int i = 0, len = ids.length; i < len; ++i) {
-            if (!defineOwnProperty(cx, ids[i], descs[i])) {
+            if (!obj.defineOwnProperty(cx, ids[i], descs[i])) {
                 return false;
             }
         }
@@ -1565,10 +1566,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      */
     public boolean defineOwnProperty(Context cx, Object id, ScriptableObject desc) {
         checkPropertyDefinition(desc);
-        return defineOwnProperty(cx, id, new DescriptorInfo(desc), true);
+        return defineOwnProperty(cx, id, new PropertyDescriptor(desc), true);
     }
 
-    public boolean defineOwnProperty(Context cx, Object id, DescriptorInfo desc) {
+    @Override
+    public boolean defineOwnProperty(Context cx, Object id, PropertyDescriptor desc) {
         return defineOwnProperty(cx, id, desc, true);
     }
 
@@ -1585,7 +1587,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @return always true at the moment
      */
     protected boolean defineOwnProperty(
-            Context cx, Object id, DescriptorInfo desc, boolean checkValid) {
+            Context cx, Object id, PropertyDescriptor desc, boolean checkValid) {
 
         Object key = null;
         int index = 0;
@@ -1636,140 +1638,12 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
     }
 
-    public static final class DescriptorInfo {
-        public Object enumerable = NOT_FOUND;
-        public Object writable = NOT_FOUND;
-        public Object configurable = NOT_FOUND;
-        public Object getter = NOT_FOUND;
-        public Object setter = NOT_FOUND;
-        public Object value = NOT_FOUND;
-        boolean accessorDescriptor;
-
-        public DescriptorInfo(ScriptableObject desc) {
-            enumerable = getProperty(desc, "enumerable");
-            writable = getProperty(desc, "writable");
-            configurable = getProperty(desc, "configurable");
-            getter = getProperty(desc, "get");
-            setter = getProperty(desc, "set");
-            value = getProperty(desc, "value");
-            accessorDescriptor = getter != NOT_FOUND || setter != NOT_FOUND;
-        }
-
-        public DescriptorInfo(
-                boolean enumerable, boolean writable, boolean configurable, Object value) {
-            this.enumerable = enumerable;
-            this.writable = writable;
-            this.configurable = configurable;
-            this.getter = NOT_FOUND;
-            this.setter = NOT_FOUND;
-            this.value = value;
-            accessorDescriptor = false;
-        }
-
-        public DescriptorInfo(
-                Object enumerable,
-                Object writable,
-                Object configurable,
-                Object getter,
-                Object setter,
-                Object value) {
-            this.enumerable = enumerable;
-            this.writable = writable;
-            this.configurable = configurable;
-            this.getter = getter;
-            this.setter = setter;
-            this.value = value;
-            accessorDescriptor = getter != NOT_FOUND || setter != NOT_FOUND;
-        }
-
-        DescriptorInfo(Object value, int attributes, boolean defineWritable) {
-            this.value = value;
-            if (defineWritable) {
-                writable = (attributes & READONLY) == 0;
-            }
-            enumerable = (attributes & DONTENUM) == 0;
-            configurable = (attributes & PERMANENT) == 0;
-        }
-
-        Scriptable toObject(VarScope scope) {
-            ScriptableObject desc = new NativeObject();
-            ScriptRuntime.setBuiltinProtoAndParent(desc, scope, TopLevel.Builtins.Object);
-            if (hasValue()) desc.defineProperty("value", value, EMPTY);
-            if (hasWritable()) desc.defineProperty("writable", writable, EMPTY);
-            if (hasGetter()) desc.defineProperty("get", getter, EMPTY);
-            if (hasSetter()) desc.defineProperty("set", setter, EMPTY);
-            if (hasEnumerable()) desc.defineProperty("enumerable", enumerable, EMPTY);
-            if (hasConfigurable()) desc.defineProperty("configurable", configurable, EMPTY);
-            return desc;
-        }
-
-        public boolean isWritable() {
-            return Boolean.TRUE.equals(writable);
-        }
-
-        public boolean isWritable(boolean value) {
-            return ((Boolean) value).equals(writable);
-        }
-
-        public boolean hasWritable() {
-            return writable != NOT_FOUND;
-        }
-
-        public boolean isEnumerable() {
-            return Boolean.TRUE.equals(enumerable);
-        }
-
-        public boolean isEnumerable(boolean value) {
-            return ((Boolean) value).equals(enumerable);
-        }
-
-        public boolean hasEnumerable() {
-            return enumerable != NOT_FOUND;
-        }
-
-        public boolean isConfigurable() {
-            return Boolean.TRUE.equals(configurable);
-        }
-
-        public boolean isConfigurable(boolean value) {
-            return ((Boolean) value).equals(configurable);
-        }
-
-        public boolean hasConfigurable() {
-            return configurable != NOT_FOUND;
-        }
-
-        public boolean hasValue() {
-            return value != NOT_FOUND;
-        }
-
-        public boolean hasGetter() {
-            return getter != NOT_FOUND;
-        }
-
-        public boolean hasSetter() {
-            return setter != NOT_FOUND;
-        }
-
-        public boolean isDataDescriptor() {
-            return hasValue() || hasWritable();
-        }
-
-        public boolean isAccessorDescriptor() {
-            return hasGetter() || hasSetter();
-        }
-
-        public boolean isGenericDescriptor() {
-            return !isDataDescriptor() && !isAccessorDescriptor();
-        }
-    }
-
     static boolean defineOrdinaryProperty(
             PropDescValueSetter descValueSetter,
             ScriptableObject owner,
             CompoundOperationMap<Scriptable> compoundOp,
             Object id,
-            DescriptorInfo info,
+            PropertyDescriptor info,
             boolean checkValid,
             Object key,
             int index) {
@@ -1793,18 +1667,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                         slot = new StandardSlot<>(k, ix, 0);
                         attributes =
                                 applyDescriptorToAttributeBitset(
-                                        DONTENUM | READONLY | PERMANENT,
-                                        info.enumerable,
-                                        info.writable,
-                                        info.configurable);
+                                        DONTENUM | READONLY | PERMANENT, info);
                     } else {
                         slot = existing;
                         attributes =
-                                applyDescriptorToAttributeBitset(
-                                        existing.getAttributes(),
-                                        info.enumerable,
-                                        info.writable,
-                                        info.configurable);
+                                applyDescriptorToAttributeBitset(existing.getAttributes(), info);
                     }
 
                     slot =
@@ -1821,7 +1688,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     interface PropDescValueSetter {
         Slot<Scriptable> execute(
                 ScriptableObject owner,
-                DescriptorInfo info,
+                PropertyDescriptor info,
                 Object key,
                 Slot<Scriptable> existing,
                 CompoundOperationMap<Scriptable> map,
@@ -1832,7 +1699,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     @SuppressWarnings("deprecation")
     static Slot<Scriptable> setSlotValue(
             ScriptableObject owner,
-            DescriptorInfo info,
+            PropertyDescriptor info,
             Object key,
             Slot<Scriptable> existing,
             CompoundOperationMap<Scriptable> map,
@@ -1851,12 +1718,12 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 }
                 slot = fslot;
             }
-            if (info.getter != NOT_FOUND) {
-                fslot.getter = new AccessorSlot.FunctionGetter(info.getter);
+            if (info.hasGetter()) {
+                fslot.getter = new AccessorSlot.FunctionGetter(info.getGetter());
             }
 
-            if (info.setter != NOT_FOUND) {
-                fslot.setter = new AccessorSlot.FunctionSetter(info.setter);
+            if (info.hasSetter()) {
+                fslot.setter = new AccessorSlot.FunctionSetter(info.getSetter());
             }
             fslot.value = Undefined.instance;
             booleanResult.set(true);
@@ -2065,15 +1932,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
     }
 
-    protected static void checkPropertyDefinition(DescriptorInfo desc) {
-        Object getter = desc.getter;
-        if (getter != NOT_FOUND && getter != Undefined.instance && !(getter instanceof Callable)) {
-            throw ScriptRuntime.notFunctionError(getter);
-        }
-        Object setter = desc.setter;
-        if (setter != NOT_FOUND && setter != Undefined.instance && !(setter instanceof Callable)) {
-            throw ScriptRuntime.notFunctionError(setter);
-        }
+    protected static void checkPropertyDefinition(PropertyDescriptor desc) {
         if (desc.isDataDescriptor() && desc.isAccessorDescriptor()) {
             throw ScriptRuntime.typeErrorById("msg.both.data.and.accessor.desc");
         }
@@ -2081,11 +1940,11 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
 
     protected final void checkPropertyChangeForSlot(
             Object id, Slot<?> current, ScriptableObject desc) {
-        checkPropertyChangeForSlot(id, current, new DescriptorInfo(desc));
+        checkPropertyChangeForSlot(id, current, new PropertyDescriptor(desc));
     }
 
     protected final void checkPropertyChangeForSlot(
-            Object id, Slot<?> current, DescriptorInfo info) {
+            Object id, Slot<?> current, PropertyDescriptor info) {
 
         if (current == null) { // new property
             if (!isExtensible()) throw ScriptRuntime.typeErrorById("msg.not.extensible");
@@ -2117,11 +1976,19 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                     }
                 } else if (isAccessor && current instanceof AccessorSlot) {
                     AccessorSlot accessor = (AccessorSlot) current;
-                    if (!accessor.isSameSetterFunction(info.setter))
+                    if (info.hasSetter()
+                            && !accessor.isSameSetterFunction(
+                                    info.getSetter() == null
+                                            ? Undefined.instance
+                                            : info.getSetter()))
                         throw ScriptRuntime.typeErrorById(
                                 "msg.change.setter.with.configurable.false", id);
 
-                    if (!accessor.isSameGetterFunction(info.getter))
+                    if (info.hasGetter()
+                            && !accessor.isSameGetterFunction(
+                                    info.getGetter() == null
+                                            ? Undefined.instance
+                                            : info.getGetter()))
                         throw ScriptRuntime.typeErrorById(
                                 "msg.change.getter.with.configurable.false", id);
                 } else {
@@ -2195,6 +2062,22 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return attributes;
     }
 
+    protected static int applyDescriptorToAttributeBitset(int attributes, PropertyDescriptor desc) {
+        if (desc.hasEnumerable()) {
+            attributes = desc.enumerable ? attributes & ~DONTENUM : attributes | DONTENUM;
+        }
+
+        if (desc.hasWritable()) {
+            attributes = desc.writable ? attributes & ~READONLY : attributes | READONLY;
+        }
+
+        if (desc.hasConfigurable()) {
+            attributes = desc.configurable ? attributes & ~PERMANENT : attributes | PERMANENT;
+        }
+
+        return attributes;
+    }
+
     /**
      * Implements IsDataDescriptor as described in ES5 8.10.2
      *
@@ -2215,7 +2098,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return hasProperty(desc, "get") || hasProperty(desc, "set");
     }
 
-    protected static boolean isAccessorDescriptor(DescriptorInfo desc) {
+    protected static boolean isAccessorDescriptor(PropertyDescriptor desc) {
         return desc.hasGetter() || desc.hasSetter();
     }
 
@@ -2229,7 +2112,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         return !isDataDescriptor(desc) && !isAccessorDescriptor(desc);
     }
 
-    protected static boolean isGenericDescriptor(DescriptorInfo desc) {
+    protected static boolean isGenericDescriptor(PropertyDescriptor desc) {
         return desc.isDataDescriptor() && !desc.isAccessorDescriptor();
     }
 
@@ -2244,13 +2127,6 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         if (!(arg instanceof Scriptable))
             throw ScriptRuntime.typeErrorById("msg.arg.not.object", ScriptRuntime.typeof(arg));
         return (Scriptable) arg;
-    }
-
-    protected static SymbolScriptable ensureSymbolScriptable(Object arg) {
-        if (!(arg instanceof SymbolScriptable))
-            throw ScriptRuntime.typeErrorById(
-                    "msg.object.not.symbolscriptable", ScriptRuntime.typeof(arg));
-        return (SymbolScriptable) arg;
     }
 
     protected static ScriptableObject ensureScriptableObject(Object arg) {
@@ -2386,10 +2262,12 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
     }
 
+    @Override
     public boolean isExtensible() {
         return isExtensible;
     }
 
+    @Override
     public boolean preventExtensions() {
         isExtensible = false;
         return true;
@@ -2507,7 +2385,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
             Scriptable obj, Scriptable start, SymbolKey key) {
         Object result;
         do {
-            result = ensureSymbolScriptable(obj).get(key, start);
+            result = obj.get(key, start);
 
             // A Proxy's [[Get]] already covers the prototype chain of its target, so the walk stops
             // there instead of asking the Proxy for its prototype (the getPrototypeOf trap).
@@ -2684,10 +2562,10 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * @param value any JavaScript value accepted by Scriptable.put
      * @since 1.5R2
      */
-    public static void putProperty(Scriptable obj, String name, Object value) {
+    public static boolean putProperty(Scriptable obj, String name, Object value) {
         Scriptable base = getBase(obj, name);
         if (base == null) base = obj;
-        base.put(name, obj, value);
+        return base.put(name, obj, value);
     }
 
     /**
@@ -2700,7 +2578,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
      * and putOwnProperty() of ScriptableObject only delegate) are checked by
      * org.mozilla.archunit.ArchitectureTest in the tests module.
      */
-    static void putProperty(Scriptable obj, String name, Object value, Context cx) {
+    static boolean putProperty(Scriptable obj, String name, Object value, Context cx) {
         Scriptable base;
         if (obj.getClass() == NativeObject.class) {
             ScriptableObject so = (ScriptableObject) obj;
@@ -2709,7 +2587,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
                 if (so.isExtensible && !so.isSealed) {
                     // own property: what getBase(), put() and putImpl() do for this == start
                     slot.setValue(value, so, so, cx.isStrictMode());
-                    return;
+                    return true;
                 }
                 base = so;
             } else {
@@ -2726,16 +2604,17 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         }
         if (base.getClass() == NativeObject.class) {
             // put() without the ThreadLocal lookup; NativeObject doesn't override putOwnProperty()
-            if (((ScriptableObject) base).putImpl(name, 0, obj, value, cx.isStrictMode())) return;
+            if (((ScriptableObject) base).putImpl(name, 0, obj, value, cx.isStrictMode()))
+                return true;
             if (obj == base) throw Kit.codeBug();
             obj.put(name, obj, value);
-            return;
+            return true;
         }
-        base.put(name, obj, value);
+        return base.put(name, obj, value);
     }
 
-    public static void putProperty(VarScope obj, String name, Object value) {
-        obj.put(name, obj, value);
+    public static boolean putProperty(VarScope obj, String name, Object value) {
+        return obj.put(name, obj, value);
     }
 
     /** Variant of putProperty to handle super.name = value */
@@ -2751,7 +2630,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     public static void putProperty(Scriptable obj, SymbolKey key, Object value) {
         Scriptable base = getBase(obj, key);
         if (base == null) base = obj;
-        ensureSymbolScriptable(base).put(key, obj, value);
+        base.put(key, obj, value);
     }
 
     /** Variant of putProperty to handle super[key] = value where key is a symbol */
@@ -2760,7 +2639,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         // in contrast to putProperty we start searching at superObj
         Scriptable base = getBase(superObj, key);
         if (base == null) base = superObj;
-        ensureSymbolScriptable(base).put(key, thisObj, value);
+        base.put(key, thisObj, value);
     }
 
     /**
@@ -2977,7 +2856,7 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
     static Scriptable getBase(Scriptable start, SymbolKey key) {
         Scriptable obj = start;
         do {
-            if (ensureSymbolScriptable(obj).has(key, start)) break;
+            if (obj.has(key, start)) break;
             obj = obj.getPrototype();
         } while (obj != null);
         return obj;
@@ -3209,7 +3088,8 @@ public abstract class ScriptableObject extends SlotMapOwner<Scriptable>
         throw new InvalidObjectException("Missing serialized ScriptableObject data");
     }
 
-    protected DescriptorInfo getOwnPropertyDescriptor(Context cx, Object id) {
+    @Override
+    public PropertyDescriptor getOwnPropertyDescriptor(Context cx, Object id) {
         var slot = querySlot(cx, id);
         if (slot == null) return null;
         return slot.getPropertyDescriptor(cx, this);
