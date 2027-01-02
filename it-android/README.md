@@ -44,7 +44,7 @@ You need an Android SDK installed in order for the tests to run
 
 - Either install Android-Studio with SDK https://developer.android.com/about/versions/14/setup-sdk
 
-- make sure that your `ANDROID_HOME` enviroment is set up properly
+- make sure that your `ANDROID_HOME` environment is set up properly
 - Or, use the provided script in `<RHINO_ROOT>/install-android-sdk`
 
   This will install the SDK in `<RHINO_ROOT>/android-sdk` and register it in the `local.properties` for this gradle
@@ -86,7 +86,7 @@ it will connect to the emulator, install the test app, and run the tests.
 You need an Android SDK and an Android phone of course. (iPhone will not work here)
 
 - open your settings and enable `wireless debugging`
-- select `pari device with pariing code`
+- select `pair device with pairing code`
 - run `./android-sdk/platform-tools/adb pair HOST:PORT PAIRING_CODE`
 - run `./android-sdk/platform-tools/adb connect HOST:PORT` (Note: The port is different from the pairing port)
 - check `./android-sdk/platform-tools/adb devices`, if your device is connected
