@@ -126,12 +126,7 @@ public class NativeMap extends ScriptableObject {
     }
 
     private Object js_set(Object k, Object v) {
-        // Special handling of "negative zero" from the spec.
-        Object key = k;
-        if ((key instanceof Number) && ((Number) key).doubleValue() == ScriptRuntime.negativeZero) {
-            key = ScriptRuntime.zeroObj;
-        }
-        entries.put(key, v);
+        entries.put(AbstractEcmaObjectOperations.canonicalizeKeyedCollectionKey(k), v);
         return this;
     }
 

@@ -135,4 +135,23 @@ function logElement(value, key, m) {
   assertEquals(Map, symbolSpeciesValue);
 })();
 
+(function TestBigIntZeroAndZeroAreDifferentKeys() {
+  var myMap = new Map();
+  myMap.set(0n, 'bigint');
+  assertTrue(myMap.has(0n));
+  assertFalse(myMap.has(0));
+  assertEquals('bigint', typeof myMap.keys().next().value);
+
+  myMap.set(0, 'number');
+  assertEquals(2, myMap.size);
+  assertEquals('bigint', myMap.get(0n));
+  assertEquals('number', myMap.get(-0));
+})();
+
+(function TestMinusZeroKeyIsNormalized() {
+  var myMap = new Map([[-0, 'zero']]);
+  assertTrue(Object.is(myMap.keys().next().value, 0));
+  assertEquals('zero', myMap.get(0));
+})();
+
 "success";

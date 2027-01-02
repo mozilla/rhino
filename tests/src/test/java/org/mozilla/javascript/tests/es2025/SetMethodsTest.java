@@ -379,4 +379,26 @@ public class SetMethodsTest {
                         + "result.has(obj2) && result.size === 1";
         Utils.assertWithAllModes_ES6(true, script);
     }
+
+    @Test
+    public void testDifferenceBigIntZeroIsNotZero() {
+        final String script =
+                "var result = new Set([0, 1]).difference(new Set([0n]));"
+                        + "result.has(0) + ' ' + result.size";
+        Utils.assertWithAllModes_ES6("true 2", script);
+    }
+
+    @Test
+    public void testDifferenceRemovesBigIntZero() {
+        final String script =
+                "var result = new Set([0n, 0]).difference(new Set([0n]));"
+                        + "result.has(0n) + ' ' + result.has(0) + ' ' + result.size";
+        Utils.assertWithAllModes_ES6("false true 1", script);
+    }
+
+    @Test
+    public void testUnionKeepsBigIntZeroAndZero() {
+        final String script = "new Set([0]).union(new Set([0n])).size";
+        Utils.assertWithAllModes_ES6(2, script);
+    }
 }

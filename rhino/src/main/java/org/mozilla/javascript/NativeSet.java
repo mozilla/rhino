@@ -111,12 +111,8 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_add(Object k) {
-        // Special handling of "negative zero" from the spec.
-        if ((k instanceof Number) && ((Number) k).doubleValue() == ScriptRuntime.negativeZero) {
-            entries.put(ScriptRuntime.zeroObj, ScriptRuntime.zeroObj);
-            return this;
-        }
-        entries.put(k, k);
+        Object key = AbstractEcmaObjectOperations.canonicalizeKeyedCollectionKey(k);
+        entries.put(key, key);
         return this;
     }
 
@@ -139,11 +135,7 @@ public class NativeSet extends ScriptableObject {
     }
 
     private Object js_has(Object arg) {
-        // Special handling of "negative zero" from the spec.
-        if ((arg instanceof Number) && ((Number) arg).doubleValue() == ScriptRuntime.negativeZero) {
-            return entries.has(ScriptRuntime.zeroObj);
-        }
-        return entries.has(arg);
+        return entries.has(AbstractEcmaObjectOperations.canonicalizeKeyedCollectionKey(arg));
     }
 
     private static Object js_clear(
@@ -464,13 +456,8 @@ public class NativeSet extends ScriptableObject {
                             scope);
             try (IteratorLikeIterable it = new IteratorLikeIterable(cx, scope, iterator)) {
                 for (Object key : it) {
-                    // Convert -0 to +0 as the spec requires
-                    if (key instanceof Number
-                            && ((Number) key).doubleValue() == ScriptRuntime.negativeZero) {
-                        result.js_delete(ScriptRuntime.zeroObj);
-                    } else {
-                        result.js_delete(key);
-                    }
+                    result.js_delete(
+                            AbstractEcmaObjectOperations.canonicalizeKeyedCollectionKey(key));
                 }
             }
         } else {
