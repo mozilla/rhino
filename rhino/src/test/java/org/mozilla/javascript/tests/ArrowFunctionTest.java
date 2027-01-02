@@ -14,6 +14,7 @@ import org.mozilla.javascript.ast.Block;
 import org.mozilla.javascript.ast.FunctionNode;
 import org.mozilla.javascript.ast.NodeVisitor;
 import org.mozilla.javascript.ast.ReturnStatement;
+import org.mozilla.javascript.ast.UnaryExpression;
 import org.mozilla.javascript.testutils.Utils;
 
 public class ArrowFunctionTest {
@@ -133,5 +134,50 @@ public class ArrowFunctionTest {
         assertEquals(4, body.getPosition());
         assertEquals(4, body.getAbsolutePosition());
         assertEquals(7, body.getLength());
+    }
+
+    @Test
+    public void toStringKeepsUnaryBody() {
+        for (String source :
+                new String[] {
+                    "x => typeof x",
+                    "x => void 0",
+                    "x => delete x.a",
+                    "x => !x",
+                    "x => ! /* not */ (x)",
+                    "x => -x.a",
+                    "x => +x + 1",
+                    "x => ~~x",
+                    "x => y => !y"
+                }) {
+            Utils.assertWithAllModes_ES6(source, "String(" + source + ")");
+        }
+    }
+
+    @Test
+    public void toStringKeepsTaggedTemplateBody() {
+        for (String source :
+                new String[] {
+                    "x => x`a`",
+                    "x => x.y `a${1}b`",
+                    "x => (x).y`a`",
+                    "x => x.y = (x).z`a`",
+                    "x => x`a``b`.c"
+                }) {
+            Utils.assertWithAllModes_ES6(source, "String(" + source + ")");
+        }
+    }
+
+    @Test
+    public void unaryBodyPosition() {
+        FunctionNode arrowFn = parseAndExtractArrowFn("var a = b => !b.c;");
+        assertEquals(9, arrowFn.getLength());
+
+        ReturnStatement returnStatement = (ReturnStatement) arrowFn.getBody().getFirstChild();
+        UnaryExpression not = (UnaryExpression) returnStatement.getReturnValue();
+        assertEquals(13, not.getAbsolutePosition());
+        assertEquals(4, not.getLength());
+        assertEquals(1, not.getOperand().getPosition());
+        assertEquals(14, not.getOperand().getAbsolutePosition());
     }
 }

@@ -3603,7 +3603,9 @@ public class Parser {
 
     private AstNode taggedTemplateLiteral(AstNode pn) throws IOException {
         AstNode templateLiteral = templateLiteral(true);
-        TaggedTemplateLiteral tagged = new TaggedTemplateLiteral();
+        int pos = pn.getPosition();
+        TaggedTemplateLiteral tagged =
+                new TaggedTemplateLiteral(pos, getNodeEnd(templateLiteral) - pos);
         tagged.setTarget(pn);
         tagged.setTemplateLiteral(templateLiteral);
         tagged.setLineColumnNumber(pn.getLineno(), pn.getColumn());
