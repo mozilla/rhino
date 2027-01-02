@@ -449,6 +449,55 @@ class RestParametersDestructuringTest {
         }
 
         @Test
+        void objectRestNumberLiteralKeyInFunction() {
+            String code =
+                    "function f(o) {\n"
+                            + "  var {[1]: a, ...rest} = o;\n"
+                            + "  return a + '|' + Object.keys(rest).join();\n"
+                            + "}\n"
+                            + "f({1: 2, y: 3});";
+
+            Utils.assertWithAllModes_ES6("2|y", code);
+        }
+
+        @Test
+        void objectRestComputedNumberKeysInFunction() {
+            String code =
+                    "function f(o) {\n"
+                            + "  var i = 2;\n"
+                            + "  var {[1 + 2]: a, [i]: b, ['x']: c, ...rest} = o;\n"
+                            + "  return a + '|' + b + '|' + c + '|' + Object.keys(rest).join();\n"
+                            + "}\n"
+                            + "f({2: 'b', 3: 'a', 4: 'd', x: 'c'});";
+
+            Utils.assertWithAllModes_ES6("a|b|c|4", code);
+        }
+
+        @Test
+        void objectRestNumberKeyInParameter() {
+            String code =
+                    "function f({[1]: a, ...rest}) {\n"
+                            + "  return a + '|' + Object.keys(rest).join();\n"
+                            + "}\n"
+                            + "f({0: 'z', 1: 'a'});";
+
+            Utils.assertWithAllModes_ES6("a|0", code);
+        }
+
+        @Test
+        void objectRestNumberKeyInAssignment() {
+            String code =
+                    "function f(o) {\n"
+                            + "  var a, rest;\n"
+                            + "  ({[0.5]: a, ...rest} = o);\n"
+                            + "  return a + '|' + Object.keys(rest).join();\n"
+                            + "}\n"
+                            + "f({0.5: 'a', b: 'b'});";
+
+            Utils.assertWithAllModes_ES6("a|b", code);
+        }
+
+        @Test
         void restWithStringValue() {
             String code =
                     "var {...rest} = 'foo';\n"

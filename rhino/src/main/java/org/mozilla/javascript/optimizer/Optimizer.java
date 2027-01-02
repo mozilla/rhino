@@ -437,6 +437,21 @@ class Optimizer {
                     rewriteAsObjectChildren(n, n.getFirstChild());
                     return NoType;
                 }
+            case Token.OBJECT_REST:
+                {
+                    // the computed keys to exclude are in OBJECT_IDS_PROP, not children
+                    Object[] excludedKeys = (Object[]) n.getProp(Node.OBJECT_IDS_PROP);
+                    for (int i = 0; i < excludedKeys.length; i++) {
+                        if (excludedKeys[i] instanceof Node key) {
+                            int type = rewriteForNumberVariables(key, NoType);
+                            if (type == NumberType && !convertParameter(key)) {
+                                excludedKeys[i] = new Node(Token.TO_OBJECT, key);
+                            }
+                        }
+                    }
+                    rewriteAsObjectChildren(n, n.getFirstChild());
+                    return NoType;
+                }
             default:
                 {
                     rewriteAsObjectChildren(n, n.getFirstChild());
