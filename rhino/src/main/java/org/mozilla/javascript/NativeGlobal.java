@@ -289,8 +289,10 @@ public class NativeGlobal implements Serializable {
         for (; i < len; i++) {
             switch (str.charAt(i)) {
                 case '.':
-                    if (decimal != -1) // Only allow a single decimal point.
-                    break;
+                    if (decimal != -1 || exponent != -1) {
+                        // Only allow a single decimal point, before any exponent.
+                        break;
+                    }
                     decimal = i;
                     continue;
 
