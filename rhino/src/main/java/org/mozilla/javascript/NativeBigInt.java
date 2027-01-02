@@ -120,6 +120,15 @@ final class NativeBigInt extends ScriptableObject {
             return BigInteger.ZERO;
         }
 
+        // Values that fit need no modulus, which can be too large for a BigInteger
+        int bitLength = bigInt.bitLength();
+        if (isSigned ? bitLength < bits : bigInt.signum() >= 0 && bitLength <= bits) {
+            return bigInt;
+        }
+        if (bits == Integer.MAX_VALUE) {
+            throw ScriptRuntime.rangeErrorById("msg.bigint.out.of.range.arithmetic");
+        }
+
         BigInteger modulus = BigInteger.ONE.shiftLeft(bits); // 2^bits
 
         if (isSigned) {
@@ -144,13 +153,6 @@ final class NativeBigInt extends ScriptableObject {
     private static BigInteger asSignedN(BigInteger bigInt, int bits, BigInteger modulus) {
         // For signed: use two's complement representation
         BigInteger halfModulus = BigInteger.ONE.shiftLeft(bits - 1); // 2^(bits-1)
-        BigInteger minValue = halfModulus.negate(); // -2^(bits-1)
-        BigInteger maxValue = halfModulus.subtract(BigInteger.ONE); // 2^(bits-1) - 1
-
-        // If the number already fits in the signed range, return as is
-        if (bigInt.compareTo(minValue) >= 0 && bigInt.compareTo(maxValue) <= 0) {
-            return bigInt;
-        }
 
         // Compute unsigned result first
         BigInteger result = asUnsignedN(bigInt, modulus);

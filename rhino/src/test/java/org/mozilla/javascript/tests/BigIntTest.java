@@ -108,4 +108,24 @@ public class BigIntTest {
 
         Utils.assertWithAllModes_ES6(BigInteger.valueOf((n * (n + 1)) / 2), src.toString());
     }
+
+    @Test
+    public void asIntNAndAsUintNWithManyBits() {
+        Utils.assertWithAllModes_ES6("5", "BigInt.asUintN(2 ** 31 - 1, 5n).toString()");
+        Utils.assertWithAllModes_ES6("5", "BigInt.asUintN(2 ** 53 - 1, 5n).toString()");
+        Utils.assertWithAllModes_ES6("5", "BigInt.asIntN(2 ** 31 - 1, 5n).toString()");
+        Utils.assertWithAllModes_ES6("-5", "BigInt.asIntN(2 ** 53 - 1, -5n).toString()");
+        Utils.assertWithAllModes_ES6(
+                "RangeError", "try { BigInt.asUintN(2 ** 53 - 1, -5n) } catch (e) { e.name }");
+    }
+
+    @Test
+    public void asIntNAndAsUintNAtTheLimits() {
+        Utils.assertWithAllModes_ES6(
+                "3,-4,-4,3", "[3n, 4n, -4n, -5n].map(v => BigInt.asIntN(3, v)).join()");
+        Utils.assertWithAllModes_ES6(
+                "0,-1,-1", "[0n, 1n, -1n].map(v => BigInt.asIntN(1, v)).join()");
+        Utils.assertWithAllModes_ES6(
+                "7,0,7", "[7n, 8n, -1n].map(v => BigInt.asUintN(3, v)).join()");
+    }
 }
